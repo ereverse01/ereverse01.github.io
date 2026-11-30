@@ -175,6 +175,48 @@ textarea.field{resize:vertical;min-height:110px}
 .deco-notes{display:flex;justify-content:center;gap:10px;margin:0 0 18px}
 .deco-notes .note{width:92px;height:80px;padding:18px 8px 8px;font-size:.95rem;text-align:center;font-family:"Gaegu",cursive}
 .deco-notes .note:hover{transform:rotate(var(--rot))}
+
+/* ---------- 게시판: 이동·확대·축소 ---------- */
+html.bm-root,html.bm-root body{height:100%;overflow:hidden;overscroll-behavior:none}
+.wall.bm{height:100vh;height:100dvh;padding:0;display:flex;flex-direction:column;overflow:hidden}
+.wall.bm .head{flex:none;width:100%;margin:0 auto;padding:10px 16px 8px}
+.wall.bm .head h1{font-size:clamp(1.4rem,4.6vw,2.4rem);margin:4px 0 0}
+.wall.bm .tools{margin-top:8px}
+@media (max-width:640px){
+  .wall.bm .head{padding:6px 12px 6px}
+  .wall.bm .head .sub{display:none}
+  .wall.bm .tools{flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;gap:6px;margin-top:6px;padding-bottom:2px;scrollbar-width:none}
+  .wall.bm .tools::-webkit-scrollbar{display:none}
+  .wall.bm .chip{flex:none;padding:6px 11px;font-size:.8rem}
+  .wall.bm .banner{margin-top:6px;padding:4px 10px;font-size:.75rem}
+}
+.vp{flex:1;position:relative;overflow:hidden;touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none}
+.vp.dragging{cursor:grabbing}
+.vp.dragging .note{transition:none}
+.stage{position:absolute;left:0;top:0;transform-origin:0 0;display:flex;gap:22px;align-items:flex-start;padding:30px 26px 130px;will-change:transform}
+.stage .col{flex:none;width:250px}
+.stage .note{cursor:pointer}
+.stage .note .msg{max-height:14em;overflow:hidden}
+.stage .note.long .msg{-webkit-mask:linear-gradient(#000 calc(100% - 3em),transparent);mask:linear-gradient(#000 calc(100% - 3em),transparent)}
+.stage .note .more{display:none;margin:4px 0 0;font-family:system-ui,sans-serif;font-size:.75rem;font-weight:600;opacity:.6}
+.stage .note.long .more{display:block}
+.stage.full .note .msg{max-height:none;-webkit-mask:none;mask:none}
+.stage.full .note .more{display:none}
+.vp .empty{position:absolute;inset:0;margin:auto;height:max-content}
+.zoom{position:fixed;left:max(16px,env(safe-area-inset-left));bottom:max(20px,env(safe-area-inset-bottom));z-index:20;display:flex;align-items:center;background:rgba(255,255,255,.92);border-radius:999px;box-shadow:0 6px 16px rgba(0,0,0,.22);overflow:hidden}
+.zoom button{border:0;background:none;color:#2a2a2a;min-width:44px;height:44px;font-size:1.25rem;line-height:1;padding:0 10px}
+.zoom button:active{background:rgba(0,0,0,.08)}
+.zoom .pct{font-size:.8rem;font-weight:700;min-width:54px;padding:0 4px}
+.zoom .fit{font-size:.8rem;font-weight:600;border-left:1px solid rgba(0,0,0,.1)}
+.reader{padding:20px 6px 8px}
+.reader .note{max-width:440px;margin:0 auto}
+.reader .note:hover{transform:rotate(var(--rot)) translate(var(--dx,0),0)}
+
+/* 메모 쓰기 창: 미리보기·입력칸 각각 스크롤 */
+.sheet{top:var(--vvt,0);bottom:auto;height:var(--vvh,100%)}
+.panel{max-height:calc(var(--vvh,100dvh) * .94)}
+.preview{max-height:calc(var(--vvh,100dvh) * .34);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+#wText{max-height:calc(var(--vvh,100dvh) * .28);overflow-y:auto;resize:none;overscroll-behavior:contain}
 </style>
 </head>
 <body>
@@ -242,7 +284,8 @@ textarea.field{resize:vertical;min-height:110px}
     document.body.appendChild(t); setTimeout(() => t.remove(), 2200);
   }
   function setTheme(theme) {
-    app.className = "wall t-" + (has(THEMES, theme) ? theme : "cork");
+    app.className = "wall t-" + (has(THEMES, theme) ? theme : "cork") + (boardMode ? " bm" : "");
+    document.documentElement.classList.toggle("bm-root", boardMode);
     const bg = getComputedStyle(app).backgroundColor;
     document.body.style.background = bg;
     const m = $('meta[name="theme-color"]') || Object.assign(document.head.appendChild(document.createElement("meta")), { name: "theme-color" });
@@ -269,6 +312,7 @@ textarea.field{resize:vertical;min-height:110px}
     el.style.setProperty("--trot", ((h >> 5) % 9 - 4) + "deg");
     el.style.setProperty("--pin", PINS[(h >> 4) % PINS.length]);
     el.innerHTML = `<p class="msg">${esc(n.text) || '<span style="opacity:.45">여기에 마음을 적어 주세요</span>'}</p>`
+      + (opts.more ? `<p class="more">··· 눌러서 전체 보기</p>` : "")
       + `<p class="from">${esc(n.name || "익명")}</p>`
       + (sticker ? `<span class="stk">${sticker}</span>` : "")
       + (opts.deletable ? `<button class="x" data-html2canvas-ignore aria-label="메모 지우기" title="지우기">×</button>` : "");
@@ -284,11 +328,11 @@ textarea.field{resize:vertical;min-height:110px}
     const keys = store.get(KEYS, {}); keys[boardId] = urlKey; store.set(KEYS, keys);
     params.delete("k"); history.replaceState(null, "", "?" + params.toString());
   }
+  let boardMode = !!boardId;
   let board = null, notes = [], admin = false, seen = new Set(), justAdded = null, pollTimer = null;
   const myKey = () => store.get(KEYS, {})[boardId];
   const shareUrl = (withKey) => location.origin + location.pathname + "?b=" + boardId + (withKey ? "&k=" + myKey() : "");
 
-  if (boardId) openBoard(); else renderHome();
 
   // ---------- 첫 화면 ----------
   function renderHome() {
@@ -378,50 +422,188 @@ textarea.field{resize:vertical;min-height:110px}
         </div>
         ${SHEET_URL ? "" : `<p class="banner" data-html2canvas-ignore>연습 모드: 이 기기에만 저장돼요.</p>`}
       </header>
-      <div class="board" id="board"></div>
-      <button class="fab" id="bWrite" data-html2canvas-ignore>✏️ 메모 붙이기</button>`;
+      <div class="vp" id="vp"></div>
+      <div class="zoom" id="zoom">
+        <button id="zOut" aria-label="축소" title="축소">−</button>
+        <button class="pct" id="zPct" title="100%로 보기">100%</button>
+        <button id="zIn" aria-label="확대" title="확대">＋</button>
+        <button class="fit" id="zFit" title="전체가 한눈에 보이게">전체</button>
+      </div>
+      <button class="fab" id="bWrite">✏️ 메모 붙이기</button>`;
     $("#bShare").onclick = () => openShare(false);
     $("#bImg").onclick = saveImage;
     $("#bWrite").onclick = openWrite;
     if (admin) $("#bEdit").onclick = openEdit;
+    $("#zIn").onclick = () => zoomBy(1.25);
+    $("#zOut").onclick = () => zoomBy(1 / 1.25);
+    $("#zPct").onclick = () => zoomBy(1 / view.s);
+    $("#zFit").onclick = fitView;
+    bindPan($("#vp"));
     layout(first);
   }
 
-  // 가장 짧은 줄에 하나씩 붙이기 (먼저 쓴 메모 자리가 바뀌지 않게)
+  // ---------- 메모 배치 ----------
+  // 줄(세로 칸) 여러 개에 가장 짧은 줄부터 차례로 붙여서 메모끼리 절대 겹치지 않게.
+  // 메모가 많아지면 줄 수를 늘려 넓은 벽이 되고, 이동·확대·축소로 둘러봐요.
+  const COL_W = 250, GAP = 22;
   let colCount = 0;
+  const vpEl = () => $("#vp"), stageEl = () => $("#stage");
+  const wantCols = () => {
+    const vp = vpEl(); const w = vp ? vp.clientWidth : innerWidth;
+    const fit = Math.max(1, Math.floor((w - 52 + GAP) / (COL_W + GAP)));
+    return Math.max(fit, Math.ceil(Math.sqrt(notes.length / 1.6)));
+  };
   function layout(first) {
-    const wrap = $("#board"); if (!wrap) return;
-    const w = wrap.clientWidth;
-    colCount = w < 340 ? 1 : w < 640 ? 2 : Math.min(6, Math.floor(w / 240));
-    wrap.style.setProperty("--gap", w < 640 ? "14px" : "22px");
-    wrap.innerHTML = "";
+    const vp = vpEl(); if (!vp) return;
     if (!notes.length) {
-      wrap.outerHTML = `<div class="empty" id="board">아직 메모가 없어요 ✨<small>오른쪽 아래 ‘메모 붙이기’로 첫 메모를 붙여 주세요.</small></div>`;
+      vp.innerHTML = `<div class="empty">아직 메모가 없어요 ✨<small>오른쪽 아래 ‘메모 붙이기’로 첫 메모를 붙여 주세요.</small></div>`;
+      $("#zoom").hidden = true;
       return;
     }
-    const cols = Array.from({ length: colCount }, () => wrap.appendChild(Object.assign(document.createElement("div"), { className: "col" })));
+    $("#zoom").hidden = false;
+    colCount = wantCols();
+    vp.innerHTML = `<div class="stage" id="stage"></div>`;
+    const stage = stageEl();
+    const cols = Array.from({ length: colCount }, () => stage.appendChild(Object.assign(document.createElement("div"), { className: "col" })));
     const mine = store.get(MINE, {});
     for (const n of notes) {
-      const el = noteEl(n, { deletable: admin || !!mine[n.id] });
+      const el = noteEl(n, { deletable: admin || !!mine[n.id], more: true });
       if (!first && !seen.has(n.id)) el.classList.add("new");
       seen.add(n.id);
       el.id = "n-" + n.id;
+      el.tabIndex = 0;
+      el.onclick = e => { if (!e.target.closest(".x")) openRead(n); };
+      el.onkeydown = e => { if (e.key === "Enter") openRead(n); };
       let best = cols[0];
       for (const c of cols) if (c.offsetHeight < best.offsetHeight) best = c;
       best.appendChild(el);
+      const msg = el.querySelector(".msg");
+      if (msg.scrollHeight > msg.clientHeight + 2) el.classList.add("long");
     }
+    if (!view.init) { view.init = true; startView(); } else { clampView(); applyView(); }
     if (justAdded) {
       const el = document.getElementById("n-" + justAdded); justAdded = null;
-      if (el) { el.classList.add("new"); el.scrollIntoView({ behavior: "smooth", block: "center" }); }
+      if (el) { el.classList.add("new"); focusNote(el); }
     }
   }
+
+  // ---------- 이동 · 확대 · 축소 ----------
+  const view = { x: 0, y: 0, s: 1, init: false };
+  const MIN_S = 0.15, MAX_S = 2.5;
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  function applyView() {
+    const st = stageEl(); if (!st) return;
+    st.style.transform = `translate(${view.x}px,${view.y}px) scale(${view.s})`;
+    const p = $("#zPct"); if (p) p.textContent = Math.round(view.s * 100) + "%";
+  }
+  function clampView() {
+    const vp = vpEl(), st = stageEl(); if (!vp || !st) return;
+    const W = st.offsetWidth * view.s, H = st.offsetHeight * view.s, vw = vp.clientWidth, vh = vp.clientHeight, m = 60;
+    view.x = W <= vw ? (vw - W) / 2 : clamp(view.x, vw - W - m, m);
+    view.y = H <= vh ? clamp(view.y, 0, vh - H) : clamp(view.y, vh - H - m, m);
+  }
+  function zoomAt(cx, cy, ns) {
+    ns = clamp(ns, MIN_S, MAX_S);
+    view.x = cx - (cx - view.x) * ns / view.s;
+    view.y = cy - (cy - view.y) * ns / view.s;
+    view.s = ns; clampView(); applyView();
+  }
+  function zoomBy(f) { const vp = vpEl(); if (vp) zoomAt(vp.clientWidth / 2, vp.clientHeight / 2, view.s * f); }
+  function fitView() {
+    const vp = vpEl(), st = stageEl(); if (!vp || !st) return;
+    view.s = clamp(Math.min(vp.clientWidth / st.offsetWidth, vp.clientHeight / st.offsetHeight, 1), MIN_S, 1);
+    view.x = 0; view.y = 0; clampView(); applyView();
+  }
+  function startView() {
+    const vp = vpEl(), st = stageEl(); if (!vp || !st) return;
+    view.s = clamp(Math.max(Math.min(1, vp.clientWidth / st.offsetWidth), 0.55), MIN_S, 1);
+    view.x = 0; view.y = 0; clampView(); applyView();
+  }
+  function focusNote(el) {
+    const vp = vpEl(), st = stageEl(); if (!vp || !st) return;
+    view.s = Math.max(view.s, 0.8);
+    let x = 0, y = 0;
+    for (let e = el; e && e !== st; e = e.offsetParent) { x += e.offsetLeft; y += e.offsetTop; }
+    view.x = vp.clientWidth / 2 - (x + el.offsetWidth / 2) * view.s;
+    view.y = vp.clientHeight / 2 - (y + el.offsetHeight / 2) * view.s;
+    clampView(); applyView();
+  }
+
+  // 손가락·마우스로 끌어서 이동, 두 손가락으로 확대·축소, 휠/트랙패드도 지원
+  const pts = new Map();
+  let drag = null, pinch = null, moved = false;
+  function bindPan(vp) {
+    vp.addEventListener("pointerdown", e => {
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pts.size === 1) { drag = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y }; moved = false; }
+      else if (pts.size === 2) { startPinch(); moved = true; }
+    });
+    vp.addEventListener("wheel", e => {
+      if (!stageEl()) return;
+      e.preventDefault();
+      const r = vp.getBoundingClientRect();
+      if (e.ctrlKey) zoomAt(e.clientX - r.left, e.clientY - r.top, view.s * Math.exp(-e.deltaY * 0.01));
+      else { view.x -= e.deltaX; view.y -= e.deltaY; clampView(); applyView(); }
+    }, { passive: false });
+    // 끌어서 옮긴 뒤에는 메모가 눌린 것으로 치지 않기
+    vp.addEventListener("click", e => { if (moved) { e.stopPropagation(); e.preventDefault(); } }, true);
+  }
+  function startPinch() {
+    const vp = vpEl(); if (!vp) return;
+    const [a, b] = [...pts.values()], r = vp.getBoundingClientRect();
+    const mx = (a.x + b.x) / 2 - r.left, my = (a.y + b.y) / 2 - r.top;
+    pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, s: view.s, px: (mx - view.x) / view.s, py: (my - view.y) / view.s };
+  }
+  addEventListener("pointermove", e => {
+    if (!pts.has(e.pointerId)) return;
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const vp = vpEl(); if (!vp || !stageEl()) return;
+    if (pts.size >= 2 && pinch) {
+      const [a, b] = [...pts.values()], r = vp.getBoundingClientRect();
+      const mx = (a.x + b.x) / 2 - r.left, my = (a.y + b.y) / 2 - r.top;
+      view.s = clamp(pinch.s * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d, MIN_S, MAX_S);
+      view.x = mx - pinch.px * view.s; view.y = my - pinch.py * view.s;
+      clampView(); applyView();
+    } else if (drag) {
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (!moved && Math.hypot(dx, dy) > 6) { moved = true; vp.classList.add("dragging"); }
+      if (moved) { view.x = drag.vx + dx; view.y = drag.vy + dy; clampView(); applyView(); }
+    }
+  });
+  const pointerEnd = e => {
+    if (!pts.delete(e.pointerId)) return;
+    if (pts.size < 2) pinch = null;
+    if (pts.size === 1) { const p = [...pts.values()][0]; drag = { x: p.x, y: p.y, vx: view.x, vy: view.y }; }
+    if (!pts.size) { drag = null; vpEl()?.classList.remove("dragging"); setTimeout(() => { moved = false; }, 0); }
+  };
+  addEventListener("pointerup", pointerEnd);
+  addEventListener("pointercancel", pointerEnd);
+
   let rt;
   addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => {
-    const wrap = $("#board"); if (!wrap || !board) return;
-    const w = wrap.clientWidth, n = w < 340 ? 1 : w < 640 ? 2 : Math.min(6, Math.floor(w / 240));
-    if (n !== colCount) layout(true);
+    if (!board || !stageEl()) return;
+    if (wantCols() !== colCount) layout(true); else { clampView(); applyView(); }
   }, 150); });
   document.fonts && document.fonts.ready.then(() => board && layout(true));
+
+  // 화면 키보드가 올라와도 창이 보이는 영역 안에 있게
+  const vv = window.visualViewport;
+  const syncVV = () => {
+    if (!vv) return;
+    document.documentElement.style.setProperty("--vvh", vv.height + "px");
+    document.documentElement.style.setProperty("--vvt", vv.offsetTop + "px");
+  };
+  if (vv) { vv.addEventListener("resize", syncVV); vv.addEventListener("scroll", syncVV); syncVV(); }
+
+  // ---------- 메모 크게 보기 ----------
+  function openRead(n) {
+    const m = modal(`
+      <h2>${esc(n.name || "익명")}님의 메모 <button data-close aria-label="닫기">×</button></h2>
+      <div class="reader"></div>
+      <div class="row"><button class="btn" data-close>닫기</button></div>`);
+    $(".reader", m.el).appendChild(noteEl(n));
+  }
 
   // ---------- 창 ----------
   function modal(html) {
@@ -468,7 +650,12 @@ textarea.field{resize:vertical;min-height:110px}
       const p = $("#wPrev"); p.innerHTML = "";
       p.appendChild(noteEl({ id: "preview", text: text.value, name: name.value.trim() || "익명", style: st }));
       $("#wCnt").textContent = text.value.length;
+      // 미리보기가 길어지면 지금 쓰고 있는 곳이 보이도록 스크롤
+      const len = text.value.length, pos = document.activeElement === text ? text.selectionEnd : len;
+      const max = p.scrollHeight - p.clientHeight;
+      if (max > 0) p.scrollTop = len && pos >= len - 1 ? max : max * (len ? pos / len : 0);
     };
+    const grow = () => { text.style.height = "auto"; text.style.height = text.scrollHeight + 2 + "px"; };
     const draw = () => {
       optRow($("#wPaper"), PAPERS, st.paper, ([k, nm, c], on) => `<button class="opt sw" aria-pressed="${on}" title="${nm}" aria-label="${nm}"><span class="p-${k}" style="background-size:auto"></span></button>`, v => { st.paper = v; draw(); });
       optRow($("#wFont"), FONTS, st.font, ([k, nm], on) => `<button class="opt txt f-${k}" aria-pressed="${on}">${nm}</button>`, v => { st.font = v; draw(); });
@@ -477,7 +664,18 @@ textarea.field{resize:vertical;min-height:110px}
       optRow($("#wStk"), STICKERS, st.sticker, (e, on) => `<button class="opt emo" aria-pressed="${on}" aria-label="${e || "스티커 없음"}">${e || '<span style="font-size:.8rem;color:var(--ui-muted)">없음</span>'}</button>`, v => { st.sticker = v; draw(); });
       preview();
     };
-    text.oninput = name.oninput = preview;
+    text.oninput = () => { grow(); preview(); keepVisible(); };
+    name.oninput = preview;
+    // 입력칸이 미리보기 밑에 가려지거나 화면 밖으로 나가지 않게
+    const keepVisible = () => {
+      if (!text.isConnected) { vv && vv.removeEventListener("resize", keepVisible); return; }
+      const panel = m.el.querySelector(".panel"), pr = $("#wPrev").getBoundingClientRect();
+      const tr = text.getBoundingClientRect(), br = panel.getBoundingClientRect();
+      if (tr.top < pr.bottom + 8) panel.scrollTop -= pr.bottom + 8 - tr.top;
+      else if (tr.bottom > br.bottom - 8) panel.scrollTop += Math.min(tr.bottom - br.bottom + 8, tr.top - pr.bottom - 8);
+    };
+    text.onfocus = () => setTimeout(keepVisible, 300);
+    vv && vv.addEventListener("resize", keepVisible);
     draw();
     setTimeout(() => text.focus({ preventScroll: true }), 50);
     $("#wGo").onclick = async () => {
@@ -565,16 +763,31 @@ textarea.field{resize:vertical;min-height:110px}
   // ---------- 이미지 저장 ----------
   async function saveImage() {
     if (!window.html2canvas) { toast("잠시 뒤 다시 눌러 주세요."); return; }
+    const st = stageEl();
+    if (!st) { toast("아직 메모가 없어요."); return; }
     toast("이미지를 만드는 중…");
+    // 확대·이동과 상관없이 판 전체를 원래 크기로, 긴 메모도 끝까지 보이게 복사해서 찍기
+    const shot = document.createElement("div");
+    shot.className = app.className.replace(" bm", "");
+    const clone = st.cloneNode(true);
+    clone.removeAttribute("id"); clone.classList.add("full");
+    clone.style.cssText = "position:relative;transform:none;padding-bottom:30px";
+    shot.innerHTML = `<header class="head"><h1>${esc(board.title)}</h1></header>`;
+    shot.appendChild(clone);
+    document.body.appendChild(shot);
+    shot.style.cssText = `position:absolute;left:-100000px;top:0;min-height:0;padding:24px 0 0;width:${clone.offsetWidth}px`;
     try {
       await document.fonts?.ready;
-      const canvas = await html2canvas(app, { scale: Math.min(2, window.devicePixelRatio || 1) + 0.5, backgroundColor: null, useCORS: true, windowWidth: app.scrollWidth });
+      const canvas = await html2canvas(shot, { scale: Math.min(2, window.devicePixelRatio || 1) + 0.5, backgroundColor: null, useCORS: true, width: shot.offsetWidth, height: shot.offsetHeight, windowWidth: shot.offsetWidth });
       const a = document.createElement("a");
       a.download = (board.title || "롤링페이퍼").replace(/[\\/:*?"<>|]/g, "") + ".png";
       a.href = canvas.toDataURL("image/png");
       a.click();
     } catch (e) { toast("이미지를 만들지 못했어요."); }
+    finally { shot.remove(); }
   }
+
+  if (boardId) openBoard(); else renderHome();
 })();
 </script>
 </body>
