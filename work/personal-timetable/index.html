@@ -67,6 +67,8 @@
   .tag { display: inline-block; margin-top: 4px; font-size: 12px; font-weight: 600; padding: 2px 7px; border-radius: 6px; }
   .tag.note { background: #eef0f3; color: #4b5260; }
   .tag.ex { background: var(--warn-soft); color: var(--warn); }
+  table.tt.one { min-width: 0; max-width: 480px; }
+  .cell[data-ck] { cursor: pointer; }
   .tt th.p { width: 64px; background: #fafbfc; font-weight: 600; color: var(--muted); font-size: 14px; }
   .tt td, .tt tbody th { height: 58px; vertical-align: middle; }
   .cell { margin: 5px; border-radius: 8px; padding: 6px 4px; font-weight: 700; font-size: 17px; line-height: 1.25; }
@@ -222,6 +224,7 @@
   <div class="tabs no-print" id="tabs" hidden>
     <button data-v="me" class="on">👤 개인시간표</button>
     <button data-v="all">🗓️ 1~3학년 전체시간표</button>
+    <button data-v="cls">🏫 학급시간표</button>
   </div>
   <section class="card no-print" id="query" hidden>
     <div class="form" id="form">
@@ -230,6 +233,10 @@
         <input type="text" id="name" list="names" placeholder="예: 홍길동" autocomplete="off">
         <datalist id="names"></datalist>
       </div>
+      <div id="clsBox" hidden>
+        <label class="f" for="cls">학급</label>
+        <select id="cls"></select>
+      </div>
       <div>
         <label class="f">기간</label>
         <div class="range">
@@ -237,6 +244,7 @@
         </div>
       </div>
       <div class="quick" id="quick">
+        <button data-q="today">오늘</button>
         <button data-q="this">이번 주</button>
         <button data-q="next">다음 주</button>
         <button data-q="2w">2주</button>
@@ -289,7 +297,7 @@
   let CHG = {};          // 수업 교체: 날짜 → { 'p|col': {s, t} }
   let LOG = [];          // 교체 내역: [{at, desc, cells:[{d, k, before, after}]}]
   let by3 = {}, by12 = {};
-  let view = store.get(VIEW_KEY) === 'all' ? 'all' : 'me';
+  let view = ['all', 'cls'].includes(store.get(VIEW_KEY)) ? store.get(VIEW_KEY) : 'me';
 
   // ---------- 날짜 도우미 ----------
   const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -350,6 +358,7 @@
       const inRange = !D || (today >= D.from && today <= D.to);
       quick(inRange ? 'this' : 'all', true);
     }
+    fillClasses();
     const saved = store.get(NAME_KEY);
     if (saved && !$('name').value) $('name').value = saved;
     setView(view, true);
@@ -424,6 +433,20 @@
     return r;
   }
 
+  // 요일별 전체시간표의 3학년 칸 → 시간별 구분 { '월|1': 'E3'(선택과목 묶음) 또는 'C'(공통과목) }, 섞였거나 애매한 시간은 뺌
+  function slot3Of(buf) {
+    let w;
+    try { w = TTParser.parseWeekly(buf, { grades: [3] }); } catch (e) { return {}; }
+    const by = {}, out = {};
+    const home = new Set(w.cols.filter(c => /^\d+$/.test(c.cls)).map(c => c.key));
+    w.lessons.forEach(l => { if (home.has(l.col)) (by[l.dow + '|' + l.p] = by[l.dow + '|' + l.p] || []).push(l.subject); });
+    Object.entries(by).forEach(([k, ss]) => {
+      const g = ss.filter(x => /^[A-Z]\d$/.test(x));
+      if (!g.length) out[k] = 'C';
+      else if (g.length === ss.length && new Set(g).size === 1) out[k] = g[0];
+    });
+    return out;
+  }
   async function loadFile(file) {
     if (!adminPw) return;
     const st = $('adminStatus');
@@ -439,6 +462,7 @@
       if (!kind) {
         data = TTParser.parseWeekly(buf, { grades: [1, 2] });
         kind = 'g12';
+        data.slot3 = slot3Of(buf);
       }
       data.fileName = file.name;
       if (kind === 'data') D = data; else W = data;
@@ -448,7 +472,7 @@
       showAdmin();
       st.textContent = '✅ ' + (kind === 'data'
         ? '3학년 날짜별 시간표를 올렸어요. (' + file.name + ' · ' + md(data.from) + '~' + md(data.to) + ')'
-        : '1·2학년 시간표를 올렸어요. (' + file.name + ' · ' + data.cols.map(c => c.label).join(', ') + ' · 3학년 칸은 뺐어요)')
+        : '1·2학년 시간표를 올렸어요. (' + file.name + ' · ' + data.cols.map(c => c.label).join(', ') + ' · 3학년 칸은 선택·공통 시간 구분에만 써요)')
         + ' 이제 모든 선생님 화면에 보여요.';
     } catch (e) {
       console.error(e);
@@ -520,7 +544,8 @@
   function quick(q, silent) {
     const t = parseIso(today);
     let a, b;
-    if (q === 'this') { a = monday(t); b = addDays(a, 4); }
+    if (q === 'today') { a = b = t.getDay() === 6 ? addDays(t, 2) : t.getDay() === 0 ? addDays(t, 1) : t; }   // 주말이면 다음 월요일
+    else if (q === 'this') { a = monday(t); b = addDays(a, 4); }
     else if (q === 'next') { a = addDays(monday(t), 7); b = addDays(a, 4); }
     else if (q === '2w') { a = monday(t); b = addDays(a, 11); }
     else if (q === 'month') { a = new Date(t.getFullYear(), t.getMonth(), 1); b = new Date(t.getFullYear(), t.getMonth() + 1, 0); }
@@ -535,7 +560,8 @@
     view = v;
     store.set(VIEW_KEY, v);
     document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
-    $('nameBox').hidden = v === 'all';
+    $('nameBox').hidden = v !== 'me';
+    $('clsBox').hidden = v !== 'cls';
     $('form').classList.toggle('nonames', v === 'all');
     $('wrap').classList.toggle('wide', v === 'all');
     render();
@@ -714,6 +740,7 @@
     invalidate();
     if (!D && !W) return;
     if (view === 'all') return renderAll();
+    if (view === 'cls') return renderClass();
     const out = $('result');
     const raw = $('name').value.trim();
     const { name, cands } = findTeacher(raw);
@@ -748,6 +775,103 @@
         ? '✏️ 수업을 끌어다 다른 교시에 놓으면 그 시간 같은 반 수업과 맞바꿔요 (터치는 꾹 눌렀다 끌기) · <b style="color:#16a34a">초록 테두리</b>=교체 가능, <b style="color:#ea580c">주황</b>=겹침 · 수업을 누르면 직접 바꾸기. 바꾼 내용은 전체시간표에도 바로 반영돼요.'
         : '수업 바꾸기는 담당자 모드에서 할 수 있어요.') + '</span></div>'
       + '</div>';
+    $('printBtn').onclick = () => window.print();
+  }
+
+  // ---------- 학급시간표 ----------
+  const CLS_KEY = 'tt3.cls';
+  // [{col, grade, label}] : 담임 반만
+  function classList() {
+    const a = W ? W.cols.filter(c => /^\d+$/.test(c.cls)).map(c => ({ col: 'a:' + c.key, grade: c.grade, label: c.label })) : [];
+    return a.concat(places3().filter(p => /^\d+반$/.test(p)).map(p => ({ col: 'c:' + p, grade: 3, label: place3(p) })));
+  }
+  function fillClasses() {
+    const list = classList(), cur = $('cls').value || store.get(CLS_KEY);
+    $('cls').innerHTML = [1, 2, 3].map(g => {
+      const o = list.filter(c => c.grade === g);
+      return o.length ? '<optgroup label="' + g + '학년">' + o.map(c => '<option value="' + esc(c.col) + '">' + esc(c.label) + '</option>').join('') + '</optgroup>' : '';
+    }).join('');
+    if (list.some(c => c.col === cur)) $('cls').value = cur;
+  }
+  // 한 칸 내용: {html, n(수업 1 또는 0)}
+  function classCell(d, p, col, dc) {
+    const c = dc.cells[p + '|' + col];
+    const box = (k, big, small, key) => '<div class="cell ' + k + '"' + (key ? ' data-ck="' + esc(key) + '"' : '') + '>' + esc(big) + small.filter(Boolean).map(x => '<small>' + esc(x) + '</small>').join('') + '</div>';
+    const marks = x => (x.changed ? ' chg' : '') + (x.dup ? ' dup' : '');
+    const word = x => x.changed ? (x.bo ? '보강' : '교체') : '';
+    if (col.startsWith('a:')) {
+      if (!c || (!c.s && !c.t && !c.changed)) return { html: '', n: 0 };
+      if (c.vacated) return { html: box('del', c.s || c.base.s || '수업', ['빈 수업'], d + '|' + p + '|' + col), n: 0 };
+      return { html: box('g12' + marks(c), c.s || c.t, [c.s ? c.t : '', word(c)], d + '|' + p + '|' + col), n: 1 };
+    }
+    // 3학년: 선택과목 시간이면 선택과목·교과교실 수업을 함께 보여 줌
+    const k = slot3(d, p);
+    const el = Object.values(dc.cells).filter(x => x.p === p && /^c:(선택과목|교과교실)/.test(x.col) && x.t)
+      .sort((a, b) => a.col.localeCompare(b.col, 'ko', { numeric: true }));
+    const home = c && c.t ? c : null;
+    if (el.length && (k ? k !== 'C' : !home)) {
+      const all = (home ? [home] : []).concat(el);
+      return { html: box('l' + (all.some(x => x.changed) ? ' chg' : ''), '선택과목' + (k && k !== 'C' ? ' ' + k : ''), all.map(x => colLabel(x.col) + ' ' + x.t + (word(x) ? ' (' + word(x) + ')' : ''))), n: 1 };
+    }
+    if (home) return { html: box('l' + marks(home), home.t, [home.s, word(home)], d + '|' + p + '|' + col), n: 1 };
+    if (c && c.vacated) return { html: box('del', c.base.t, ['빈 수업'], d + '|' + p + '|' + col), n: 0 };
+    return { html: '', n: 0 };
+  }
+  function renderClass() {
+    const out = $('result');
+    $('suggest').innerHTML = '';
+    const cls = classList().find(c => c.col === $('cls').value);
+    if (!cls) { out.innerHTML = '<p class="msg">학급 시간표 자료가 아직 없어요.</p>'; return; }
+    const rg = getRange();
+    if (!rg) { out.innerHTML = '<p class="msg">기간을 선택하세요.</p>'; return; }
+    const [from, to] = rg, col = cls.col, g3 = cls.grade === 3;
+    const weeks = weeksOf(from, to);
+    let total = 0, html = '';
+    weeks.forEach((days, wi) => {
+      const dcs = days.map(dayCells);
+      const maxP = Math.max(6, ...dcs.map(dc => g3 ? dc.maxP3 : dc.maxP12));
+      let head = '<tr><th class="p"></th>';
+      days.forEach((d, i) => {
+        const dc = dcs[i], info = dc.s3.info, tags = [];
+        if (g3) {
+          if (info && info.note) tags.push(info.note);
+          if (info) info.events.filter(e => !(e.periods[0] === 1 && e.periods.length >= info.maxP)).forEach(e => tags.push(e.text));
+        } else if (dc.pl.mode === 'dow') tags.push(dc.pl.dow + '요일 시간표');
+        head += '<th class="' + (d === today ? 'today' : '') + '"><div class="d">' + md(d) + ' (' + dowOf(d) + ')</div>'
+          + [...new Set(tags)].map(t => '<div><span class="tag note">' + esc(t) + '</span></div>').join('') + '</th>';
+      });
+      head += '</tr>';
+      let body = '', count = 0;
+      for (let p = 1; p <= maxP; p++) {
+        body += '<tr><th class="p">' + p + '교시</th>';
+        days.forEach((d, i) => {
+          const dc = dcs[i], s3 = dc.s3, info = s3.info;
+          const off = g3 ? s3.off : !W || dc.pl.mode === 'off';
+          if (off) {
+            const label = g3 ? s3.label : (dc.pl.label || '수업 없음');
+            if (p === 1) body += '<td class="' + (label ? 'ev' : 'nodata') + '" rowspan="' + maxP + '">' + esc(label || '시간표 없음') + '</td>';
+            return;
+          }
+          const ev = g3 && info.events.find(e => e.periods.includes(p));
+          if (ev) { body += '<td class="ev">' + esc(ev.text) + '</td>'; return; }
+          if (p > (g3 ? dc.maxP3 : dc.maxP12)) { body += '<td class="none"></td>'; return; }
+          const r = classCell(d, p, col, dc);
+          count += r.n;
+          body += '<td>' + r.html + '</td>';
+        });
+        body += '</tr>';
+      }
+      total += count;
+      html += '<div class="week' + (wi % 4 === 3 && wi < weeks.length - 1 ? ' pb' : '') + '"><h3><b>' + md(days[0]) + (days.length > 1 ? ' ~ ' + md(days[days.length - 1]) : '') + '</b> · 수업 ' + count + '시간</h3>'
+        + '<div class="tt-scroll"><table class="tt' + (days.length === 1 ? ' one' : '') + '"><thead>' + head + '</thead><tbody>' + body + '</tbody></table></div></div>';
+    });
+    const range = md(from) + '(' + dowOf(from) + ')' + (from === to ? '' : ' ~ ' + md(to) + '(' + dowOf(to) + ')');
+    out.innerHTML = '<div class="card"><div class="summary"><h2>' + esc(cls.label) + ' 학급시간표</h2><span class="meta">' + range + ' · 수업 ' + total + '시간</span>'
+      + '<span class="actions no-print"><button id="printBtn">🖨️ 인쇄</button></span></div>'
+      + (weeks.length ? html : '<p class="msg">선택한 기간에 평일이 없어요.</p>')
+      + '<div class="legend no-print"><span>수업을 누르면 그 선생님 시간표가 나와요.</span>'
+      + '<span><i style="background:' + (g3 ? 'var(--lesson)' : 'var(--g12)') + '"></i>' + (g3 ? '수업 (선생님)' : '수업 (과목 · 선생님)') + '</span>'
+      + '<span><i style="border:2px solid #f59e0b"></i>교체·보강</span><span><i style="background:var(--event)"></i>학교 행사</span></div></div>';
     $('printBtn').onclick = () => window.print();
   }
 
@@ -913,7 +1037,13 @@
   });
   document.addEventListener('click', async e => {
     if (!e.target.closest('#logMsg')) return;
-    const lines = logRows().filter(c => c.checked).map(c => LOG.find(x => logId(x) === c.dataset.logsel)).filter(Boolean).map(x => x.desc.replace(/^\s*보강\s*앱에서\s*반영\s*[:：]?\s*/, ''));
+    const lines = logRows().filter(c => c.checked).map(c => LOG.find(x => logId(x) === c.dataset.logsel)).filter(Boolean).map(x => x.desc.replace(/^\s*보강\s*앱에서\s*반영\s*[:：]?\s*/, ''))
+      .flatMap(s => {
+        const m = s.match(/^(.*?)\s*(?:\d+명\s*)?돌려\s*바꾸기\s*[:：]\s*([\s\S]*)$/);
+        if (!m) return [s];
+        const head = m[1].trim();
+        return m[2].split(/,\s*(?=[^→]*?\d+\/\d+\([^)]*\)\s*\d+교시→)/).map(t => t.trim()).filter(Boolean).map(t => (head ? head + ' ' : '') + t);
+      });
     if (!lines.length) { alert('보낼 교체 내역을 먼저 체크해 주세요.'); return; }
     const msg = '수업 변동 안내 드립니다.\n\n' + lines.join('\n') + '\n\n감사합니다 :)';
     if (await copyText(msg)) alert('복사했어요! 메신저에 붙여넣기(Ctrl+V) 하세요.\n\n' + msg);
@@ -1056,7 +1186,17 @@
   // ---------- 교체 조합 찾기 (2명 맞바꾸기 · 3명 돌려 바꾸기) ----------
   // 선택과목 묶음(A2·B2 …)은 그 학년 모든 칸이 한 덩어리 → 다른 묶음하고만 바꿈. 공통과목은 같은 반 공통과목하고만.
   const isGrp = c => !!c && c.g < 3 && /^[A-Z]\d$/.test(c.s || '');
-  const gradeCols = g => W ? W.cols.filter(c => c.grade === g).map(c => 'a:' + c.key) : [];
+  // 3학년은 날짜별 자료에 과목이 없어서 요일별 시간표의 시간 구분(W.slot3)으로 판단
+  const dow3 = d => { const i = D && D.dayInfo[d], m = i && (i.note || '').match(/([월화수목금])요일\s*수업/); return m ? m[1] : dowOf(d); };
+  const slot3 = (d, p) => (W && W.slot3 && W.slot3[dow3(d) + '|' + p]) || '';
+  const cols3 = () => places3().filter(x => /^\d+반$|^선택과목|^교과교실/.test(x)).map(x => 'c:' + x);
+  // 칸의 종류: 'A2'처럼 묶음 이름 / 'C' 공통과목 / '' 모름·교체 대상 아님
+  function kindOf(d, p, col, c) {
+    if (col.startsWith('a:')) return isGrp(c) ? c.s : 'C';
+    const k = slot3(d, p);
+    return k === 'C' ? (/^c:\d+반$/.test(col) ? 'C' : '') : cols3().includes(col) ? k : '';
+  }
+  const gradeCols = g => g === 3 ? cols3() : W ? W.cols.filter(c => c.grade === g).map(c => 'a:' + c.key) : [];
   const excludedOn = (n, d) => { const i = D && D.dayInfo[d]; return !!(i && i.excluded.includes(n)); };
   function unitAt(d, p, cols) {
     const dc = dayCells(d);
@@ -1069,10 +1209,13 @@
   const busyOut = (n, d, p, cols) => Object.values(dayCells(d).cells).some(c => c.p === p && !cols.includes(c.col) && names(c.t).includes(n));
   function findCombos(key, from, to) {
     const { d, p, col } = splitKey(key);
-    const X0 = cellOf(key), grp = isGrp(X0);
-    const cols = grp ? gradeCols(X0.g) : [col];
+    const X0 = cellOf(key), kind = kindOf(d, p, col, X0), grp = !!kind && kind !== 'C';
+    const g = col.startsWith('c:') ? 3 : X0.g;
+    const cols = grp ? gradeCols(g) : [col];
     const X = unitAt(d, p, cols);
-    const res = { grp, cols, X, two: [], three: [], from, to };
+    const res = { grp, cols, X, two: [], three: [], from, to, g };
+    if (!kind) return { ...res, why: g === 3 && !(W && W.slot3) ? '3학년 선택·공통 시간 정보가 아직 없어요. 담당자 화면에서 요일별 전체시간표 파일을 한 번 다시 올려 주세요.' : '선택과목인지 공통과목인지 알 수 없는 칸이라 조합을 찾지 않아요.' };
+    if (X) X.blk = kind;
     if (!X || !unitNames(X).length) return res;
     const sig = u => cols.map(c => u.cells[c] ? (u.cells[c].s || '') + '/' + (u.cells[c].t || '') : '').join('|');
     const units = [];
@@ -1083,7 +1226,9 @@
         const u = unitAt(dd, pp, cols);
         if (!u) continue;
         const main = grp ? Object.values(u.cells).find(Boolean) : u.cells[col];
-        if (grp ? !isGrp(main) : isGrp(main)) continue;   // 선택과목 ↔ 공통과목은 안 됨
+        const k2 = grp && g < 3 && !isGrp(main) ? '' : kindOf(dd, pp, grp && g < 3 ? main.col : cols[0], main);
+        if (!k2 || (grp ? k2 === 'C' || k2 === kind || !main : k2 !== 'C')) continue;   // 선택과목 ↔ 공통과목은 안 됨
+        u.blk = k2;
         if (sig(u) === sig(X)) continue;
         u.empty = !unitNames(u).length;
         units.push(u);
@@ -1114,7 +1259,7 @@
     return ops;
   }
   function unitText(u, grp) {
-    if (grp) { const m = Object.values(u.cells).find(Boolean); return (m ? m.s : '') + ' 묶음'; }
+    if (grp) return u.blk + ' 묶음';
     const c = Object.values(u.cells)[0];
     return c && c.t ? (c.s ? c.s + ' ' : '') + c.t : '빈 칸';
   }
@@ -1128,7 +1273,7 @@
     if (mode === 'range') { const rg = getRange(); if (rg) [from, to] = rg; }
     const R = findCombos(key, from, to);
     comboState = { key, mode, R };
-    const who = R.grp ? R.X && Object.values(R.X.cells).find(Boolean).s + ' 묶음 (' + (Object.values(R.X.cells).find(Boolean).g) + '학년 전체)' : colLabel(col) + ' ' + unitText(R.X || { cells: {} }, false);
+    const who = R.grp ? R.X && R.X.blk + ' 묶음 (' + R.g + '학년 전체)' : colLabel(col) + ' ' + unitText(R.X || { cells: {} }, false);
     // 선생님 이름을 누르면 그 선생님 현재 시간표 팝업 (data-peek)
     const peekName = (n, u) => {
       const col = R.cols.find(cc => u.cells[cc] && names(u.cells[cc].t).includes(n)) || R.cols[0];
@@ -1150,7 +1295,8 @@
         .map(([k, t]) => '<button data-crange="' + k + '"' + (k === mode ? ' class="on"' : '') + '>' + t + '</button>').join('') + '<button data-back="1">← 시간표로</button></div>'
       + '<p class="meta">' + md(from) + ' ~ ' + md(to) + ' 안에서 아무도 겹치지 않게 바꿀 수 있는 조합이에요. '
       + (R.grp ? '선택과목 묶음은 그 학년 전체가 같이 움직이고, 다른 묶음하고만 바꿔요.' : '같은 반 공통과목끼리만 바꿔요 (선택과목 묶음과는 안 바꿈).') + '</p>';
-    if (!R.X || !unitNames(R.X).length) html += '<p class="msg">이 칸에는 바꿀 수업이 없어요.</p>';
+    if (R.why) html += '<p class="msg">' + esc(R.why) + '</p>';
+    else if (!R.X || !unitNames(R.X).length) html += '<p class="msg">이 칸에는 바꿀 수업이 없어요.</p>';
     else {
       html += '<h3 style="margin:16px 0 4px">2명 맞바꾸기 · ' + R.two.length + '가지</h3>';
       if (!R.two.length) html += '<p class="meta">없어요.</p>';
@@ -1177,7 +1323,7 @@
   }
   async function applyCombo(id) {
     const R = comboState.R, cyc = id[0] === 't' ? [R.X, ...R.two[+id.slice(1)]] : [R.X, ...R.three[+id.slice(1)]];
-    const head = R.grp ? '' : colLabel(R.cols[0]) + ' ';
+    const head = R.grp ? R.g + '학년 ' : colLabel(R.cols[0]) + ' ';
     const desc = head + (cyc.length === 2
       ? slotName(cyc[0].d, cyc[0].p) + ' ' + unitText(cyc[0], R.grp) + ' ↔ ' + slotName(cyc[1].d, cyc[1].p) + ' ' + unitText(cyc[1], R.grp)
       : '3명 돌려 바꾸기: ' + cyc.map((u, i) => unitText(u, R.grp) + ' ' + slotName(u.d, u.p) + '→' + slotName(cyc[(i + 1) % 3].d, cyc[(i + 1) % 3].p)).join(', '));
@@ -1513,6 +1659,7 @@
 
   // ---------- 이벤트 ----------
   $('name').addEventListener('input', render);
+  $('cls').addEventListener('change', () => { store.set(CLS_KEY, $('cls').value); render(); });
   const manual = () => { document.querySelectorAll('#quick button').forEach(x => x.classList.remove('on')); render(); };
   $('from').addEventListener('change', manual);
   $('to').addEventListener('change', manual);
@@ -1531,6 +1678,8 @@
   $('result').addEventListener('click', e => {
     const td = e.target.closest('td.slot');
     if (td) { if (!suppressClick) openTeacher(td.dataset.key); return; }
+    const ck = e.target.closest('.cell[data-ck]');
+    if (ck) { openTeacher(ck.dataset.ck); return; }
     // 개인시간표 수업 누르기 → 그 칸 직접 바꾸기 (담당자)
     const pc = adminPw && e.target.closest('.tt .cell[data-key], .tt .cell[data-open]');
     if (pc) { if (!suppressClick) openTeacher(pc.dataset.key || pc.dataset.open, findTeacher($('name').value.trim()).name); return; }
@@ -1631,7 +1780,7 @@
     catch (e) { $('calStatus').textContent = '⚠️ ' + e.message; }
   };
 
-  if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.__tt = { findCombos, dayCells, unitAt, unitNames, busyOut, gradeCols, cellOf, openTeacher, openCombos };  // 로컬 점검용
+  if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.__tt = { slot3Of, kindOf, setW: f => f(W), state: () => ({ D, W, CHG }), findCombos, dayCells, unitAt, unitNames, busyOut, gradeCols, cellOf, openTeacher, openCombos };  // 로컬 점검용
   init();
 })();
 </script>
