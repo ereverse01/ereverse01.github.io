@@ -1035,17 +1035,52 @@
       logRefresh();
     }
   });
+  // 안내 메시지: 선생님마다 '원래 시간 → 바뀐 시간'
+  function changeMsg(entries) {
+    const T = new Map(), etc = [];   // 선생님 → 줄 목록
+    entries.forEach(en => {
+      const out = [], inn = [];
+      (en.cells || []).forEach(c => {
+        const cut = c.k.indexOf('|'), p = +c.k.slice(0, cut), col = c.k.slice(cut + 1);
+        const cur = dayCells(c.d).cells[c.k], base = (cur && cur.base) || { s: '', t: '' };
+        const v0 = c.before || base, v1 = c.after || base;
+        const n0 = names(v0.t), n1 = names(v1.t);
+        const at = (name, v) => ({ name, d: c.d, p, col, s: v.s || '', bo: v.bo });
+        n0.filter(n => !n1.includes(n)).forEach(n => out.push(at(n, v0)));
+        n1.filter(n => !n0.includes(n)).forEach(n => inn.push(at(n, v1)));
+      });
+      if (!out.length && !inn.length) { etc.push(en.desc); return; }
+      const add = (name, line) => { if (!T.has(name)) T.set(name, []); T.get(name).push(line); };
+      const used = new Set();
+      out.forEach(o => {
+        const free = inn.filter(i => i.name === o.name && !used.has(i));
+        const to = free.find(i => i.col === o.col && i.s === o.s) || free.find(i => i.col === o.col) || free[0];
+        if (to) used.add(to);
+        const sub = !to && inn.find(i => i.bo === o.name && i.d === o.d && i.p === o.p && i.col === o.col);
+        add(o.name, { from: o, to, sub: sub && sub.name });
+      });
+      inn.filter(i => !used.has(i)).forEach(i => add(i.name, { to: i }));
+    });
+    const cls = col => { const l = colLabel(col), m = l.match(/^(\d+)반$/); return m ? '3-' + m[1] : l; };
+    const all = [...T.values()].flat().flatMap(x => [x.from, x.to]).filter(Boolean);
+    const classes = [...new Set(all.map(x => cls(x.col)))];
+    const one = classes.length === 1;
+    const when = x => (one ? '' : cls(x.col) + ' ') + slotName(x.d, x.p);
+    const blocks = [...T].map(([name, list]) => {
+      const subs = [...new Set(list.map(x => (x.from || x.to).s).filter(Boolean))];
+      return '▶ ' + name + ' 선생님' + (subs.length ? ' (' + subs.join(', ') + ')' : '') + '\n'
+        + list.map(x => x.from && x.to ? when(x.from) + ' → ' + when(x.to)
+          : x.from ? when(x.from) + ' → ' + (x.sub ? x.sub + ' 선생님 보강' : '수업 없음')
+          : when(x.to) + (x.to.bo ? ' 보강 (' + x.to.bo + ' 선생님 대신)' : ' 수업 추가')).join('\n');
+    });
+    return '수업 변동 안내 드립니다.' + (one ? ' (' + classes[0] + ')' : '') + '\n\n'
+      + blocks.concat(etc).join('\n\n') + '\n\n감사합니다 🙂';
+  }
   document.addEventListener('click', async e => {
     if (!e.target.closest('#logMsg')) return;
-    const lines = logRows().filter(c => c.checked).map(c => LOG.find(x => logId(x) === c.dataset.logsel)).filter(Boolean).map(x => x.desc.replace(/^\s*보강\s*앱에서\s*반영\s*[:：]?\s*/, ''))
-      .flatMap(s => {
-        const m = s.match(/^(.*?)\s*(?:\d+명\s*)?돌려\s*바꾸기\s*[:：]\s*([\s\S]*)$/);
-        if (!m) return [s];
-        const head = m[1].trim();
-        return m[2].split(/,\s*(?=[^→]*?\d+\/\d+\([^)]*\)\s*\d+교시→)/).map(t => t.trim()).filter(Boolean).map(t => (head ? head + ' ' : '') + t);
-      });
-    if (!lines.length) { alert('보낼 교체 내역을 먼저 체크해 주세요.'); return; }
-    const msg = '수업 변동 안내 드립니다.\n\n' + lines.join('\n') + '\n\n감사합니다 :)';
+    const picked = logRows().filter(c => c.checked).map(c => LOG.find(x => logId(x) === c.dataset.logsel)).filter(Boolean);
+    if (!picked.length) { alert('보낼 교체 내역을 먼저 체크해 주세요.'); return; }
+    const msg = changeMsg(picked);
     if (await copyText(msg)) alert('복사했어요! 메신저에 붙여넣기(Ctrl+V) 하세요.\n\n' + msg);
     else prompt('복사가 안 됐어요. 아래 글을 직접 복사해 주세요.', msg);
   });
