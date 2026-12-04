@@ -135,6 +135,7 @@
   .src { display: inline-block; font-size: .72rem; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; margin-top: 2px; }
   .src[hidden] { display: none; }
   .src.teacher { color: var(--accent); border-color: var(--accent); }
+  .ipa { display: block; font-weight: 400; font-size: .85rem; color: var(--muted); font-family: "Segoe UI", "Lucida Sans Unicode", Arial, sans-serif; }
   .dictlink { display: inline-block; font-size: .75rem; font-weight: 400; font-family: inherit; color: var(--accent); margin-top: 2px; }
   td.del { width: 2.5em; text-align: right; }
   td.del button { padding: 2px 8px; border: none; background: none; color: var(--muted); font-size: 1.1rem; }
@@ -3225,6 +3226,28 @@ zoo=동물원
       return ''; // 오프라인 등: 캐시하지 않고 빈 뜻으로 둔다
     }
   }
+  // 발음기호(IPA): Free Dictionary API(키 불필요)에서 미국식 발음을 우선으로 찾는다. 결과는 브라우저에 캐시한다.
+  const ipaCache = store.get('vocab.v1.ipa') || {};
+  async function lookupIpa(word) {
+    if (word in ipaCache) return ipaCache[word];
+    try {
+      const res = await fetch('https://api.dictionaryapi.dev/api/v2/entries/en/' + encodeURIComponent(word));
+      if (res.status === 404) { ipaCache[word] = ''; store.set('vocab.v1.ipa', ipaCache); return ''; }
+      if (!res.ok) return '';
+      const j = await res.json();
+      const ph = [];
+      (Array.isArray(j) ? j : []).forEach((e) => {
+        (e.phonetics || []).forEach((p) => { if (p && p.text) ph.push(p); });
+        if (e.phonetic) ph.push({ text: e.phonetic });
+      });
+      const pick = ph.find((p) => /-us\./.test(p.audio || '')) || ph[0];
+      ipaCache[word] = pick ? pick.text.trim() : '';
+      store.set('vocab.v1.ipa', ipaCache);
+      return ipaCache[word];
+    } catch {
+      return ''; // 오프라인 등: 캐시하지 않는다
+    }
+  }
   const naverLink = (word) => 'https://en.dict.naver.com/#/search?query=' + encodeURIComponent(word);
 
   // ---------- 링크 인코딩: 지문을 주소(#p=...) 안에 담는다 ----------
@@ -3629,14 +3652,20 @@ zoo=동물원
       const i = words.findIndex((x) => x.base === r.base);
       if (i >= 0) words.splice(i, 1);
       else {
-        const x = { w: k, base: r.base, m: r.meaning, src: r.src };
+        const x = { w: k, base: r.base, m: r.meaning, src: r.src, ipa: ipaCache[r.base] || '' };
         words.push(x);
+        if (!x.ipa) fillIpa(x);
         if (!x.m) fillExternal(x);
       }
       save(); render();
     });
 
     function save() { store.set(key, words.map(({ loading, ...x }) => x)); }
+
+    async function fillIpa(x) {
+      const p = await lookupIpa(x.base);
+      if (p && !x.ipa) { x.ipa = p; save(); render(); }
+    }
 
     async function fillExternal(x) {
       x.loading = true;
@@ -3664,7 +3693,9 @@ zoo=동물원
         const dl = document.createElement('a');
         dl.className = 'dictlink'; dl.href = naverLink(x.base); dl.target = '_blank'; dl.rel = 'noopener';
         dl.textContent = '사전 ↗'; dl.title = '네이버 영어사전에서 보기';
-        en.append(document.createElement('br'), dl);
+        const ip = document.createElement('span');
+        ip.className = 'ipa'; ip.textContent = x.ipa || '';
+        en.append(ip, dl);
         const ko = document.createElement('td');
         const mt = document.createElement('div');
         mt.className = 'meaning' + (x.loading ? ' loading' : ''); mt.contentEditable = 'true'; mt.textContent = x.m;
@@ -3715,14 +3746,14 @@ zoo=동물원
         [`${title} 단어장`],
         [name ? `이름: ${name}` : ''],
         [],
-        ['영어', '한국어 뜻'],
-        ...words.map((x) => [x.base, x.m]),
+        ['영어', '발음기호', '한국어 뜻'],
+        ...words.map((x) => [x.base, x.ipa || '', x.m]),
       ];
     };
 
     // 엑셀(.xlsx) 저장
     $('#xlsxBtn').addEventListener('click', () => {
-      downloadBlob(makeXlsx(bookRows(), [22, 50]), fileBase() + '.xlsx');
+      downloadBlob(makeXlsx(bookRows(), [22, 18, 50]), fileBase() + '.xlsx');
     });
 
     // 구글 시트로 보내기
@@ -3735,7 +3766,7 @@ zoo=동물원
           title, name,
           book: name ? `${name} 단어장` : '내 단어장', // 학생마다 시트 파일 하나, 지문은 탭으로
           file: fileBase(), // 예전 버전 Apps Script 호환
-          rows: words.map((x) => [x.base, x.m]),
+          rows: words.map((x) => [x.base, x.m, x.ipa || '']), // [영어, 뜻, 발음기호]
         });
         const url = SHEETS_URL + '?' + await packForUrl(payload);
         if (win) { win.opener = null; win.location.href = url; } else { location.href = url; }
@@ -3777,6 +3808,8 @@ zoo=동물원
     render();
     // 지난번에 외부 사전을 못 찾고 끝난 단어는 다시 찾아본다
     words.filter((x) => !x.m && !x.src).forEach(fillExternal);
+    // 발음기호가 아직 없는 단어도 채운다
+    words.filter((x) => !x.ipa).forEach(fillIpa);
   }
 
   // ---------- 시작 ----------

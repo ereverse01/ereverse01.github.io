@@ -8,7 +8,7 @@
  * 그러면 학생 본인의 계정으로 실행되어, 학생 드라이브에 단어장 시트가 만들어진다.
  *
  * 단어장 앱이 ?d=(gzip+base64url JSON) 또는 ?p=(base64url JSON) 으로
- * { title, name, book, rows: [[영어, 한국어 뜻], ...] } 를 보낸다.
+ * { title, name, book, rows: [[영어, 한국어 뜻, 발음기호], ...] } 를 보낸다.
  * 학생마다 시트 파일 하나("홍길동 단어장")에 지문별 탭을 만든다.
  * 같은 지문을 다시 보내면 그 탭만 최신 내용으로 바뀐다.
  */
@@ -31,7 +31,7 @@ function doGet(e) {
   const fileName = clean_(data.book || (name ? name + ' 단어장' : '내 단어장'), 100);
   const tabName = tabName_(title || '단어장');
   const rows = (Array.isArray(data.rows) ? data.rows : []).slice(0, 1000).map(function (r) {
-    return [text_(clean_(r[0], 200)), text_(clean_(r[1], 500))];
+    return [text_(clean_(r[0], 200)), text_(clean_(r[2] || '', 100)), text_(clean_(r[1], 500))]; // 영어, 발음기호, 뜻
   });
 
   const ss = openOrCreate_(fileName);
@@ -48,16 +48,17 @@ function doGet(e) {
   sh.clear();
 
   const values = [
-    [text_(title + ' 단어장'), ''],
-    [name ? text_('이름: ' + name) : '', ''],
-    ['', ''],
-    ['영어', '한국어 뜻'],
+    [text_(title + ' 단어장'), '', ''],
+    [name ? text_('이름: ' + name) : '', '', ''],
+    ['', '', ''],
+    ['영어', '발음기호', '한국어 뜻'],
   ].concat(rows);
-  sh.getRange(1, 1, values.length, 2).setValues(values);
+  sh.getRange(1, 1, values.length, 3).setValues(values);
   sh.getRange('A1').setFontWeight('bold').setFontSize(14);
-  sh.getRange(4, 1, 1, 2).setFontWeight('bold').setBackground('#e8f0fe');
+  sh.getRange(4, 1, 1, 3).setFontWeight('bold').setBackground('#e8f0fe');
   sh.setColumnWidth(1, 180);
-  sh.setColumnWidth(2, 380);
+  sh.setColumnWidth(2, 140);
+  sh.setColumnWidth(3, 380);
   sh.setFrozenRows(4);
   SpreadsheetApp.flush();
 
