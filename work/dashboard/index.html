@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>내 바탕화면</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#1b2a49">
+<style>
+:root{--op:.55;--ink:#fff;--muted:rgba(255,255,255,.7);--line:rgba(255,255,255,.22)}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;color:var(--ink);font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;line-height:1.45;
+  background:var(--bg,linear-gradient(135deg,#1b2a49,#3a5a8c 55%,#6a8fb8)) fixed;min-height:100vh}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:14px 24px;padding:20px 24px 4px}
+.clock{font-size:2.6rem;font-weight:300;letter-spacing:.02em;line-height:1}
+.date{color:var(--muted);font-size:.95rem}
+.search{flex:1;min-width:200px;max-width:420px;margin-left:auto}
+.search input{width:100%;padding:10px 16px;border-radius:999px;border:1px solid var(--line);background:rgba(0,0,0,.28);outline:none}
+.search input::placeholder{color:var(--muted)}
+.search input:focus{background:rgba(0,0,0,.4);border-color:rgba(255,255,255,.55)}
+.tools{display:flex;gap:6px}
+.tools button{background:rgba(0,0,0,.28);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+.tools button:hover,.tools button.on{background:rgba(255,255,255,.25)}
+#board{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px;padding:16px 24px 60px;align-items:start}
+.fence{background:rgba(20,28,46,var(--op));backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:0 6px 24px rgba(0,0,0,.18)}
+.fence>.hd{display:flex;align-items:center;gap:6px;padding:9px 12px;background:rgba(255,255,255,.1);user-select:none}
+.fence>.hd h2{flex:1;margin:0;font-size:.92rem;font-weight:600;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fence>.hd .mini{display:none;background:none;border:0;padding:2px 6px;border-radius:6px;color:var(--muted)}
+.edit .fence>.hd .mini{display:inline-block}
+.mini:hover{background:rgba(255,255,255,.2);color:#fff}
+.fence.rolled>.bd{display:none}
+.bd{padding:8px}
+.link{display:flex;align-items:center;gap:10px;padding:7px 8px;border-radius:9px;color:var(--ink);text-decoration:none;position:relative}
+.link:hover{background:rgba(255,255,255,.16)}
+.ico{flex:none;width:28px;height:28px;border-radius:8px;display:grid;place-items:center;font-size:.85rem;font-weight:700;color:#fff;background:hsl(var(--h) 55% 45%)}
+.link span.t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.93rem}
+.link .del{display:none;background:none;border:0;color:var(--muted);padding:0 6px;font-size:1.1rem}
+.edit .link .del{display:block}
+.link .del:hover{color:#ff8a8a}
+.add{display:none;width:100%;margin-top:4px;padding:7px;border:1px dashed var(--line);border-radius:9px;background:none;color:var(--muted)}
+.edit .add{display:block}
+.add:hover{background:rgba(255,255,255,.12);color:#fff}
+.memo{width:100%;min-height:160px;resize:vertical;border:0;background:rgba(0,0,0,.22);border-radius:9px;padding:10px;outline:none;line-height:1.55}
+.newfence{display:none;min-height:60px;border:2px dashed var(--line);border-radius:14px;background:none;color:var(--muted);font-size:1rem}
+.edit .newfence{display:block}
+.newfence:hover{background:rgba(255,255,255,.1);color:#fff}
+dialog{border:1px solid #cfd4dc;border-radius:14px;padding:20px;width:min(360px,92vw);background:#fff;color:#1f2328}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+dialog h3{margin:0 0 12px;font-size:1.05rem}
+dialog label{display:block;font-size:.8rem;color:#6b6f76;margin:10px 0 3px}
+dialog input[type=text]{width:100%;padding:9px 10px;border:1px solid #cfd4dc;border-radius:8px;background:#fff}
+dialog input[type=range]{width:100%}
+dialog .row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+dialog button{padding:8px 14px;border-radius:8px;border:1px solid #cfd4dc;background:#f3f4f6}
+dialog button.pri{background:#2457c5;border-color:#2457c5;color:#fff}
+dialog button.danger{color:#c0392b}
+.sw{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+.sw button{width:38px;height:38px;border-radius:10px;border:2px solid #fff;box-shadow:0 0 0 1px #cfd4dc;padding:0}
+@media (max-width:560px){header{padding:14px 14px 0}#board{padding:12px 14px 50px}.clock{font-size:2.1rem}}
+</style>
+</head>
+<body>
+<header>
+  <div><div class="clock" id="clock">--:--</div><div class="date" id="date"></div></div>
+  <form class="search" id="sf"><input id="q" type="search" placeholder="검색 후 Enter (네이버)" autocomplete="off"></form>
+  <div class="tools">
+    <button id="bEdit" title="칸·링크 편집">✏️ 편집</button>
+    <button id="bSet" title="설정">⚙️</button>
+  </div>
+</header>
+<div id="board"></div>
+
+<dialog id="dLink"><form method="dialog" id="fLink">
+  <h3 id="dLinkT">링크 추가</h3>
+  <label>이름</label><input type="text" id="lName" required>
+  <label>주소 (예: neis.go.kr)</label><input type="text" id="lUrl" required>
+  <div class="row"><button type="button" value="x" class="cancel">취소</button><button class="pri" value="ok">저장</button></div>
+</form></dialog>
+
+<dialog id="dSet"><form method="dialog">
+  <h3>설정</h3>
+  <label>배경</label><div class="sw" id="sw"></div>
+  <label>칸 투명도 (<span id="opv"></span>)</label><input type="range" id="op" min="0.1" max="0.9" step="0.05">
+  <label>백업</label>
+  <div class="row" style="justify-content:flex-start;margin-top:4px">
+    <button type="button" id="bExp">내보내기</button><button type="button" id="bImp">불러오기</button>
+  </div>
+  <div class="row"><button type="button" class="danger" id="bReset">처음 상태로</button><button class="pri" value="ok">닫기</button></div>
+</form></dialog>
+<input type="file" id="file" accept="application/json" hidden>
+
+<script>
+const KEY='desktop-dashboard-v1';
+const BGS=[
+ ['#3a5a8c','linear-gradient(135deg,#1b2a49,#3a5a8c 55%,#6a8fb8)'],
+ ['#2f6b5a','linear-gradient(135deg,#12332c,#2f6b5a 55%,#7fb59f)'],
+ ['#7a3e6e','linear-gradient(135deg,#2c1736,#7a3e6e 55%,#d79ab8)'],
+ ['#b4572e','linear-gradient(135deg,#4a2112,#b4572e 55%,#f0b27a)'],
+ ['#2b2f36','linear-gradient(135deg,#0f1115,#2b2f36 60%,#4a515c)']
+];
+const DEFAULT={bg:0,op:.55,fences:[
+ {id:'f1',t:'수업',l:[['내 맘대로 단어장','../../class/my-vocab/'],['Preposition Room','../../class/preposition-room/'],['독서 멘토링 기록장','../../class/reading-mentoring/'],['지문 학습지 만들기','../../class/worksheet-maker/'],['보상카드','../../class/reinforcement-cards/'],['롤링페이퍼','../../class/rolling-paper/']]},
+ {id:'f2',t:'업무',l:[['수업 진도표','../class-progress/'],['개인시간표','../personal-timetable/'],['학력평가 시간표 교체','../teacher-slot/'],['시험문제 편집','../exam-maker/'],['나이스','https://www.neis.go.kr'],['에듀넷','https://www.edunet.net']]},
+ {id:'f3',t:'개인·가족',l:[['내 메모장','../../family/my-memo/'],['우리집 가계부','../../family/family-budget/'],['우리집 주유카드','../../family/family-fuel/']]},
+ {id:'f4',t:'교회',l:[['이음교구 기도제목','../../church/ieum-prayer/'],['목원 출석부','../../church/mokjang-attendance/']]},
+ {id:'f5',t:'자주 가는 곳',l:[['네이버','https://www.naver.com'],['구글','https://www.google.com'],['유튜브','https://www.youtube.com'],['구글 드라이브','https://drive.google.com'],['깃허브','https://github.com']]},
+ {id:'m1',t:'메모',memo:'오늘 할 일\n- '}
+]};
+let S;
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!S||!Array.isArray(S.fences))S=structuredClone(DEFAULT);
+const save=()=>localStorage.setItem(KEY,JSON.stringify(S));
+const $=s=>document.querySelector(s);
+const el=(tag,props={},...kids)=>{const e=Object.assign(document.createElement(tag),props);kids.flat().forEach(k=>e.append(k));return e};
+const hue=s=>[...s].reduce((a,c)=>(a*31+c.charCodeAt(0))%360,7);
+const fixUrl=u=>{u=u.trim();return /^(https?:|\/|\.\/|\.\.\/|mailto:)/i.test(u)?u:'https://'+u};
+const uid=()=>'f'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+
+function render(){
+  document.documentElement.style.setProperty('--op',S.op);
+  document.body.style.setProperty('--bg',BGS[S.bg]?.[1]||BGS[0][1]);
+  const b=$('#board');b.textContent='';
+  S.fences.forEach((f,i)=>{
+    const hd=el('div',{className:'hd'},
+      el('h2',{textContent:f.t,title:'더블클릭: 접기/펴기',ondblclick:()=>{f.r=!f.r;save();render()}}),
+      el('button',{className:'mini',textContent:'✎',title:'이름 바꾸기',onclick:()=>{const n=prompt('칸 이름',f.t);if(n){f.t=n.trim();save();render()}}}),
+      el('button',{className:'mini',textContent:'◀',title:'앞으로',onclick:()=>move(i,-1)}),
+      el('button',{className:'mini',textContent:'▶',title:'뒤로',onclick:()=>move(i,1)}),
+      el('button',{className:'mini',textContent:'✕',title:'칸 삭제',onclick:()=>{if(confirm(`'${f.t}' 칸을 삭제할까요?`)){S.fences.splice(i,1);save();render()}}}));
+    const bd=el('div',{className:'bd'});
+    if(f.memo!==undefined){
+      bd.append(el('textarea',{className:'memo',value:f.memo,placeholder:'여기에 메모…',oninput:e=>{f.memo=e.target.value;save()}}));
+    }else{
+      f.l.forEach(([n,u],j)=>{
+        const a=el('a',{className:'link',href:fixUrl(u),target:'_blank',rel:'noopener',title:u},
+          el('span',{className:'ico',textContent:[...n][0]||'?'}),
+          el('span',{className:'t',textContent:n}),
+          el('button',{className:'del',textContent:'✕',title:'삭제',onclick:e=>{e.preventDefault();f.l.splice(j,1);save();render()}}));
+        a.firstChild.style.setProperty('--h',hue(n));
+        bd.append(a);
+      });
+      bd.append(el('button',{className:'add',textContent:'＋ 링크 추가',onclick:()=>openLink(f)}));
+    }
+    b.append(el('section',{className:'fence'+(f.r?' rolled':'')},hd,bd));
+  });
+  b.append(el('button',{className:'newfence',textContent:'＋ 새 칸',onclick:newFence}));
+}
+function move(i,d){const j=i+d;if(j<0||j>=S.fences.length)return;[S.fences[i],S.fences[j]]=[S.fences[j],S.fences[i]];save();render()}
+function newFence(){
+  const n=prompt('새 칸 이름');if(!n)return;
+  const memo=confirm('메모칸으로 만들까요?\n확인 = 메모칸, 취소 = 링크칸');
+  S.fences.push(memo?{id:uid(),t:n.trim(),memo:''}:{id:uid(),t:n.trim(),l:[]});save();render();
+}
+let curFence=null;
+function openLink(f){curFence=f;$('#lName').value='';$('#lUrl').value='';$('#dLink').showModal();$('#lName').focus()}
+$('#fLink').addEventListener('submit',e=>{
+  if(e.submitter?.value==='ok'){curFence.l.push([$('#lName').value.trim(),$('#lUrl').value.trim()]);save();render()}
+});
+document.querySelectorAll('.cancel').forEach(b=>b.onclick=()=>b.closest('dialog').close());
+
+$('#bEdit').onclick=e=>{document.body.classList.toggle('edit');e.currentTarget.classList.toggle('on')};
+$('#bSet').onclick=()=>{$('#op').value=S.op;$('#opv').textContent=Math.round(S.op*100)+'%';$('#dSet').showModal()};
+$('#op').oninput=e=>{S.op=+e.target.value;$('#opv').textContent=Math.round(S.op*100)+'%';save();render()};
+BGS.forEach(([c],i)=>$('#sw').append(el('button',{type:'button',title:'배경 '+(i+1),style:'background:'+BGS[i][1],onclick:()=>{S.bg=i;save();render()}})));
+$('#bExp').onclick=()=>{
+  const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:'application/json'})),download:'dashboard-backup.json'});
+  a.click();URL.revokeObjectURL(a.href);
+};
+$('#bImp').onclick=()=>$('#file').click();
+$('#file').onchange=async e=>{
+  try{const d=JSON.parse(await e.target.files[0].text());if(!Array.isArray(d.fences))throw 0;S=d;save();render()}
+  catch(_){alert('올바른 백업 파일이 아니에요.')}
+  e.target.value='';
+};
+$('#bReset').onclick=()=>{if(confirm('모든 칸을 처음 상태로 되돌릴까요? (내 변경 사항이 사라져요)')){S=structuredClone(DEFAULT);save();render()}};
+
+$('#sf').onsubmit=e=>{e.preventDefault();const q=$('#q').value.trim();if(q){window.open('https://search.naver.com/search.naver?query='+encodeURIComponent(q),'_blank','noopener');$('#q').value=''}};
+
+const DAYS=['일','월','화','수','목','금','토'];
+function tick(){
+  const d=new Date(),p=n=>String(n).padStart(2,'0');
+  $('#clock').textContent=p(d.getHours())+':'+p(d.getMinutes());
+  $('#date').textContent=`${d.getFullYear()}년 ${d.getMonth()+1}월 ${d.getDate()}일 ${DAYS[d.getDay()]}요일`;
+}
+tick();setInterval(tick,10000);
+render();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
