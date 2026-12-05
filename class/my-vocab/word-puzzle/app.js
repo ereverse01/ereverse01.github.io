@@ -213,8 +213,20 @@
     </article>
     <article class="panel" id="vil-detail" hidden>
       <div class="panel-head"><h2 id="vd-title"></h2><span class="pill" id="vd-level"></span><button class="btn small push" id="vd-close">← 모든 반</button></div>
-      <div class="village-host" id="village-host"><canvas id="village-canvas"></canvas></div>
-      <p class="hint">끌어서 돌리고, 두 손가락으로 벌리면 커져요.</p>
+      <div class="village-host" id="village-host"><canvas id="village-canvas"></canvas>
+        <div class="vctl" id="vctl">
+          <button type="button" data-v="in" title="확대" aria-label="확대">＋</button>
+          <button type="button" data-v="out" title="축소" aria-label="축소">－</button>
+          <button type="button" data-v="left" title="왼쪽으로 돌리기" aria-label="왼쪽으로 돌리기">↺</button>
+          <button type="button" data-v="right" title="오른쪽으로 돌리기" aria-label="오른쪽으로 돌리기">↻</button>
+          <button type="button" data-v="up" title="위에서 보기" aria-label="위에서 보기">▲</button>
+          <button type="button" data-v="down" title="옆에서 보기" aria-label="옆에서 보기">▼</button>
+          <button type="button" data-v="home" title="처음 모습" aria-label="처음 모습">🏠</button>
+          <button type="button" data-v="full" title="화면 가득" aria-label="화면 가득">⛶</button>
+        </div>
+        <p class="vhelp">끌기: 이동 · 두 손가락: 확대/돌리기 · 두 번 톡: 가까이</p>
+      </div>
+      <p class="hint">끌면 이동하고, 두 손가락으로 벌리면 커져요. 돌리기·기울이기는 화면 속 ↺ ↻ ▲ ▼ 단추를 눌러요.</p>
       <ul class="vd-list" id="vd-list"></ul>
       <ol class="tw-rank" id="vd-rank" hidden></ol>
     </article>
@@ -3717,9 +3729,11 @@ ${draft.passage.trim().slice(0, 12000)}
     sea.rotation.x = -Math.PI / 2; sea.position.y = -0.1; content.add(sea);
     return { scene, root, half: Math.max(x1 - x0, z1 - z0) / 2 + 0.3, spins };
   }
-  function frameCamera(camera, half, aspect, zoom = 1) {
-    const d = (half * 2.6 + 1.2) / Math.min(1.25, Math.max(0.7, aspect)) / zoom;
-    camera.position.set(0, d * 0.62, d * 0.78); camera.lookAt(0, 0, 0);
+  const TILT = Math.atan2(0.62, 0.78);
+  const frameDistance = (half, aspect) => ((half * 2.6 + 1.2) / Math.min(1.25, Math.max(0.7, aspect))) * Math.hypot(0.62, 0.78);
+  function frameCamera(camera, half, aspect) {
+    const d = frameDistance(half, aspect);
+    camera.position.set(0, d * Math.sin(TILT), d * Math.cos(TILT)); camera.lookAt(0, 0, 0);
   }
 
   let VIL = null; // 반별 데이터
@@ -3855,39 +3869,122 @@ ${draft.passage.trim().slice(0, 12000)}
     renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); renderer.outputEncoding = THREE.sRGBEncoding;
     const v = tower ? buildTowerTown(true) : buildVillage(cls, list, { labels: true });
     const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 200);
-    VD = { renderer, camera, ...v, rot: -0.5, zoom: 1, pts: new Map(), raf: 0, last: performance.now(), host, idle: 0 };
+    VD = { renderer, camera, ...v, rot: -0.5, tilt: TILT, zoom: 1, tx: 0, tz: 0, pts: new Map(), raf: 0, last: performance.now(), host, touched: false, tap: null };
     const resize = () => { const w = host.clientWidth, h = host.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); };
     VD.ro = new ResizeObserver(resize); VD.ro.observe(host); resize();
-    // 한 손가락 끌기 = 돌리기, 두 손가락 = 확대/축소, 휠 = 확대/축소
-    host.onpointerdown = (e) => { VD.pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); VD.start = { rot: VD.rot, zoom: VD.zoom, x: e.clientX, dist: pinchDist() }; try { host.setPointerCapture(e.pointerId); } catch {} };
-    host.onpointermove = (e) => {
-      if (!VD || !VD.pts.has(e.pointerId)) return;
-      VD.pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); VD.idle = 0;
-      if (VD.pts.size >= 2) { const d = pinchDist(); if (VD.start.dist) VD.zoom = clampZoom(VD.start.zoom * (d / VD.start.dist)); }
-      else VD.rot = VD.start.rot + (e.clientX - VD.start.x) * 0.01;
+    // 한 손가락(왼쪽 버튼) 끌기 = 이동, 두 손가락 = 확대·돌리기·이동, 휠 = 마우스 자리로 확대, 오른쪽 버튼 끌기 = 돌리기·기울이기
+    const local = (e) => { const r = host.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+    host.onpointerdown = (e) => {
+      if (e.target.closest(".vctl")) return;
+      VD.touched = true;
+      VD.pts.set(e.pointerId, { ...local(e), spin: e.button === 2 || e.shiftKey || e.ctrlKey });
+      try { host.setPointerCapture(e.pointerId); } catch {}
+      VD.down = VD.pts.size === 1 ? { ...local(e), t: performance.now() } : null;
     };
-    const up = (e) => { if (!VD) return; VD.pts.delete(e.pointerId); const p = [...VD.pts.values()][0]; VD.start = { rot: VD.rot, zoom: VD.zoom, x: p ? p.x : 0, dist: pinchDist() }; };
-    host.onpointerup = host.onpointercancel = up;
-    host.onwheel = (e) => { e.preventDefault(); VD.zoom = clampZoom(VD.zoom * (e.deltaY < 0 ? 1.1 : 0.9)); VD.idle = 0; };
+    host.onpointermove = (e) => {
+      const old = VD && VD.pts.get(e.pointerId);
+      if (!old) return;
+      const p = { ...local(e), spin: old.spin };
+      if (VD.down && Math.hypot(p.x - VD.down.x, p.y - VD.down.y) > 8) VD.down = null;
+      if (VD.pts.size === 1) {
+        VD.pts.set(e.pointerId, p);
+        if (old.spin) { turn((p.x - old.x) * 0.01); tiltBy((p.y - old.y) * 0.006); }
+        else pan(old, p);
+        return;
+      }
+      const two = () => { const [a, b] = [...VD.pts.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y), a: Math.atan2(b.y - a.y, b.x - a.x) }; };
+      const m0 = two(); VD.pts.set(e.pointerId, p); const m1 = two();
+      pan(m0, m1);
+      if (m0.d > 10 && m1.d > 10) {
+        zoomAt(m1, m1.d / m0.d);
+        turn(-Math.atan2(Math.sin(m1.a - m0.a), Math.cos(m1.a - m0.a)), m1);
+      }
+    };
+    host.onpointerup = host.onpointercancel = (e) => {
+      if (!VD || !VD.pts.delete(e.pointerId)) return;
+      const d = VD.down; VD.down = null;
+      if (!d || e.type !== "pointerup" || performance.now() - d.t > 300) return;
+      const now = performance.now(), last = VD.tap;
+      if (last && now - last.t < 350 && Math.hypot(d.x - last.x, d.y - last.y) < 30) { zoomAt(d, 1.8); VD.tap = null; }
+      else VD.tap = { x: d.x, y: d.y, t: now };
+    };
+    host.onwheel = (e) => { e.preventDefault(); VD.touched = true; zoomAt(local(e), Math.exp(-Math.max(-120, Math.min(120, e.deltaY)) * 0.0016)); };
+    host.oncontextmenu = (e) => e.preventDefault();
+    $("#vctl").onclick = (e) => {
+      const b = e.target.closest("button"); if (!b || !VD) return;
+      const k = b.dataset.v, mid = { x: host.clientWidth / 2, y: host.clientHeight / 2 };
+      VD.touched = true;
+      if (k === "in") zoomAt(mid, 1.4);
+      else if (k === "out") zoomAt(mid, 1 / 1.4);
+      else if (k === "left") turn(-Math.PI / 8);
+      else if (k === "right") turn(Math.PI / 8);
+      else if (k === "up") tiltBy(0.17);
+      else if (k === "down") tiltBy(-0.17);
+      else if (k === "home") Object.assign(VD, { rot: -0.5, tilt: TILT, zoom: 1, tx: 0, tz: 0, touched: false });
+      else if (k === "full") setVillageFull(!host.classList.contains("full"));
+    };
     const loop = (now) => {
       if (!VD) return;
       VD.raf = requestAnimationFrame(loop);
       if ($("#view-village").hidden) return;
-      const dt = Math.min(0.05, (now - VD.last) / 1000); VD.last = now; VD.idle += dt;
-      if (!VD.pts.size && VD.idle > 2 && !reduced()) VD.rot += dt * 0.12;
+      const dt = Math.min(0.05, (now - VD.last) / 1000); VD.last = now;
+      if (!VD.touched && !reduced()) VD.rot += dt * 0.12; // 손대기 전까지만 저절로 돈다
       VD.root.rotation.y = VD.rot;
       if (!reduced()) for (const s of VD.spins) { const [x, y, z] = s.userData.spin; s.rotation.x += x * dt; s.rotation.y += y * dt; s.rotation.z += z * dt; }
-      frameCamera(camera, VD.half, camera.aspect, VD.zoom);
+      aimCamera();
       renderer.render(VD.scene, camera);
     };
     VD.raf = requestAnimationFrame(loop);
   }
-  function pinchDist() { if (!VD || VD.pts.size < 2) return 0; const [a, b] = [...VD.pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y); }
-  const clampZoom = (z) => Math.min(3.5, Math.max(0.6, z));
+  function aimCamera() {
+    const { camera, tx, tz, tilt } = VD;
+    const d = frameDistance(VD.half, camera.aspect) / VD.zoom;
+    camera.position.set(tx, d * Math.sin(tilt), tz + d * Math.cos(tilt)); camera.lookAt(tx, 0, tz);
+    camera.updateMatrixWorld();
+  }
+  // 화면의 한 점이 가리키는 땅 위 자리
+  function groundAt(p) {
+    aimCamera();
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(new THREE.Vector2((p.x / VD.host.clientWidth) * 2 - 1, 1 - (p.y / VD.host.clientHeight) * 2), VD.camera);
+    return ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3());
+  }
+  function moveTarget(dx, dz) {
+    const lim = VD.half * 1.2, c = (v) => Math.min(lim, Math.max(-lim, v));
+    VD.tx = c(VD.tx + dx); VD.tz = c(VD.tz + dz);
+  }
+  function pan(from, to) {
+    const a = groundAt(from), b = groundAt(to);
+    if (a && b) moveTarget(a.x - b.x, a.z - b.z);
+  }
+  function zoomAt(p, k) {
+    const a = groundAt(p);
+    // 제일 가까이: 건물 한두 채가 화면에 꽉 차는 거리(2.5)
+    const max = Math.max(3.5, frameDistance(VD.half, VD.camera.aspect) / 2.5);
+    VD.zoom = Math.min(max, Math.max(0.6, VD.zoom * k));
+    const b = groundAt(p);
+    if (a && b) moveTarget(a.x - b.x, a.z - b.z);
+  }
+  // 보고 있는 자리(또는 두 손가락 가운데)를 축으로 마을을 돌린다
+  function turn(da, p) {
+    const c = (p && groundAt(p)) || { x: VD.tx, z: VD.tz };
+    const dx = VD.tx - c.x, dz = VD.tz - c.z, cos = Math.cos(da), sin = Math.sin(da);
+    const spin = (x, z) => ({ x: x * cos + z * sin, z: -x * sin + z * cos });
+    const pivot = spin(c.x, c.z), off = { x: dx, z: dz }; // 마을은 원점을 중심으로 도니, 축 자리도 같이 옮긴다
+    VD.rot += da; VD.tx = 0; VD.tz = 0; moveTarget(pivot.x + off.x, pivot.z + off.z);
+  }
+  function tiltBy(d) { VD.tilt = Math.min(1.45, Math.max(0.2, VD.tilt + d)); }
+  function setVillageFull(on) {
+    $("#village-host").classList.toggle("full", on);
+    document.body.classList.toggle("vfull", on);
+    const b = $('#vctl [data-v="full"]'); b.textContent = on ? "✕" : "⛶"; b.title = on ? "작게 보기" : "화면 가득"; b.setAttribute("aria-label", b.title);
+  }
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && VD) setVillageFull(false); });
   function disposeVillageView() {
     if (!VD) return;
     cancelAnimationFrame(VD.raf); VD.ro?.disconnect(); disposeScene(VD.scene); VD.renderer.dispose();
-    const h = VD.host; h.onpointerdown = h.onpointermove = h.onpointerup = h.onpointercancel = h.onwheel = null;
+    const h = VD.host; h.onpointerdown = h.onpointermove = h.onpointerup = h.onpointercancel = h.onwheel = h.oncontextmenu = null;
+    $("#vctl").onclick = null; setVillageFull(false);
     VD = null;
   }
   $("#villages").addEventListener("click", (e) => { const c = e.target.closest(".vcard"); if (c) openVillage(c.dataset.cls); });

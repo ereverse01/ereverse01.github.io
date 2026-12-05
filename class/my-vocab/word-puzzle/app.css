@@ -300,6 +300,15 @@ body { margin: 0; }
 .village-host { position: relative; height: clamp(320px, 62vh, 680px); border-radius: 12px; overflow: hidden; touch-action: none; cursor: grab; border: 1px solid var(--line);
   background: radial-gradient(ellipse at 50% 30%, var(--surface) 0%, var(--surface-2) 70%); }
 #village-canvas { width: 100%; height: 100%; display: block; }
+.village-host { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.village-host:active { cursor: grabbing; }
+.village-host.full { position: fixed; inset: 0; z-index: 1000; height: auto; border: 0; border-radius: 0; background: var(--surface-2); }
+body.vfull { overflow: hidden; }
+.vctl { position: absolute; right: 8px; top: 8px; display: grid; grid-template-columns: repeat(2, 42px); gap: 6px; }
+.vctl button { width: 42px; height: 42px; padding: 0; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-size: 19px; line-height: 1; cursor: pointer; touch-action: manipulation; opacity: .9; }
+.vctl button:active { transform: scale(.94); }
+.vhelp { position: absolute; left: 8px; bottom: 8px; max-width: calc(100% - 16px); margin: 0; padding: 4px 10px; border-radius: 999px; background: var(--surface); color: var(--muted); font-size: 12px; opacity: .85; pointer-events: none; }
+@media (max-width: 480px) { .vctl { grid-template-columns: repeat(2, 36px); gap: 4px; } .vctl button { width: 36px; height: 36px; font-size: 16px; } }
 .vd-list { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 8px; }
 .vd-list li { font-size: 14px; padding: 6px 12px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); }
 .vd-list li b { margin-right: 4px; }
