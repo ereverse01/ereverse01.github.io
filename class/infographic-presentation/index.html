@@ -64,6 +64,10 @@
   .nav { display: flex; justify-content: space-between; margin-top: 18px; gap: 8px; }
   .msg { color: var(--warn); background: var(--warn-soft); border-radius: 10px; padding: 8px 12px; margin-top: 14px; }
   .msg:empty { display: none; }
+  .privacy { margin-top: 18px; border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; font-size: 14px; }
+  .privacy summary { cursor: pointer; font-weight: 700; }
+  .privacy dt { font-weight: 700; margin-top: 8px; }
+  .privacy dd { margin: 0; color: var(--sub); }
   .okmsg { color: #0f6b47; background: var(--ok-soft); border-radius: 10px; padding: 10px 14px; margin-top: 14px; }
 
   .orgs { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
@@ -611,7 +615,17 @@ const VIEWS = [
   () => head(0, '학생 정보를 입력하세요') +
     `<div class="guide"><p>학번과 이름을 정확하게 입력하세요. 입력한 정보는 이후 여러분의 그래픽 결과에 자동으로 연결됩니다.</p></div>
      <label class="field" for="sid">학번</label><input type="text" id="sid" placeholder="예: 20215" inputmode="numeric" autocomplete="off">
-     <label class="field" for="sname">이름</label><input type="text" id="sname" placeholder="예: 김민지" autocomplete="off">`,
+     <label class="field" for="sname">이름</label><input type="text" id="sname" placeholder="예: 김민지" autocomplete="off">
+     <details class="privacy" open><summary>개인정보 수집·이용 안내</summary>
+       <dl>
+         <dt>수집 항목</dt><dd>학번, 이름, 작성한 글(제목·핵심 내용·디자인 프롬프트·발표 대본), 업로드한 그래픽, 저장·제출 시간</dd>
+         <dt>이용 목적</dt><dd>영어 수행평가 진행·평가, 학교생활기록부 작성 참고</dd>
+         <dt>저장 위치</dt><dd>담당 선생님의 Google 스프레드시트·드라이브(국외 서버에 저장될 수 있음). 이 기기에도 작업 내용이 저장됩니다.</dd>
+         <dt>보관 기간</dt><dd>2027년 2월 말까지 보관 후 삭제. 단, 학교 평가 규정에 따라 보관해야 하는 자료는 정해진 기간까지 보관합니다.</dd>
+         <dt>문의·요청</dt><dd>내 정보의 확인·수정·삭제를 원하거나 이 앱 사용이 어려우면 담당 영어 선생님께 말씀하세요.</dd>
+       </dl>
+       <p>글과 그래픽에는 이름·연락처·주소·얼굴 사진 같은 개인정보를 넣지 마세요. ChatGPT 등 외부 도구에도 입력하지 마세요.</p>
+     </details>`,
 
   () => head(1, '내용 정리') +
     `<div class="guide"><p>그래픽으로 표현하고 싶은 내용을 먼저 정리해 보세요.</p>
