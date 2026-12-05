@@ -244,6 +244,13 @@
       </div>
     </div>
     <div class="card hidden" id="tDetail" style="margin-top:16px"></div>
+    <div class="card" id="cCard" style="margin-top:16px">
+      <h2><small>CODE</small>학생 확인 코드</h2>
+      <p class="hint">[코드 만들기·보기]를 처음 누른 순간부터, 학생은 맞는 코드를 넣어야 저장·제출할 수 있습니다. 이미 있는 코드와 제출한 자료는 바뀌지 않습니다. 빠진 학생은 명렬을 불러온 뒤 다시 누르세요.</p>
+      <div class="tools"><button id="btnCodes" class="primary">코드 만들기·보기</button><button id="btnCodesPrint" class="small" disabled>나눠 줄 쪽지 인쇄</button></div>
+      <div class="msg" id="cMsg"></div>
+      <div id="cList"></div>
+    </div>
     <div class="card" id="eCard" style="margin-top:16px">
       <h2><small>EVALUATION</small>발표 평가 · 생기부</h2>
       <div class="guide">
@@ -475,7 +482,7 @@ function scriptText(gap = '') {
 const LS_KEY = 'infographic-presentation-v1';
 const blank = () => ({ step: 0, studentId: '', name: '', title: '', mainMessage: '', keyInfo: [''], organizer: '',
   prompt: '', check4: [], check6: [], audioSec: 0, videoExt: '', submittedAt: '', graphicSentFor: '', scTopic: '', scMessage: '', scDetail: '',
-  sentAs: null, graphicSentAs: null, graphicV: 2 });
+  sentAs: null, graphicSentAs: null, graphicV: 2, code: '' });
 
 let state = blank();
 try { state = Object.assign(blank(), { graphicV: 1 }, JSON.parse(localStorage.getItem(LS_KEY) || '{}')); } catch (e) {}
@@ -532,7 +539,7 @@ function go(step) {
       `(${a.name} 학생이 이미 선생님께 보낸 것은 지워지지 않습니다)
 
 [취소] 학번·이름을 다시 확인합니다.`)) {
-      const who = me(); state = Object.assign(blank(), who, { sentAs: null }); persist();
+      const who = me(); state = Object.assign(blank(), who, { sentAs: null, code: state.code }); persist();
       for (const k of Object.keys(media)) setMedia(k, null);
       if (SHEET_URL) restoreFromServer().then(got => { if (got) { render();   // 이 학생이 다른 컴퓨터에서 하던 기록이 있으면 불러온다
         $('#msg').innerHTML = '<span class="okmsg" style="display:block;margin:0">✓ 선생님께 저장되어 있던 내 기록을 불러왔습니다. 이어서 하세요.</span>'; } }).catch(() => {});
@@ -549,6 +556,14 @@ function go(step) {
 async function next() {
   const d = doneList();
   if (!d[state.step]) { $('#msg').textContent = NEED[state.step]; return; }
+  if (state.step === 0 && SHEET_URL && !busy) {   // 확인 코드가 틀리면 다음으로 넘어가지 않는다
+    busy = true; $('#next').disabled = true; $('#msg').textContent = '확인하는 중…';
+    let wrong = '';
+    try { await post(JSON.stringify({ action: 'check', ...me(), code: state.code.trim() }), { tries: 1, timeout: 20000 }); }
+    catch (e) { if (CODE_MSG[e.code]) wrong = CODE_MSG[e.code]; }   // 인터넷 문제는 그냥 진행
+    busy = false; $('#next').disabled = false; $('#msg').textContent = wrong;
+    if (wrong) return;
+  }
   // 학번·이름을 넣고 넘어갈 때, 이 기기에 작업이 없으면 선생님께 저장된 내 기록을 불러온다 (다른 컴퓨터·초기화된 컴퓨터)
   if (state.step === 0 && localEmpty() && SHEET_URL && !otherStudent() && !busy) {
     busy = true; $('#next').disabled = true; $('#msg').textContent = '저장된 기록이 있는지 확인하는 중…';
@@ -566,7 +581,7 @@ const localEmpty = () => !state.title.trim() && !state.mainMessage.trim() && !st
   && !state.prompt.trim() && !media.graphic && !SCRIPT.some(([k]) => state[k].trim());
 async function restoreFromServer() {
   const who = me();
-  const j = await post(JSON.stringify({ action: 'load', ...who }), { tries: 2, timeout: 30000 });
+  const j = await post(JSON.stringify({ action: 'load', ...who, code: state.code.trim() }), { tries: 2, timeout: 30000 });
   const r = j.record;
   if ((!r && !j.graphic) || !localEmpty() || !sameWho(me(), who)) return false;   // 기다리는 동안 학생이 입력을 시작했으면 덮어쓰지 않는다
   if (r) {
@@ -616,9 +631,10 @@ const VIEWS = [
     `<div class="guide"><p>학번과 이름을 정확하게 입력하세요. 입력한 정보는 이후 여러분의 그래픽 결과에 자동으로 연결됩니다.</p></div>
      <label class="field" for="sid">학번</label><input type="text" id="sid" placeholder="예: 20215" inputmode="numeric" autocomplete="off">
      <label class="field" for="sname">이름</label><input type="text" id="sname" placeholder="예: 김민지" autocomplete="off">
+     <label class="field" for="scode">확인 코드</label><input type="text" id="scode" placeholder="선생님께 받은 6자리 숫자" inputmode="numeric" autocomplete="off">
      <details class="privacy" open><summary>개인정보 수집·이용 안내</summary>
        <dl>
-         <dt>수집 항목</dt><dd>학번, 이름, 작성한 글(제목·핵심 내용·디자인 프롬프트·발표 대본), 업로드한 그래픽, 저장·제출 시간</dd>
+         <dt>수집 항목</dt><dd>학번, 이름, 확인 코드, 작성한 글(제목·핵심 내용·디자인 프롬프트·발표 대본), 업로드한 그래픽, 저장·제출 시간</dd>
          <dt>이용 목적</dt><dd>영어 수행평가 진행·평가, 학교생활기록부 작성 참고</dd>
          <dt>저장 위치</dt><dd>담당 선생님의 Google 스프레드시트·드라이브(국외 서버에 저장될 수 있음). 이 기기에도 작업 내용이 저장됩니다.</dd>
          <dt>보관 기간</dt><dd>2027년 2월 말까지 보관 후 삭제. 단, 학교 평가 규정에 따라 보관해야 하는 자료는 정해진 기간까지 보관합니다.</dd>
@@ -718,7 +734,7 @@ const VIEWS = [
 ];
 
 const BIND = [
-  () => { bindText('#sid', 'studentId'); bindText('#sname', 'name'); },
+  () => { bindText('#sid', 'studentId'); bindText('#sname', 'name'); bindText('#scode', 'code'); },
 
   () => {
     bindText('#title', 'title'); bindText('#mainMessage', 'mainMessage');
@@ -838,6 +854,7 @@ function recordData() {
 }
 
 /* ---------- 서버 전송: 반 전체가 한꺼번에 제출해도 버티도록 시간 제한 + 자동 재시도 ---------- */
+const CODE_MSG = { code: '학번·이름·확인 코드를 다시 확인하세요.', wait: '여러 번 틀렸습니다. 10분 뒤에 다시 하세요.' };
 // text/plain 으로 보내야 Apps Script 가 사전 요청(preflight) 없이 받는다
 async function post(body, { tries = 4, timeout = 60000, keepalive = false, onRetry } = {}) {
   let last;
@@ -850,6 +867,7 @@ async function post(body, { tries = 4, timeout = 60000, keepalive = false, onRet
       const txt = await r.text();
       let j; try { j = JSON.parse(txt); } catch (e) { throw new Error('서버 응답 오류 ' + r.status); }   // 서버가 바빠서 오류 페이지를 준 경우
       if (j.ok) return j;
+      if (CODE_MSG[j.error]) { const e = new Error(CODE_MSG[j.error]); e.code = j.error; e.final = true; throw e; }
       if (j.error === 'key' || j.error === 'data' || j.error === 'file' || j.error === 'action') { const e = new Error(j.error); e.final = true; throw e; }
       throw new Error(j.error || '서버 오류');   // 잠금 시간 초과 등 → 다시 시도
     } catch (e) {
@@ -873,7 +891,7 @@ async function syncNow(leaving) {
   const el = $('#sync'), rec = recordData(), who = { studentId: rec.studentId, name: rec.name };
   const old = sameWho(state.sentAs, who) ? undefined : state.sentAs;
   try {
-    await post(JSON.stringify({ action: 'save', data: rec, old }), { keepalive: !!leaving, tries: leaving ? 1 : 4,
+    await post(JSON.stringify({ action: 'save', data: rec, old, code: state.code.trim() }), { keepalive: !!leaving, tries: leaving ? 1 : 4,
       onRetry: i => { el.className = ''; el.textContent = '☁ 기록 다시 보내는 중… (' + i + ')'; } });
     state.sentAs = who; persist();
     const d = new Date(); el.className = ''; el.textContent = '☁ 기록 전송됨 ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
@@ -899,7 +917,7 @@ async function sendGraphicOnce() {
     try {
       el.className = ''; el.textContent = '☁ 그래픽 전송 중…';
       const data = await toJpegBase64(blob);
-      await post(JSON.stringify({ action: 'image', studentId: id.studentId, name: id.name, mime: 'image/jpeg', data, old }),
+      await post(JSON.stringify({ action: 'image', studentId: id.studentId, name: id.name, mime: 'image/jpeg', data, old, code: state.code.trim() }),
         { timeout: 90000, onRetry: i => { el.className = ''; el.textContent = '☁ 그래픽 다시 보내는 중… (' + i + ')'; } });
       state.graphicSentAs = id;
       if (media.graphic === blob && baseName(state) === who) state.graphicSentFor = who;
@@ -1575,7 +1593,29 @@ function showMode() {
   loadEvals();
   startAuto();
 }
-$('#btnMode').onclick = () => { location.hash = ''; };
+let codes = [];
+$('#btnCodes').onclick = async () => {
+  if (!codes.length && !confirm('코드를 만들면 그때부터 학생은 확인 코드가 있어야 저장·제출할 수 있습니다. 계속할까요?')) return;
+  $('#btnCodes').disabled = true; $('#cMsg').textContent = '불러오는 중…';
+  try {
+    const j = await tPost({ action: 'codes' });
+    if (!j.ok) throw new Error(j.error === 'action' ? OLD_SCRIPT : j.error);
+    codes = j.codes.sort(byId);
+    $('#cMsg').textContent = codes.length ? '' : '학생이 없습니다. 명렬을 먼저 불러오세요.';
+    $('#cList').innerHTML = codes.length ? '<div class="tablewrap"><table><thead><tr><th>학번</th><th>이름</th><th>확인 코드</th></tr></thead><tbody>' +
+      codes.map(c => `<tr><td>${esc(c.studentId)}</td><td>${esc(c.name)}</td><td>${esc(c.code)}</td></tr>`).join('') + '</tbody></table></div>' : '';
+    $('#btnCodesPrint').disabled = !codes.length;
+  } catch (e) { $('#cMsg').textContent = e.message; }
+  $('#btnCodes').disabled = false;
+};
+$('#btnCodesPrint').onclick = () => {
+  const w = window.open('', '_blank');
+  if (!w) { $('#cMsg').textContent = '팝업 차단을 풀고 다시 누르세요.'; return; }
+  w.document.write('<meta charset="utf-8"><title>확인 코드</title><style>body{font-family:sans-serif;display:grid;grid-template-columns:repeat(3,1fr)}div{border:1px dashed #888;padding:14px;break-inside:avoid}b{font-size:22px}</style>' +
+    codes.map(c => `<div>${esc(c.studentId)} ${esc(c.name)}<br>확인 코드 <b>${esc(c.code)}</b></div>`).join(''));
+  w.document.close(); w.print();
+};
+$('#btnMode').onclick = () => { codes = []; $('#cList').innerHTML = $('#cMsg').textContent = ''; $('#btnCodesPrint').disabled = true; location.hash = ''; };
 $('#btnTeacher').onclick = () => { location.hash = '#teacher'; };
 window.onhashchange = showMode;
 

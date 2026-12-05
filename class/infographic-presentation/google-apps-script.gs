@@ -48,6 +48,21 @@ function doPost(e) {
     const req = JSON.parse(e.postData.contents);
     const teacher = TEACHER_KEY.indexOf('여기에') !== 0 && req.key === TEACHER_KEY;
 
+    // 학생 요청은 확인 코드 검사 ("Codes" 시트에 코드가 하나라도 있을 때부터)
+    if (['check', 'save', 'image', 'load'].indexOf(req.action) >= 0) {
+      const who = req.action === 'save' ? (req.data || {}) : req;
+      const bad = checkCode_(String(who.studentId || '').trim(), String(who.name || '').trim(), String(req.code || '').trim());
+      if (bad) return out_({ ok: false, error: bad });
+      if (codesOn_()) delete req.old;   // 코드를 쓰는 동안에는 학생 요청으로 다른 줄을 지우지 않는다
+      if (req.action === 'check') return out_({ ok: true });
+    }
+
+    // 교사: 확인 코드 만들기·보기 (이미 있는 코드는 바꾸지 않는다. 기록·그래픽 시트는 읽기만 한다)
+    if (req.action === 'codes') {
+      if (!teacher) return out_({ ok: false, error: 'key' });
+      return locked_(function () { return out_({ ok: true, codes: makeCodes_() }); });
+    }
+
     if (req.action === 'list') {
       if (!teacher) return out_({ ok: false, error: 'key' });
       const sh = sheet_();
@@ -224,6 +239,62 @@ function doPost(e) {
   } catch (err) {
     return out_({ ok: false, error: String(err) });
   }
+}
+
+function cSheet_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sh = ss.getSheetByName('Codes');
+  if (!sh) sh = ss.insertSheet('Codes');
+  if (sh.getLastRow() === 0) {
+    sh.getRange(1, 1, 1, 3).setValues([['학번', '이름', '확인 코드']]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+
+function codeRows_() {
+  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Codes');
+  if (!sh || sh.getLastRow() < 2) return [];
+  return sh.getRange(2, 1, sh.getLastRow() - 1, 3).getDisplayValues()
+    .map(function (r) { return r.map(function (v) { return String(v).trim(); }); });
+}
+
+function codesOn_() { return codeRows_().length > 0; }
+
+// 통과하면 '', 아니면 'code'(틀림) 또는 'wait'(10번 넘게 틀려 10분 잠금)
+function checkCode_(id, name, code) {
+  const rows = codeRows_();
+  if (!rows.length) return '';
+  const cache = CacheService.getScriptCache(), k = 'fail:' + id;
+  const fails = Number(cache.get(k) || 0);
+  if (fails >= 10) return 'wait';
+  if (code && rows.some(function (r) { return r[0] === id && r[1] === name && r[2] === code; })) return '';
+  cache.put(k, String(fails + 1), 600);
+  return 'code';
+}
+
+// 명렬 + 이미 낸 학생(기록·그래픽) 가운데 코드가 없는 학생에게 6자리 코드를 만든다
+function makeCodes_() {
+  const have = {}, add = [];
+  codeRows_().forEach(function (r) { have[r[0] + '|' + r[1]] = true; });
+  const take = function (name, idCol, nameCol) {
+    const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name);
+    if (!sh || sh.getLastRow() < 2) return;
+    sh.getRange(2, 1, sh.getLastRow() - 1, nameCol).getDisplayValues().forEach(function (r) {
+      const id = String(r[idCol - 1]).trim(), nm = String(r[nameCol - 1]).trim(), key = id + '|' + nm;
+      if (!id || !nm || have[key]) return;
+      have[key] = true;
+      add.push([id, nm, String(Math.floor(100000 + Math.random() * 900000))]);
+    });
+  };
+  take('Roster', 1, 5);
+  take('Records', 1, 2);
+  take('Graphics', 1, 2);
+  if (add.length) {
+    const sh = cSheet_();
+    sh.getRange(sh.getLastRow() + 1, 1, add.length, 3).setNumberFormat('@').setValues(add);
+  }
+  return codeRows_().map(function (r) { return { studentId: r[0], name: r[1], code: r[2] }; });
 }
 
 function locked_(fn) {
