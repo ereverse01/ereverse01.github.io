@@ -1,0 +1,72 @@
+# 앱 모음 저장소 — Claude용 안내
+
+이 저장소에는 여러 개의 작은 웹앱이 분류 폴더(class·work·family·church)별로 들어 있다.
+사용자가 "○○ 고쳐줘"라고 하면 **먼저 아래 표에서 앱을 찾고, 그 폴더 안에서만 작업**한다.
+저장소 전체를 뒤지지 않는다.
+
+## 이 저장소에 있는 앱
+
+| 사용자가 부르는 이름 (예) | 폴더 | 주요 파일 |
+|---|---|---|
+| 단어장, 내 맘대로 단어장 | `class/my-vocab/` | index.html, apps-script/ |
+| 낱말 조각 공방, 낱말 퍼즐, 단어 퍼즐 | `class/my-vocab/word-puzzle/` | index.html, app.js, app.css |
+| 전치사, Preposition Room | `class/preposition-room/` | index.html, gas/ |
+| Finding What Defines Us, 정체성 수업 | `class/finding-what-defines-us/` | index.html, 선생님용.html |
+| 인포그래픽, 인포그래픽 수행평가, 인포그래픽 발표 | `class/infographic-presentation/` | index.html, google-apps-script.gs |
+| 독서 멘토링, 독서 기록장 | `class/reading-mentoring/` | index.html |
+| 학습지, 지문 학습지 | `class/worksheet-maker/` | index.html |
+| 몽타주 | `class/montage-maker/` | index.html, parts.js |
+| 보상카드, 강화카드 | `class/reinforcement-cards/` | index.html, cards.js |
+| 롤링페이퍼 | `class/rolling-paper/` | index.html, apps-script.gs |
+| 진도표, 수업 진도표 | `work/class-progress/` | index.html, google-apps-script.gs |
+| 개인시간표, 시간표, 학급시간표 | `work/personal-timetable/` | index.html, parser.js, gas/ |
+| 학력평가 시간표, 시간표 교체, 감독 교체 | `work/teacher-slot/` | index.html, gas/ |
+| 시험지, 시험문제 편집, 시험지 편집기 | `work/exam-maker/` | index.html, hwpx.js, template.js |
+| 메모장, 내 메모장 | `family/my-memo/` | index.html, sw.js, desktop/ |
+| 가계부 | `family/family-budget/` | index.html |
+| 주유카드 | `family/family-fuel/` | index.html |
+| 기도제목, 이음교구 | `church/ieum-prayer/` | index.html |
+| 출석부, 목원 출석부, 목장 출석 | `church/mokjang-attendance/` | index.html, apps-script.template.gs |
+
+- "시간표"처럼 두 앱에 걸치는 이름이면 어느 앱인지 사용자에게 한 번 확인한다.
+- 두 표 어디에도 없는 앱이면 추측하지 말고 사용자에게 물어본다.
+
+## 이 저장소 밖에 있는 앱 (각자 따로 된 저장소)
+
+아래 앱은 **이 저장소에 코드가 없다.** 사용자가 이 앱을 고쳐 달라고 하면,
+이 저장소에서 비슷한 파일을 만들거나 고치지 말고 다음처럼 안내한다:
+"이 앱은 `ereverse01/저장소이름` 저장소에 있어요. 그 저장소를 선택해서 새 세션을 열어 주세요."
+
+| 사용자가 부르는 이름 (예) | 저장소 | 주소 / 비고 |
+|---|---|---|
+| 면목맨션 탈출, 방탈출, 귀신 탈출 | `ereverse01/haunted-escape` | https://ereverse01.github.io/haunted-escape/ |
+| 영어 독해 멘토링, 영어 멘토링, 레벨테스트 | `ereverse01/english-mentoring` | https://ereverse01.github.io/english-mentoring/ |
+| 금화 대탐험, 보드게임 | `ereverse01/gold-board` | https://ereverse01.github.io/gold-board/ |
+| 웹툰 스튜디오, 쌤 웹툰 | `ereverse01/webtoon-studio` | https://ereverse01.github.io/webtoon-studio/ |
+| 구름 메모장 | `ereverse01/cloud-memo` | https://ereverse01.github.io/cloud-memo/ (위 표의 '내 메모장'과 다른 앱일 수 있음) |
+| 수업 진도 달력, 진도 달력 | `ereverse01/jindo-calendar` | https://ereverse01.github.io/jindo-calendar/ (위 표의 '수업 진도표'와 다른 앱일 수 있음) |
+| 주차별 목표진도표, 목표 진도 | `ereverse01/goal-progress` | https://ereverse01.github.io/goal-progress/ |
+| 우리 가족 달력, 가족 달력 | `ereverse01/family-calendar` | https://ereverse01.github.io/family-calendar/ |
+| 오늘은 내가 선생님 | `ereverse01/today-teacher` | https://ereverse01.github.io/today-teacher/ |
+| 내 안의 조각상, 조각상 | `ereverse01/inner-statue` | https://ereverse01.github.io/inner-statue/ |
+| 보강 신청, 보강 | `ereverse01/bogang` (비공개) | Google Apps Script |
+| 설교노트, 설교 요약 | `ereverse01/sermon-notes` (비공개) | https://sermon-notes-three.vercel.app (Vercel) |
+
+**주의 — 같은 앱이 두 군데 있음:** 시험지 편집기는 이 저장소(`work/exam-maker/`)와
+따로 된 저장소 `ereverse01/exam-maker` 두 곳에 있다. 따로 된 쪽에는 이 저장소에 없는
+`layout.js`, `preview.js`가 있다. 시험지 편집기를 고쳐 달라고 하면 어느 쪽을 고칠지 먼저 사용자에게 확인한다.
+
+## 새 앱을 추가하거나 옮길 때
+
+다음 네 곳을 함께 고친다.
+1. 이 파일(CLAUDE.md)의 표
+2. `README.md`의 표
+3. 첫 화면 `index.html`의 앱 목록
+4. 앱을 옮겼다면 `404.html`의 예전 주소 → 새 주소 표
+
+## 기타
+
+- 앱 주소: `https://ereverse01.github.io/폴더/` (예: `.../work/class-progress/`)
+- GitHub Pages로 바로 배포된다. main에 올라가면 곧 실제 사이트에 반영된다.
+- `.gs` 파일은 Google Apps Script 코드다. 고친 뒤에는 사용자가 Apps Script 편집기에 직접 붙여넣고 다시 배포해야 할 수 있으니, 그 경우 꼭 알려준다.
+- 커밋 메시지는 `앱이름: 바뀐 내용` 형식의 한국어로 쓴다 (예: `진도표: 오늘 크게 보기 버튼 추가`).
