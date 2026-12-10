@@ -62,40 +62,49 @@ body { background: radial-gradient(120% 90% at 50% 20%, #2a3570 0%, var(--night)
 @keyframes qbob { 0%,100% { margin-top: 0; box-shadow: 0 0 0 0 rgba(242,138,160,.6), 0 6px 16px rgba(0,0,0,.35); } 50% { margin-top: -6px; box-shadow: 0 0 0 10px rgba(242,138,160,0), 0 6px 16px rgba(0,0,0,.35); } }
 .thought { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; background: rgba(11,15,34,.72); backdrop-filter: blur(4px); }
 .thought[hidden] { display: none; }
-.thBox { position: relative; width: min(980px, 100%); max-height: 92vh; overflow: auto; background: #fffaf6; color: #2a1a33; border: 4px solid #f28aa0; border-radius: 28px; padding: 26px 40px 20px; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
-.thBox h2 { margin: 0 0 14px; font-family: var(--display); font-size: clamp(36px, 5vw, 56px); color: #d94f78; }
-.thBox h3 { margin: 26px 0 12px; font-family: var(--display); font-size: clamp(24px, 3vw, 32px); color: #3a62a8; }
-.thList { margin: 0; padding-left: 1.4em; font-size: clamp(18px, 2.2vw, 24px); line-height: 1.6; }
-.thList > li { margin-bottom: 10px; }
-.thList ul, .thHow { margin: 6px 0 0; padding-left: 1.2em; font-size: clamp(16px, 2vw, 21px); line-height: 1.7; font-weight: 700; color: #4a3a55; }
-.thHow { font-size: clamp(17px, 2.1vw, 22px); }
-.thClose { position: absolute; top: 14px; right: 16px; width: 40px; height: 40px; border-radius: 50%; border: 0; background: #f7d6df; color: #7a1f35; font-size: 20px; cursor: pointer; }
+.thWrap { position: relative; width: min(980px, 100%); }
+.thBox { position: relative; box-sizing: border-box; width: 100%; min-height: min(600px, 86vh); max-height: 92vh; overflow: auto; display: flex; flex-direction: column; background: rgba(20,26,53,.96); color: var(--paper); border: 1px solid rgba(255,255,255,.16); border-radius: 26px; padding: 28px 44px 22px; box-shadow: 0 20px 60px rgba(0,0,0,.55); }
+.thBox h2 { margin: 0 0 6px; font-family: var(--display); font-weight: 400; font-size: clamp(36px, 5vw, 54px); color: #f59ac0; }
+.thBox h3 { margin: 0 0 16px; font-family: var(--display); font-weight: 400; font-size: clamp(24px, 3vw, 32px); color: var(--star); }
+.thClose { position: absolute; top: 16px; right: 18px; width: 40px; height: 40px; border-radius: 50%; border: 0; background: rgba(255,255,255,.1); color: var(--paper); font-size: 20px; cursor: pointer; }
 .thClose:hover, .thClose:focus-visible { background: #f28aa0; color: #fff; outline: none; }
+.thPage { flex: 1 1 auto; }
 .thPage[hidden] { display: none; }
-.thBox h3.thSub { margin: -8px 0 10px; color: #3a62a8; }
-.thSec { background: #fff; border: 2px solid #f7d6df; border-radius: 18px; padding: 10px 20px; margin-bottom: 9px; }
-.thSec h4 { margin: 0 0 6px; display: flex; align-items: center; gap: 10px; font-size: clamp(19px, 2.3vw, 24px); color: #2a1a33; }
+.thSec { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.13); border-radius: 18px; padding: 12px 22px; margin-bottom: 10px; }
+.thSec h4 { margin: 0 0 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: clamp(19px, 2.3vw, 24px); color: var(--paper); }
 .thSec h4 i { font-style: normal; flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: #f28aa0; color: #fff; font-size: 17px; }
-.thSec h4 { flex-wrap: wrap; }
-.thSec.warn { border-color: #f3d9a8; }
+.thSec.warn { border-color: rgba(232,131,58,.45); }
 .thSec.warn h4 i { background: #e8833a; }
-.thSec.tight { padding: 8px 18px; margin-bottom: 7px; }
+.thSec.tight { padding: 9px 20px; margin-bottom: 8px; }
 .thSec.tight h4 { margin-bottom: 2px; }
-.thSec.tight .thEx { margin-top: 4px; padding: 6px 12px; }
+.thSec.tight .thEx { margin-top: 6px; padding: 7px 14px; }
 .thSec.tight .thEx b { margin-right: 6px; }
-.thTag { font-style: normal; font-size: .68em; font-weight: 700; color: #3a62a8; background: #e3ecfb; border-radius: 999px; padding: 3px 12px; }
-.thSec h4 small { font-size: .7em; font-weight: 400; color: #7a6a85; }
-.thKey { margin: 0 0 4px; font-weight: 700; font-size: clamp(17px, 2.1vw, 21px); color: #d94f78; }
-.thSec ul { margin: 0; padding-left: 1.2em; font-size: clamp(15px, 1.8vw, 18px); line-height: 1.55; color: #4a3a55; }
-.thDef li b { color: #d94f78; margin-right: 6px; }
-.thEx { margin-top: 6px; display: flex; flex-direction: column; gap: 2px; background: #fdf1d8; border-radius: 12px; padding: 8px 14px; font-size: clamp(14px, 1.7vw, 17px); color: #5a4630; }
-.thEx b { color: #b8741a; }
-.thNav { display: flex; justify-content: center; align-items: center; gap: 14px; margin-top: 10px; }
-.thNav button { font: inherit; font-weight: 700; font-size: 16px; border: 0; border-radius: 12px; padding: 9px 16px; background: #f7d6df; color: #7a1f35; cursor: pointer; }
-.thNav button:hover, .thNav button:focus-visible { background: #f28aa0; color: #fff; outline: none; }
-.thNav button:disabled { opacity: .35; cursor: default; background: #f7d6df; color: #7a1f35; }
-.thNav span { font-weight: 700; color: #7a6a85; }
-@media (max-width: 640px) { .thBox { padding: 28px 22px; } }
+.thTag { font-style: normal; font-size: .68em; font-weight: 700; color: #9fdcd3; background: rgba(92,200,185,.16); border: 1px solid rgba(92,200,185,.45); border-radius: 999px; padding: 3px 12px; }
+.thSec ul { margin: 0; padding-left: 1.2em; font-size: clamp(15px, 1.8vw, 18px); line-height: 1.6; color: var(--mist); }
+.thEx { margin-top: 8px; display: flex; flex-direction: column; gap: 3px; background: rgba(246,201,69,.1); border-left: 4px solid var(--star); border-radius: 10px; padding: 10px 16px; font-size: clamp(15px, 1.8vw, 18px); color: var(--paper); }
+.thEx b { color: var(--star); }
+/* one-topic pages (앱 개발의 장점 1·2·3) */
+.thBig { padding: 22px 30px; }
+.thBig h4 { font-size: clamp(24px, 3vw, 32px); margin-bottom: 10px; }
+.thBig h4 i { width: 40px; height: 40px; font-size: 20px; }
+.thBig .thKey { margin: 0 0 12px; font-family: var(--display); font-size: clamp(26px, 3.4vw, 38px); color: #f59ac0; }
+.thBig ul { font-size: clamp(18px, 2.2vw, 23px); line-height: 1.75; color: var(--paper); }
+.thBig .thEx { margin-top: 16px; font-size: clamp(17px, 2vw, 21px); line-height: 1.6; }
+.thDef { list-style: none; padding: 0 !important; display: grid; gap: 12px; }
+.thDef li { background: rgba(255,255,255,.05); border-radius: 14px; padding: 12px 18px; }
+.thDef li b { display: block; font-family: var(--display); font-weight: 400; font-size: 1.2em; color: #f59ac0; margin-bottom: 2px; }
+.thNav { display: flex; justify-content: center; align-items: center; gap: 14px; margin-top: 12px; }
+.thNav button { font: inherit; font-weight: 700; font-size: 16px; border: 0; border-radius: 12px; padding: 9px 16px; background: rgba(255,255,255,.1); color: var(--paper); cursor: pointer; }
+.thNav button:hover, .thNav button:focus-visible { background: var(--star); color: var(--night); outline: none; }
+.thNav button:disabled { opacity: .3; cursor: default; background: rgba(255,255,255,.1); color: var(--paper); }
+.thNav span { font-weight: 700; color: var(--mist); }
+.thIre { position: absolute; right: -128px; bottom: -18px; width: 190px; pointer-events: none; filter: drop-shadow(0 8px 14px rgba(0,0,0,.45)); }
+.thIre .q { animation: thq 1.8s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.thIre .arm { animation: thwave 2.4s ease-in-out infinite; transform-box: fill-box; transform-origin: 10% 90%; }
+@keyframes thq { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+@keyframes thwave { 0%,100% { transform: rotate(0deg); } 50% { transform: rotate(-10deg); } }
+@media (max-width: 1260px) { .thIre { right: -20px; width: 120px; } .thBox { padding-right: 80px; } }
+@media (max-width: 640px) { .thIre { display: none; } .thBox { padding: 24px 20px 18px; } }
 .intro .say-big { font-size: 26px; }
 .tag.era-tag { transform: translate(-50%, -50%); font-size: 20px; padding: 8px 18px; background: #f2e3c6; color: #3b2a14; border: 2px solid var(--paper); }
 .tag.era-tag.e1 { background: #d8a25a; } .tag.era-tag.e2 { background: #a9afc4; } .tag.era-tag.e3 { background: #c9654a; color: var(--paper); } .tag.era-tag.e4 { background: #5ff0d8; color: var(--night); }
@@ -281,31 +290,38 @@ button.chip:hover, button.chip:focus-visible { background: var(--star); color: v
 <div class="say" id="ireSay" aria-live="polite"></div>
 <button class="qmark" id="qmark" type="button" aria-label="이레의 생각 보기" hidden>?</button>
 <div class="thought" id="thought" hidden role="dialog" aria-modal="true" aria-labelledby="thTitle">
+  <div class="thWrap">
   <div class="thBox">
     <button class="thClose" id="thClose" type="button" aria-label="닫기">✕</button>
     <h2 id="thTitle">이레의 생각</h2>
     <section class="thPage" data-pg="0">
-    <h3 class="thSub">앱 개발의 장점</h3>
-    <div class="thSec"><h4><i>1</i>업무</h4>
+    <h3>앱 개발의 장점</h3>
+    <div class="thSec thBig"><h4><i>1</i>업무</h4>
       <p class="thKey">개발은 진화의 출발점</p>
       <ul><li>앱을 하나 만들면, 그 앱 자체가 다음 수정의 여지를 열어 줌</li><li>사용하면서 드러나는 불편이 곧 개선의 단서가 되고, 수정을 거듭할수록 생산성 향상, 정교화, 업무 혁신이 이루어짐</li></ul>
       <div class="thEx"><b>예</b><span>보강신청 앱 → 개인시간표 앱 → 교체 업무 → 두 앱 자동 연동</span><span>독해앱: 교과서·모의고사 지문 → 논문 검색 → CEFR 수준 반영</span></div></div>
-    <div class="thSec"><h4><i>2</i>수업</h4>
-      <p class="thKey">몰입과 안전한 참여</p>
-      <ul><li>흥미 증진</li><li>나서지 않아도 표현 가능한 장치 + 틀려도 재도전 가능</li></ul></div>
-    <div class="thSec"><h4><i>3</i>학생의 새로운 능력 신장</h4>
-      <ul class="thDef"><li><b>확산적 사고의 발판</b> 여러 가능성을 떠올리는 확산적 사고를 자극하고 창의성을 발휘할 바탕을 마련</li><li><b>과제집착력</b> 완벽해질 때까지 계속 수정하며 끈기와 과제 집착력을 기름</li><li><b>성취감·자아효능감</b> 내 손으로 결과물을 완성해 본 경험</li></ul></div>
     </section>
     <section class="thPage" data-pg="1" hidden>
-    <h3 class="thSub">수업에서 앱 사용의 부작용</h3>
+    <h3>앱 개발의 장점</h3>
+    <div class="thSec thBig"><h4><i>2</i>수업</h4>
+      <p class="thKey">몰입과 안전한 참여</p>
+      <ul><li>흥미 증진</li><li>나서지 않아도 표현 가능한 장치 + 틀려도 재도전 가능</li></ul></div>
+    </section>
+    <section class="thPage" data-pg="2" hidden>
+    <h3>앱 개발의 장점</h3>
+    <div class="thSec thBig"><h4><i>3</i>학생의 새로운 능력 신장</h4>
+      <ul class="thDef"><li><b>확산적 사고의 발판</b>여러 가능성을 떠올리는 확산적 사고를 자극하고 창의성을 발휘할 바탕을 마련</li><li><b>과제집착력</b>완벽해질 때까지 계속 수정하며 끈기와 과제 집착력을 기름</li><li><b>성취감·자아효능감</b>내 손으로 결과물을 완성해 본 경험</li></ul></div>
+    </section>
+    <section class="thPage" data-pg="3" hidden>
+    <h3>수업에서 앱 사용의 부작용</h3>
     <div class="thSec warn"><h4><i>1</i>무엇을 평가할 것인가에 대한 혼란</h4>
       <ul><li>인공지능에 100% 의존하는 경우 (부정행위 포함)</li></ul></div>
     <div class="thSec warn"><h4><i>2</i>앱의 불완전성</h4>
       <ul><li>데이터 삭제</li></ul></div>
     <div class="thSec warn"><h4><i>3</i>아날로그적 경험의 축소?</h4></div>
     </section>
-    <section class="thPage" data-pg="2" hidden>
-    <h3 class="thSub">수업에서의 적용점</h3>
+    <section class="thPage" data-pg="4" hidden>
+    <h3>수업에서의 적용점</h3>
     <div class="thSec tight"><h4><i>1</i>정답이 정해지지 않은 과제 제시 <em class="thTag">확산적 사고 · 창의성</em></h4>
       <div class="thEx"><span><b>예</b> 인포그래픽 주제와 디자인을 학생이 직접 정함</span></div></div>
     <div class="thSec tight"><h4><i>2</i>프롬프트나 앱의 기능을 수정하는 과정을 거치게 하기 <em class="thTag">목표지향성 · 과제집착력</em></h4></div>
@@ -316,7 +332,27 @@ button.chip:hover, button.chip:focus-visible { background: var(--star); color: v
     <div class="thSec tight"><h4><i>5</i>시행착오와 검토를 거친 앱 개선 및 안정화 도모</h4></div>
     <div class="thSec tight"><h4><i>6</i>옛 것과의 조화로 어느 것도 놓치지 않도록 균형 맞추기</h4></div>
     </section>
-    <div class="thNav"><button type="button" id="thPrev">‹ 이전</button><span id="thCnt">1 / 3</span><button type="button" id="thNext">다음 ›</button></div>
+    <div class="thNav"><button type="button" id="thPrev">‹ 이전</button><span id="thCnt">1 / 5</span><button type="button" id="thNext">다음 ›</button></div>
+  </div>
+    <svg class="thIre" viewBox="0 -12 150 242" overflow="visible" aria-hidden="true">
+      <g class="q"><circle cx="98" cy="26" r="22" fill="#f28aa0" stroke="#fff" stroke-width="4"/><text x="98" y="36" text-anchor="middle" font-family="Jua, sans-serif" font-size="30" fill="#fff">?</text></g>
+      <path d="M44 76 C38 112 40 142 50 158 L100 158 C110 142 112 112 106 76 Z" fill="#3b2a2a"/>
+      <rect x="56" y="150" width="17" height="56" rx="7" fill="#3a62a8"/><rect x="77" y="150" width="17" height="56" rx="7" fill="#3a62a8"/>
+      <path d="M58 172 v30 M86 172 v30" stroke="#2d4f8c" stroke-width="2"/>
+      <ellipse cx="64" cy="210" rx="12" ry="6" fill="#fbf6ec"/><ellipse cx="86" cy="210" rx="12" ry="6" fill="#fbf6ec"/>
+      <g transform="translate(103 112)"><rect x="-6" y="-14" width="34" height="38" rx="12" fill="#fbf6ec" stroke="#e8dccc" stroke-width="2"/><path d="M-2 -12 l4 -10 l7 8 M22 -12 l-4 -10 l-7 8" fill="#fbf6ec" stroke="#e8dccc" stroke-width="2" stroke-linejoin="round"/><circle cx="5" cy="2" r="2" fill="#2a1a33"/><circle cx="17" cy="2" r="2" fill="#2a1a33"/><path d="M8 10 l3 2 l3 -2" stroke="#e8833a" stroke-width="2" fill="none"/><path d="M6 -12 h10" stroke="#f6c945" stroke-width="2"/><path d="M11 14 l-6 -4 v8 z M11 14 l6 -4 v8 z" fill="#d94f5c"/></g>
+      <path d="M50 108 C50 100 58 96 75 96 C92 96 100 100 100 108 L104 156 L46 156 Z" fill="#f59ac0"/>
+      <path d="M62 98 L66 154 M88 98 L84 154" stroke="#fbf6ec" stroke-width="4" stroke-linecap="round"/>
+      <path d="M52 110 C44 124 44 138 50 148" stroke="#f59ac0" stroke-width="11" stroke-linecap="round" fill="none"/><circle cx="51" cy="149" r="6" fill="#ffd9c2"/>
+      <g class="arm"><path d="M98 108 C110 96 114 80 108 66" stroke="#f59ac0" stroke-width="11" stroke-linecap="round" fill="none"/><circle cx="107" cy="62" r="7" fill="#ffd9c2"/></g>
+      <rect x="69" y="86" width="12" height="12" rx="4" fill="#ffd9c2"/>
+      <ellipse cx="75" cy="72" rx="24" ry="25" fill="#ffd9c2"/>
+      <path d="M50 74 C46 46 64 40 75 41 C90 40 104 48 100 74 C97 60 92 56 86 54 C80 60 64 62 56 58 C52 62 51 68 50 74 Z" fill="#3b2a2a"/>
+      <ellipse cx="66" cy="76" rx="3" ry="4" fill="#2a1a33"/><ellipse cx="84" cy="76" rx="3" ry="4" fill="#2a1a33"/>
+      <circle cx="67" cy="74.5" r="1" fill="#fff"/><circle cx="85" cy="74.5" r="1" fill="#fff"/>
+      <ellipse cx="60" cy="84" rx="4.5" ry="2.6" fill="#f7a8b8" opacity=".8"/><ellipse cx="90" cy="84" rx="4.5" ry="2.6" fill="#f7a8b8" opacity=".8"/>
+      <path d="M70 86 Q75 91 80 86" stroke="#c0485f" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+    </svg>
   </div>
 </div>
 
