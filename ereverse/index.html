@@ -77,6 +77,12 @@ body { background: radial-gradient(120% 90% at 50% 20%, #2a3570 0%, var(--night)
 .thSec h4 { margin: 0 0 6px; display: flex; align-items: center; gap: 10px; font-size: clamp(19px, 2.3vw, 24px); color: #2a1a33; }
 .thSec h4 i { font-style: normal; flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: #f28aa0; color: #fff; font-size: 17px; }
 .thSec h4 { flex-wrap: wrap; }
+.thSec.warn { border-color: #f3d9a8; }
+.thSec.warn h4 i { background: #e8833a; }
+.thSec.tight { padding: 8px 18px; margin-bottom: 7px; }
+.thSec.tight h4 { margin-bottom: 2px; }
+.thSec.tight .thEx { margin-top: 4px; padding: 6px 12px; }
+.thSec.tight .thEx b { margin-right: 6px; }
 .thTag { font-style: normal; font-size: .68em; font-weight: 700; color: #3a62a8; background: #e3ecfb; border-radius: 999px; padding: 3px 12px; }
 .thSec h4 small { font-size: .7em; font-weight: 400; color: #7a6a85; }
 .thKey { margin: 0 0 4px; font-weight: 700; font-size: clamp(17px, 2.1vw, 21px); color: #d94f78; }
@@ -291,16 +297,26 @@ button.chip:hover, button.chip:focus-visible { background: var(--star); color: v
       <ul class="thDef"><li><b>확산적 사고의 발판</b> 여러 가능성을 떠올리는 확산적 사고를 자극하고 창의성을 발휘할 바탕을 마련</li><li><b>과제집착력</b> 완벽해질 때까지 계속 수정하며 끈기와 과제 집착력을 기름</li><li><b>성취감·자아효능감</b> 내 손으로 결과물을 완성해 본 경험</li></ul></div>
     </section>
     <section class="thPage" data-pg="1" hidden>
-    <h3 class="thSub">수업에서의 적용점</h3>
-    <div class="thSec"><h4><i>1</i>정답이 정해지지 않은 과제 제시 <em class="thTag">확산적 사고 · 창의성</em></h4>
-      <div class="thEx"><b>예</b><span>인포그래픽 주제와 디자인을 학생이 직접 정함</span></div></div>
-    <div class="thSec"><h4><i>2</i>프롬프트나 앱의 기능을 수정하는 과정을 거치게 하기 <em class="thTag">목표지향성 · 과제집착력</em></h4></div>
-    <div class="thSec"><h4><i>3</i>과정을 평가</h4>
-      <ul><li>학생들의 프롬프트, 앱 개발 과정을 비교하며, 사고 과정이 어떻게 드러나는지 함께 보기</li></ul></div>
-    <div class="thSec"><h4><i>4</i>완성된 결과물 공유 <em class="thTag">자아효능감</em></h4>
-      <ul><li>반별 갤러리와 발표로 성취 가시화</li></ul></div>
+    <h3 class="thSub">수업에서 앱 사용의 부작용</h3>
+    <div class="thSec warn"><h4><i>1</i>무엇을 평가할 것인가에 대한 혼란</h4>
+      <ul><li>인공지능에 100% 의존하는 경우 (부정행위 포함)</li></ul></div>
+    <div class="thSec warn"><h4><i>2</i>앱의 불완전성</h4>
+      <ul><li>데이터 삭제</li></ul></div>
+    <div class="thSec warn"><h4><i>3</i>아날로그적 경험의 축소?</h4></div>
     </section>
-    <div class="thNav"><button type="button" id="thPrev">‹ 이전</button><span id="thCnt">1 / 2</span><button type="button" id="thNext">다음 ›</button></div>
+    <section class="thPage" data-pg="2" hidden>
+    <h3 class="thSub">수업에서의 적용점</h3>
+    <div class="thSec tight"><h4><i>1</i>정답이 정해지지 않은 과제 제시 <em class="thTag">확산적 사고 · 창의성</em></h4>
+      <div class="thEx"><span><b>예</b> 인포그래픽 주제와 디자인을 학생이 직접 정함</span></div></div>
+    <div class="thSec tight"><h4><i>2</i>프롬프트나 앱의 기능을 수정하는 과정을 거치게 하기 <em class="thTag">목표지향성 · 과제집착력</em></h4></div>
+    <div class="thSec tight"><h4><i>3</i>과정을 평가</h4>
+      <ul><li>학생들의 프롬프트, 앱 개발 과정을 비교하며, 사고 과정이 어떻게 드러나는지 함께 보기</li></ul></div>
+    <div class="thSec tight"><h4><i>4</i>완성된 결과물 공유 <em class="thTag">자아효능감</em></h4>
+      <ul><li>반별 갤러리와 발표로 성취 가시화</li></ul></div>
+    <div class="thSec tight"><h4><i>5</i>시행착오와 검토를 거친 앱 개선 및 안정화 도모</h4></div>
+    <div class="thSec tight"><h4><i>6</i>옛 것과의 조화로 어느 것도 놓치지 않도록 균형 맞추기</h4></div>
+    </section>
+    <div class="thNav"><button type="button" id="thPrev">‹ 이전</button><span id="thCnt">1 / 3</span><button type="button" id="thNext">다음 ›</button></div>
   </div>
 </div>
 
