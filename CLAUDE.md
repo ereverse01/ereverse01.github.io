@@ -27,6 +27,7 @@
 | 주유카드 | `family/family-fuel/` | index.html |
 | 기도제목, 이음교구 | `church/ieum-prayer/` | index.html |
 | 출석부, 목원 출석부, 목장 출석 | `church/mokjang-attendance/` | index.html, apps-script.template.gs |
+| 이레버스, ereverse, 연수 발표 3D 세계 | `ereverse/` | index.html, img/ (Claude 아티팩트에서 만든 정적 사본) |
 
 - "시간표"처럼 두 앱에 걸치는 이름이면 어느 앱인지 사용자에게 한 번 확인한다.
 - 두 표 어디에도 없는 앱이면 추측하지 말고 사용자에게 물어본다.
