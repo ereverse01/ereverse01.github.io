@@ -1,6 +1,6 @@
 # 앱 모음 저장소 — Claude용 안내
 
-이 저장소에는 여러 개의 작은 웹앱이 분류 폴더(class·work·family·church)별로 들어 있다.
+이 저장소에는 여러 개의 작은 웹앱이 분류 폴더(class·work·family·church·game)별로 들어 있다.
 사용자가 "○○ 고쳐줘"라고 하면 **먼저 아래 표에서 앱을 찾고, 그 폴더 안에서만 작업**한다.
 저장소 전체를 뒤지지 않는다.
 
@@ -27,6 +27,7 @@
 | 주유카드 | `family/family-fuel/` | index.html |
 | 기도제목, 이음교구 | `church/ieum-prayer/` | index.html |
 | 출석부, 목원 출석부, 목장 출석 | `church/mokjang-attendance/` | index.html, apps-script.template.gs |
+| 워드몬 킹덤, 워드몬, 단어 몬스터 게임 | `game/monster-kingdom/` | index.html, game.js, words.js(단어·콜로케이션 표), app.css, PLAN.md |
 | 이레버스, ereverse, 연수 발표 3D 세계 | `ereverse/` | index.html, img/ (Claude 아티팩트에서 만든 정적 사본) |
 
 - "시간표"처럼 두 앱에 걸치는 이름이면 어느 앱인지 사용자에게 한 번 확인한다.

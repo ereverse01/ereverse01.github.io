@@ -20,6 +20,7 @@
 | family/my-memo | 내 메모장 |
 | family/family-budget | 우리집 가계부 |
 | family/family-fuel | 우리집 주유카드 |
+| game/monster-kingdom | 워드몬 킹덤 (영어 단어 몬스터 육성 게임, 플레이스토어 출시 준비) |
 | church/ieum-prayer | 이음교구 기도제목 |
 | church/mokjang-attendance | 목원 출석부 |
 

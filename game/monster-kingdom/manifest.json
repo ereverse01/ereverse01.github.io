@@ -1,0 +1,17 @@
+{
+  "name": "워드몬 킹덤",
+  "short_name": "워드몬 킹덤",
+  "description": "영어 단어 몬스터를 키우고 번식·합체시켜 군대를 만들고 영토를 정복하세요.",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#1b1530",
+  "theme_color": "#1b1530",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
