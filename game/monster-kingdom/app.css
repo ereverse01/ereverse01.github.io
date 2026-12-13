@@ -71,3 +71,27 @@ h2:first-child{margin-top:2px}
 .vs{text-align:center;color:var(--dim);margin:8px 0;font-size:13px;min-height:38px}
 .hatch{animation:pop .5s}
 @keyframes pop{0%{transform:scale(.3);opacity:0}70%{transform:scale(1.1)}100%{transform:scale(1);opacity:1}}
+
+/* ---------- 3D 무대 ---------- */
+#stage{position:fixed;inset:0;width:100%;height:100%;z-index:30;pointer-events:none}
+#hud{position:fixed;inset:0;z-index:31;pointer-events:none;overflow:hidden}
+.window{height:44vh;min-height:270px;max-height:420px;border-radius:14px;margin-bottom:10px;background:#1a1238;border:1px solid var(--line)}
+.vwin{height:230px;margin:-2px 0 6px;border-radius:14px;background:#1a1238}
+.big .ko{font-size:20px;font-weight:800}
+.mon .th{display:block;margin:0 auto;object-fit:contain}
+#bwin{flex:1;min-height:260px;border-radius:14px;background:#140d2c}
+.lbl{position:absolute;left:0;top:0;min-width:60px;max-width:110px;text-align:center;font-size:12px;font-weight:800;text-shadow:0 1px 3px #000;transition:opacity .3s}
+.lbl .bar{margin-top:2px;height:6px}
+.lbl.foe b{color:#ff9aa8}.lbl.me b{color:#9af0b8}
+.pop{position:absolute;transform:translate(-50%,0);font-weight:900;font-size:22px;color:#fff;text-shadow:0 2px 4px #000,0 0 10px #ffcf4a;animation:popup .9s forwards}
+.pop.crit{font-size:30px;color:#ffd84a}.pop.good{color:#9af0b8}.pop.weak{color:#9aa3b8}
+@keyframes popup{to{transform:translate(-50%,-46px);opacity:0}}
+#toast{z-index:70}
+#tut{position:fixed;inset:0;z-index:60;pointer-events:none}
+#tut[hidden]{display:none}
+.spot{position:absolute;border-radius:14px;box-shadow:0 0 0 9999px rgba(8,5,20,.74),0 0 0 3px #ffcf4a,0 0 22px 4px #ffcf4acc;transition:left .18s,top .18s,width .18s,height .18s;animation:glowp 1.2s infinite}
+@keyframes glowp{50%{box-shadow:0 0 0 9999px rgba(8,5,20,.74),0 0 0 3px #fff,0 0 30px 8px #ffcf4a}}
+.hand{position:absolute;font-size:34px;animation:tap 0.9s infinite;filter:drop-shadow(0 2px 4px #000)}
+@keyframes tap{50%{transform:translateY(10px) scale(.9)}}
+.bub{position:absolute;left:12px;right:12px;max-width:520px;margin:0 auto;background:#fff;color:#2a1a3a;border-radius:16px;padding:10px 14px 14px;font-weight:800;font-size:16px;line-height:1.45;pointer-events:auto;box-shadow:0 6px 24px #0008}
+.skipbtn{background:none;color:#8a7fb0;font-size:12px;padding:2px 6px;pointer-events:auto}

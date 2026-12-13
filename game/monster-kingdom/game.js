@@ -1,5 +1,6 @@
 'use strict';
-/* 워드몬 킹덤 — 영어 단어 몬스터 육성 전략 게임 (시험판) */
+/* 워드몬 킹덤 — 영어 단어 몬스터 육성 전략 게임 (시험판, 3D) */
+import { loadAssets, thumb as thumb3d, stage } from './stage.js';
 (() => {
 const $ = (s, r = document) => r.querySelector(s);
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -42,10 +43,11 @@ let S;
 const ui = { tab: 'home', dex: 'v', army: false };
 function fresh() {
   const s = { gold: 400, food: 100, mons: [], eggs: [], owned: {}, best: {}, phr: {}, items: {}, cleared: {}, army: [], seq: 1, last: Date.now(), claimed: 0, acc: { g: 0, f: 0 } };
-  s.eggs.push({ id: s.seq++, kind: 'l', letter: 's', end: Date.now() + 4000, dur: 4000 });
+  s.eggs.push({ id: s.seq++, kind: 'l', letter: 'm', force: 'make', rar: 1, end: Date.now(), dur: 1000 });
+  s.tut = 0;
   return s;
 }
-function load() { try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) { S = null; } if (!S || !S.mons) S = fresh(); }
+function load() { try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) { S = null; } if (!S || !S.mons) S = fresh(); if (S.tut === undefined) S.tut = -1; }
 function save() { S.last = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
 
 /* ---------- 단어·몬스터 ---------- */
@@ -78,21 +80,10 @@ function addExp(m, x) {
 const monById = id => S.mons.find(m => m.id == id);
 function income() { const c = clearedCount(); return { g: 20 + c * 6, f: 12 + c * 3 }; }
 
-/* ---------- 그림 ---------- */
-function svg(m, size) {
-  const P = POS[m.pos], h = hash(m.pos + m.w), st = h % 4, id = 'g' + (h % 99999) + (m.phrase ? 'p' : '');
-  const label = m.phrase ? '✦' : m.w;
-  const fs = m.phrase ? 18 : Math.max(8, Math.min(17, 78 / label.length * 1.45));
-  let back = '', top = '';
-  if (st === 0) top = `<path d="M30 30 L24 12 L42 24Z M70 30 L76 12 L58 24Z" fill="${P.c2}"/>`;
-  if (st === 1) back = `<ellipse cx="14" cy="55" rx="14" ry="22" fill="${P.c2}" transform="rotate(-20 14 55)"/><ellipse cx="86" cy="55" rx="14" ry="22" fill="${P.c2}" transform="rotate(20 86 55)"/>`;
-  if (st === 2) top = `<ellipse cx="30" cy="22" rx="8" ry="15" fill="${P.c}"/><ellipse cx="70" cy="22" rx="8" ry="15" fill="${P.c}"/>`;
-  if (st === 3) top = `<path d="M30 28 L36 8 L44 24 L50 4 L56 24 L64 8 L70 28Z" fill="${P.c2}"/>`;
-  const aura = m.rar >= 2 ? `<circle cx="50" cy="55" r="46" fill="${m.rar === 3 ? '#fbbf24' : '#c084fc'}" opacity=".28"/>` : '';
-  const crown = m.rar === 3 || m.phrase ? '<path d="M38 18 L40 6 L46 14 L50 4 L54 14 L60 6 L62 18Z" fill="#ffd84a" stroke="#fff3b0" stroke-width="1.2"/>' : '';
-  return `<svg viewBox="0 0 100 100" width="${size || 72}" height="${size || 72}"><defs><radialGradient id="${id}" cx="40%" cy="30%" r="80%"><stop offset="0" stop-color="${P.c2}"/><stop offset="1" stop-color="${P.c}"/></radialGradient></defs>${aura}${back}${top}<ellipse cx="50" cy="94" rx="28" ry="4" fill="#0004"/><ellipse cx="50" cy="60" rx="36" ry="32" fill="url(#${id})"/><ellipse cx="50" cy="73" rx="26" ry="16" fill="#fff" opacity=".85"/><circle cx="38" cy="50" r="7" fill="#fff"/><circle cx="62" cy="50" r="7" fill="#fff"/><circle cx="39.5" cy="51" r="3.6" fill="#2a1a3a"/><circle cx="63.5" cy="51" r="3.6" fill="#2a1a3a"/><path d="M44 60 Q50 65 56 60" stroke="#2a1a3a" stroke-width="2.2" fill="none" stroke-linecap="round"/><text x="50" y="${m.phrase ? 80 : 78}" text-anchor="middle" font-size="${fs}" font-weight="800" fill="#2a1a3a" font-family="sans-serif">${label}</text>${crown}</svg>`;
-}
-const card = (m, extra = '') => `<div class="mon r${m.rar} pos-${m.pos}${S.army.includes(m.id) ? ' army' : ''}" ${extra}><span class="tag" style="color:${POS[m.pos].c2}">${POS[m.pos].n}</span>${svg(m)}<div class="w">${m.phrase ? m.w : m.w}</div><div class="k">${m.ko}</div><div class="lv">Lv.${m.lv}${m.phrase ? ' ✦' : ''}</div></div>`;
+/* ---------- 그림 (3D 스냅샷) ---------- */
+const thumb = m => { try { return thumb3d(m); } catch (e) { console.warn(e); return ''; } };
+const th = (m, px = 72) => `<img class="th" style="width:${px}px;height:${px}px" src="${thumb(m)}" alt="">`;
+const card = (m, extra = '') => `<div class="mon r${m.rar} pos-${m.pos}${S.army.includes(m.id) ? ' army' : ''}" ${extra}><span class="tag" style="color:${POS[m.pos].c2}">${POS[m.pos].n}</span>${th(m)}<div class="w">${m.phrase ? m.w : m.w}</div><div class="k">${m.ko}</div><div class="lv">Lv.${m.lv}${m.phrase ? ' ✦' : ''}</div></div>`;
 
 /* ---------- 알·부화·번식 ---------- */
 function pickLetter() {
@@ -123,13 +114,14 @@ function hatch(id) {
   const e = S.eggs.find(x => x.id == id); if (!e || e.end > Date.now()) return;
   if (S.mons.length >= monCap()) return toast('몬스터 보관 한도예요. 영토를 넓히면 늘어나요');
   let pos = 'v', pool;
-  if (e.kind === 'l') {
+  if (e.force) pool = W.v.filter(w => w[0] === e.force && !S.owned['v:' + w[0]]);
+  else if (e.kind === 'l') {
     let l = e.letter; pool = W.v.filter(w => w[0][0] === l && !S.owned['v:' + w[0]]);
     if (!pool.length) { l = pickLetter(); pool = l ? W.v.filter(w => w[0][0] === l && !S.owned['v:' + w[0]]) : []; }
   } else { pos = e.pos; pool = W[pos].filter(w => !S.owned[pos + ':' + w[0]]); }
   S.eggs = S.eggs.filter(x => x.id != id);
   if (!pool.length) { S.gold += 200; commit(); return toast('모을 단어가 없어서 골드 200을 받았어요'); }
-  const w = pick(pool), m = mkMon(pos, w[0], rollRar());
+  const w = pick(pool), m = mkMon(pos, w[0], e.rar ?? rollRar());
   commit(); showHatch(m);
 }
 
@@ -206,22 +198,20 @@ async function battle(ai, i) {
   const a = ARENAS[ai], t = a.troops[i], cost = foodCost(a);
   if (!S.army.length) return toast('군대를 편성하세요');
   if (S.food < cost) return toast('군량이 부족해요');
-  S.food -= cost; closeModal();
+  S.food -= cost; closeModal(false);
   const me = armyMons().map((m, k) => fighter(m, 0, k)), en = enemies(a, i).map((m, k) => fighter(m, 1, k));
   const res = simulate(me, en);
-  const fc = f => `<div class="fc pos-${f.pos} r${f.m.rar}" id="f${f.side}-${f.idx}">${svg(f.m, 50)}<div><b>${f.m.w}</b></div><div class="bar hp"><i style="width:100%"></i></div></div>`;
-  const ov = $('#battle'); let skip = false; ov.hidden = false;
-  ov.innerHTML = `<div class="row sp"><b>${a.ic} ${t.n}</b><button class="btn sec sm" id="skip">빠르게 ⏩</button></div><div class="dim" style="margin:6px 0">적 병력</div><div class="side">${en.map(fc).join('')}</div><div class="vs" id="vs">전투 시작!</div><div class="dim" style="margin-bottom:6px">우리 군대</div><div class="side">${me.map(fc).join('')}</div><div id="res" style="margin-top:12px"></div>`;
-  $('#skip').onclick = () => skip = true;
+  const ov = $('#battle'); ov.hidden = false;
+  ov.innerHTML = `<div class="row sp" style="padding:4px 4px 8px"><b>${a.ic} ${t.n}</b><button class="btn sec sm" id="skip">빠르게 ⏩</button></div><div id="bwin"></div><div class="vs" id="vs">전투 시작!</div><div id="res"></div>`;
+  let B = null; try { B = stage.battle($('#bwin'), me, en); } catch (e) { console.warn(e); }
+  $('#skip').onclick = () => stage.speed(12);
+  await sleep(500);
   for (const e of res.ev) {
-    const F = $('#f' + e.f), T = $('#f' + e.t); if (!F || !T) continue;
-    F.classList.add('atk'); T.classList.add('hit');
-    const d = document.createElement('span'); d.className = 'dmg'; d.textContent = '-' + e.dmg + (e.crit ? '!' : ''); T.appendChild(d);
-    T.querySelector('.bar i').style.width = (e.hp / e.max * 100) + '%';
-    if (e.hp <= 0) T.classList.add('dead');
     $('#vs').textContent = e.a > 1 ? '상성 유리! ' + e.dmg : e.a < 1 ? '상성 불리… ' + e.dmg : e.dmg + ' 데미지';
-    await sleep(skip ? 12 : 330); F.classList.remove('atk'); T.classList.remove('hit'); setTimeout(() => d.remove(), 600);
+    if (B) await B.attack(e.f, e.t, e.dmg, e.crit, e.a, e.hp); else await sleep(80);
+    await sleep(stage ? 90 : 0);
   }
+  if (B) B.cheer(res.win ? 0 : 1);
   const first = !S.cleared[tid(a, i)];
   let html;
   if (res.win) {
@@ -236,21 +226,23 @@ async function battle(ai, i) {
     armyMons().forEach(m => addExp(m, Math.round((t.lv * 5 + 10) * .4)));
     html = `<div class="card"><h3 style="margin:0 0 6px">💥 패배…</h3><div class="dim">몬스터를 더 키우고 합체해서 병력을 모은 뒤 다시 도전하세요. (군량은 소모되었어요)</div></div>`;
   }
-  commit(false); $('#res').innerHTML = html + '<button class="btn" style="width:100%" id="bclose">돌아가기</button>';
-  $('#bclose').onclick = () => { ov.hidden = true; render(); };
+  commit(false); $('#vs').textContent = res.win ? '승리!' : '패배…'; $('#res').innerHTML = html + '<button class="btn" style="width:100%" id="bclose">돌아가기</button>';
+  $('#bclose').onclick = () => { if (B) B.dispose(); stage.speed(1); ov.hidden = true; render(); };
 }
 
 /* ---------- 모달·토스트 ---------- */
-function openModal(h) { const m = $('#modal'); m.innerHTML = `<div class="sheet">${h}</div>`; m.hidden = false; }
-function closeModal() { $('#modal').hidden = true; }
+function openModal(h, mon) {
+  const m = $('#modal'); m.innerHTML = `<div class="sheet">${h}</div>`; m.hidden = false;
+  try { if (mon) stage.view(mon, $('#vwin'), $('#modal .sheet')); else stage.view(null); } catch (e) { console.warn(e); }
+}
+function closeModal() { $('#modal').hidden = true; try { stage.view(null); } catch (e) {} }
 let tt; function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('on'), 1800); }
 const gradeText = m => m.phrase ? '' : `재능 <b>${grade(m.g)}</b>`;
 function monBody(m) {
-  const s = stats(m), cap = lvCap(m);
-  return `<div class="big hatch">${svg(m, 150)}<div class="w">${m.w}</div><div>${m.ko}</div><div style="margin-top:6px"><span class="chip" style="--c:${POS[m.pos].c}">${POS[m.pos].n}</span> <span class="chip" style="--c:#555">${RAR[m.rar].n}</span></div></div>`;
+  return `<div class="vwin" id="vwin"></div><div class="big hatch"><div class="ko">${m.ko}</div><div style="margin-top:6px"><span class="chip" style="--c:${POS[m.pos].c}">${POS[m.pos].n}</span> <span class="chip" style="--c:#555">${RAR[m.rar].n}</span></div></div>`;
 }
-function showHatch(m) { openModal(`<h3 class="big">🎉 새 몬스터!</h3>${monBody(m)}<div class="dim big" style="margin:8px 0">${m.pos === 'v' ? '알파벳 ' + m.w[0].toUpperCase() + '에서 태어났어요' : '번식으로 태어났어요'}</div><button class="btn" style="width:100%" data-act="close">좋아요</button>`); render(); }
-function showFuse(m) { openModal(`<h3 class="big">✦ 합체 성공!</h3>${monBody(m)}<div class="card" style="margin-top:10px"><div><b>${m.ex}</b></div><div class="dim">${m.exKo}</div></div><div class="dim">힘이 1.6배! 몬스터 보관함에서 만나요.</div><button class="btn" style="width:100%;margin-top:8px" data-act="close">확인</button>`); render(); }
+function showHatch(m) { openModal(`<h3 class="big">🎉 새 몬스터!</h3>${monBody(m)}<div class="dim big" style="margin:8px 0">${m.pos === 'v' ? '알파벳 ' + m.w[0].toUpperCase() + '에서 태어났어요' : '번식으로 태어났어요'}</div><button class="btn" style="width:100%" data-act="close">좋아요</button>`, m); render(); }
+function showFuse(m) { openModal(`<h3 class="big">✦ 합체 성공!</h3>${monBody(m)}<div class="card" style="margin-top:10px"><div><b>${m.ex}</b></div><div class="dim">${m.exKo}</div></div><div class="dim">힘이 1.6배! 몬스터 보관함에서 만나요.</div><button class="btn" style="width:100%;margin-top:8px" data-act="close">확인</button>`, m); render(); }
 function showMon(id) {
   const m = monById(id); if (!m) return; const s = stats(m), cap = lvCap(m), inA = S.army.includes(m.id);
   const f1 = S.food >= 10 && m.lv < cap;
@@ -265,7 +257,7 @@ function showMon(id) {
    ${canBreed(m) ? `<button class="btn ${m.cd > Date.now() ? 'off' : ''}" data-act="breed" data-id="${m.id}">🥚 번식 → ${POS[NEXT[m.pos]].n} (🪙${breedCost(m)})</button>` : ''}
   </div>
   ${!m.phrase && NEXT[m.pos] && m.lv < BREED_LV ? `<div class="dim" style="margin-top:6px">Lv.${BREED_LV}부터 번식할 수 있어요 (다음 품사: ${POS[NEXT[m.pos]].n})</div>` : ''}
-  <button class="btn sec" style="width:100%;margin-top:10px" data-act="close">닫기</button>`);
+  <button class="btn sec" style="width:100%;margin-top:10px" data-act="close">닫기</button>`, m);
 }
 function armyEdit() {
   const list = [...S.mons].sort((a, b) => power(b) - power(a));
@@ -276,18 +268,25 @@ function armyEdit() {
 const TABS = [['home', '🏰', '왕국'], ['mons', '🐾', '몬스터'], ['lab', '🥚', '연구실'], ['dex', '📖', '도감'], ['war', '⚔️', '전투']];
 function renderHead() { $('#head').innerHTML = `<div class="res"><span>🪙 ${Math.floor(S.gold)}</span><span>🍖 ${Math.floor(S.food)}</span><span>⚔️ ${armyPower()}</span></div><small>워드몬 킹덤</small>`; }
 function renderNav() { $('#nav').innerHTML = TABS.map(t => `<button class="${ui.tab === t[0] ? 'on' : ''}" data-act="tab" data-v="${t[0]}"><b>${t[1]}</b>${t[2]}</button>`).join(''); }
-function render() { renderHead(); renderNav(); $('#view').innerHTML = VIEWS[ui.tab](); tickBars(); }
+function render() {
+  renderHead(); renderNav(); $('#view').innerHTML = VIEWS[ui.tab](); tickBars();
+  try {
+    if (ui.tab === 'home') {
+      const am = armyMons(), list = am.length ? am : [...S.mons].sort((a, b) => power(b) - power(a)).slice(0, 3);
+      stage.home(list, $('#win'), $('#view'), id => showMon(id));
+    } else stage.off();
+  } catch (e) { console.warn(e); }
+}
 function commit(r = true) { save(); renderHead(); if (r) render(); }
 const fmt = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 
 const VIEWS = {
   home() {
     const c = clearedCount(), t = TITLES.filter(x => x[0] <= c).pop()[1], inc = income(), own = ['v', 'n', 'a', 'd'].reduce((s, p) => s + W[p].filter(w => S.owned[p + ':' + w[0]]).length, 0);
-    return `<div class="card"><div class="dim">칭호</div><div style="font-size:22px;font-weight:900">${t}</div>
+    return `<div class="window" id="win"></div>
+    <div class="card"><div class="dim">칭호</div><div style="font-size:22px;font-weight:900">${t}</div>
     <div class="row sp" style="margin-top:8px"><span>정복한 부대 ${c}/9</span><span>단어 ${own}/${TOTAL}</span><span>합체 ${Object.keys(S.phr).length}/${COLLOC.length}</span></div></div>
-    <div class="card"><b>수입</b> <span class="dim">(분당)</span><div>🪙 ${inc.g} · 🍖 ${inc.f}</div></div>
-    <h2>🎯 이렇게 키워요</h2>
-    <div class="card dim" style="line-height:1.7">① <b>알파벳 알</b>을 부화하면 그 글자로 시작하는 <b>동사몬</b>이 나와요.<br>② 먹이로 키워서 <b>Lv.5</b>가 되면 번식 → 동사 → 명사 → 형용사 → 부사 순서로 새 몬스터가 태어나요.<br>③ <b>어울리는 단어끼리 합체</b>하면 영어 표현(콜로케이션) 몬스터가 되고 힘이 1.6배!<br>④ 군대를 꾸려 부대를 격파하면 영토가 넓어지고 <b>전치사 아이템</b>을 얻어요.</div>
+    <div class="card"><b>수입</b> <span class="dim">(분당)</span> &nbsp; 🪙 ${inc.g} · 🍖 ${inc.f}</div>
     <button class="btn" style="width:100%" data-act="buyegg">🥚 알파벳 알 뽑기 (🪙${EGG_COST})</button>
     <div style="margin-top:24px;text-align:center"><button class="btn sec sm" data-act="reset">처음부터 다시</button></div>`;
   },
@@ -301,7 +300,7 @@ const VIEWS = {
       const left = (e.end - now) / 1000, ready = left <= 0;
       return `<div class="card egg"><div class="ball ${e.kind === 'b' ? 'b' : ''}">${e.kind === 'l' ? e.letter.toUpperCase() : POS[e.pos].n[0]}</div><div class="info"><b>${e.kind === 'l' ? `알파벳 ${e.letter.toUpperCase()} 알` : `${e.from}의 ${POS[e.pos].n}몬 알`}</b><div class="bar"><i data-start="${e.end - e.dur}" data-end="${e.end}"></i></div><div class="dim" data-left="${e.end}">${ready ? '부화할 수 있어요!' : fmt(left)}</div></div><button class="btn ${ready ? '' : 'off'}" data-act="hatch" data-id="${e.id}">부화</button></div>`;
     }).join('');
-    const br = S.mons.filter(canBreed).map(m => `<div class="card row sp"><div class="row">${svg(m, 44)}<div><b>${m.w}</b> <span class="chip" style="--c:${POS[m.pos].c}">${POS[m.pos].n}</span><div class="dim">→ ${POS[NEXT[m.pos]].n}몬 · Lv.${m.lv}</div></div></div><button class="btn sm ${m.cd > now ? 'off' : ''}" data-act="breed" data-id="${m.id}">번식 🪙${breedCost(m)}</button></div>`).join('');
+    const br = S.mons.filter(canBreed).map(m => `<div class="card row sp"><div class="row">${th(m, 44)}<div><b>${m.w}</b> <span class="chip" style="--c:${POS[m.pos].c}">${POS[m.pos].n}</span><div class="dim">→ ${POS[NEXT[m.pos]].n}몬 · Lv.${m.lv}</div></div></div><button class="btn sm ${m.cd > now ? 'off' : ''}" data-act="breed" data-id="${m.id}">번식 🪙${breedCost(m)}</button></div>`).join('');
     const items = PREPS.map(p => `<span class="chip" style="--c:${(S.items[p[0]] || 0) ? 'var(--p)' : '#555'}">${p[0]} ×${S.items[p[0]] || 0}</span>`).join(' ');
     const fs = COLLOC.map((c, i) => ({ c, i, st: fuseStatus(c) }));
     const ready = fs.filter(x => x.st.ready && !x.st.done), near = fs.filter(x => !x.st.ready && !x.st.done && x.st.half && x.st.A.ok !== x.st.B.ok).slice(0, 8), hidden = fs.filter(x => !x.st.done).length - ready.length - near.length;
@@ -325,7 +324,7 @@ const VIEWS = {
     } else {
       body = '<div class="grid">' + W[ui.dex].map(w => {
         const k = ui.dex + ':' + w[0];
-        if (S.owned[k]) { const m = { pos: ui.dex, w: w[0], ko: w[1], rar: S.best[k] || 0, lv: 1, g: {}, id: 0 }; return `<div class="mon r${m.rar} pos-${m.pos}">${svg(m)}<div class="w">${w[0]}</div><div class="k">${w[1]}</div></div>`; }
+        if (S.owned[k]) { const m = { pos: ui.dex, w: w[0], ko: w[1], rar: S.best[k] || 0, lv: 1, g: {}, id: 0 }; return `<div class="mon r${m.rar} pos-${m.pos}">${th(m)}<div class="w">${w[0]}</div><div class="k">${w[1]}</div></div>`; }
         return `<div class="mon" style="opacity:.55"><div style="font-size:34px;height:72px;line-height:72px;color:var(--dim)">?</div><div class="w">${w[0][0].toUpperCase()}…</div><div class="k">${w[0].length}글자</div></div>`;
       }).join('') + '</div>';
     }
@@ -376,6 +375,61 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (b && ACT[b.dataset.act]) ACT[b.dataset.act](b.dataset);
 });
 
+/* ---------- 따라 하기 튜토리얼 ---------- */
+const phraseId = () => { const m = S.mons.find(x => x.phrase); return m ? m.id : 0; };
+const navSel = v => () => `#nav [data-v="${v}"]`;
+const closeSel = () => '#modal [data-act="close"]';
+const modalHidden = () => $('#modal').hidden;
+const TUT = [
+  { t: '알이 준비됐어요! 🥚 연구실로 가 볼까요?', sel: navSel('lab'), done: () => ui.tab === 'lab' },
+  { t: '부화 버튼을 눌러 알을 깨워요!', sel: () => '[data-act="hatch"]', done: () => S.mons.length > 0 },
+  { t: '첫 몬스터 탄생! 글자가 곧 몬스터의 몸이에요. 눈이 달린 철자를 확인하고 닫아요.', sel: closeSel, done: modalHidden },
+  { t: '이제 키워 봐요. 몬스터 탭으로!', sel: navSel('mons'), done: () => ui.tab === 'mons' },
+  { t: '몬스터를 눌러요', sel: () => '#view .mon', done: () => !modalHidden() },
+  { t: '먹이를 5번 줘 봐요! 🍖', sel: () => '#modal [data-act="feed"][data-n="5"]', done: () => (S.mons[0] && S.mons[0].lv >= 3),
+    after: () => { if (!S.mons.some(m => m.w === 'decision')) { const d = mkMon('n', 'decision', 0); d.lv = 3; } commit(false); toast('친구 decision(결정)이 합류했어요!'); } },
+  { t: '레벨 업! 닫아요', sel: closeSel, done: modalHidden },
+  { t: '어울리는 단어끼리는 합체할 수 있어요. 연구실로!', sel: navSel('lab'), done: () => ui.tab === 'lab' },
+  { t: 'make + decision = make a decision (결정을 내리다). 합체!', sel: () => '[data-act="fuse"]', done: () => Object.keys(S.phr).length > 0 },
+  { t: '합체 성공! 힘이 1.6배가 됐어요. 닫아요', sel: closeSel, done: modalHidden },
+  { t: '이제 싸워요. 전투 탭으로!', sel: navSel('war'), done: () => ui.tab === 'war' },
+  { t: '군대를 편성해요', sel: () => '[data-act="armyedit"]', done: () => !modalHidden() },
+  { t: '방금 합체한 몬스터를 골라요', sel: () => `#modal [data-act="toggle"][data-id="${phraseId()}"]`, done: () => S.army.length > 0 },
+  { t: '완료를 눌러요', sel: closeSel, done: modalHidden },
+  { t: '첫 부대에 출전해요!', sel: () => '[data-act="sortie"]', done: () => !modalHidden() },
+  { t: '출전!', sel: () => '#modal [data-act="go"]', done: () => !$('#battle').hidden },
+  { t: '몬스터들이 싸워요. 지켜봐요! 👀', sel: () => null, done: () => !!$('#bclose') },
+  { t: '승리! 돌아가요', sel: () => '#bclose', done: () => $('#battle').hidden }
+];
+const tutOn = () => S && S.tut != null && S.tut >= 0;
+function finishTut() {
+  S.tut = -1; S.gold += 200; commit(false); $('#tut').hidden = true;
+  openModal(`<h3 class="big">🎉 튜토리얼 끝!</h3><div class="card" style="text-align:center">이제 자유롭게 키워 보세요.<br>알을 더 뽑고, 번식하고, 합체하고, 영토를 넓혀요!<br><b>🪙 200 선물!</b></div><button class="btn" style="width:100%" data-act="close">시작하기</button>`);
+}
+function tutLoop() {
+  requestAnimationFrame(tutLoop);
+  const box = $('#tut'); if (!tutOn()) { box.hidden = true; return; }
+  const st = TUT[S.tut]; if (!st) return finishTut();
+  if (st.done()) { if (st.after) st.after(); S.tut++; save(); if (S.tut >= TUT.length) finishTut(); return; }
+  box.hidden = false;
+  const sel = st.sel(), el = sel ? document.querySelector(sel) : null, spot = $('#tutspot'), hand = $('#tuthand'), bub = $('#tutbub');
+  $('#tuttext').textContent = st.t; $('#tutstep').textContent = (S.tut + 1) + ' / ' + TUT.length;
+  if (el) {
+    const r = el.getBoundingClientRect(); spot.style.display = 'block';
+    spot.style.cssText += `;left:${r.left - 5}px;top:${r.top - 5}px;width:${r.width + 10}px;height:${r.height + 10}px`;
+    hand.style.display = 'block'; hand.style.left = (r.left + r.width / 2 - 14) + 'px'; hand.style.top = (r.bottom - 6) + 'px';
+    const low = r.top > innerHeight * .5; bub.style.top = low ? '84px' : 'auto'; bub.style.bottom = low ? 'auto' : '90px';
+  } else { spot.style.display = 'none'; hand.style.display = 'none'; bub.style.top = 'auto'; bub.style.bottom = '90px'; }
+}
+document.addEventListener('click', e => {
+  if (!tutOn()) return;
+  if (e.target.closest('#tutskip') || e.target.closest('#skip')) return;
+  const st = TUT[S.tut], sel = st && st.sel(), tgt = sel ? document.querySelector(sel) : null;
+  if (tgt && tgt.contains(e.target)) return;
+  e.stopPropagation(); e.preventDefault();
+}, true);
+$('#tutskip').addEventListener('click', () => { S.tut = -1; save(); $('#tut').hidden = true; });
+
 /* ---------- 시계 ---------- */
 function tickBars() {
   const now = Date.now(); let ready = false;
@@ -384,15 +438,16 @@ function tickBars() {
   return ready;
 }
 function gain(sec) { const i = income(); S.acc.g += i.g / 60 * sec; S.acc.f += i.f / 60 * sec; const g = Math.floor(S.acc.g), f = Math.floor(S.acc.f); S.gold += g; S.food += f; S.acc.g -= g; S.acc.f -= f; }
-function init() {
+async function init() {
   load();
+  try { await loadAssets(); } catch (e) { console.warn('3D 자원 로드 실패', e); }
   gain(Math.min((Date.now() - S.last) / 1000, 8 * 3600));
-  render(); save();
+  render(); save(); tutLoop();
   setInterval(() => { gain(1); renderHead(); if (tickBars() && ui.tab === 'lab' && $('#modal').hidden) render(); }, 1000);
   setInterval(save, 5000);
   document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
-  window.WK = { get S() { return S; }, ACT, ui, render, fuse, hatch, mkMon, COLLOC, simulate, power, stats };
+  window.WK = { get S() { return S; }, ACT, ui, render, fuse, hatch, mkMon, COLLOC, simulate, power, stats, TUT };
 }
 init();
 })();

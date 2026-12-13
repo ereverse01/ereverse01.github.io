@@ -10,6 +10,7 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="app.css">
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/addons/"}}</script>
 </head>
 <body>
 <div id="app">
@@ -20,7 +21,10 @@
 <div id="modal" hidden></div>
 <div id="battle" hidden></div>
 <div id="toast"></div>
+<canvas id="stage"></canvas>
+<div id="hud"></div>
+<div id="tut" hidden><div id="tutspot" class="spot"></div><div id="tuthand" class="hand">👆</div><div id="tutbub" class="bub"><div class="row sp"><small id="tutstep" style="opacity:.6"></small><button id="tutskip" class="skipbtn">건너뛰기</button></div><div id="tuttext"></div></div></div>
 <script src="words.js"></script>
-<script src="game.js"></script>
+<script type="module" src="game.js"></script>
 </body>
 </html>
