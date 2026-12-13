@@ -31,9 +31,13 @@ function mats(pos, rar, unique) {
   const k = pos + rar; if (!unique && matC[k]) return matC[k];
   const c = new THREE.Color(PC[pos]);
   const o = {
-    body: new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: .55 + rar * .12, roughness: .28, metalness: .2 }),
+    body: new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: .95 + rar * .15, roughness: .25, metalness: .2 }),
     halo: new THREE.MeshBasicMaterial({ color: c.clone().lerp(WHITE, .35), transparent: true, opacity: .2 + rar * .03, blending: THREE.AdditiveBlending, depthWrite: false }),
     part: new THREE.MeshStandardMaterial({ color: c.clone().lerp(WHITE, .5), emissive: c, emissiveIntensity: .3, roughness: .5 }),
+    skin: new THREE.MeshStandardMaterial({ color: c.clone().lerp(new THREE.Color(0, 0, 0), .55), emissive: c.clone().multiplyScalar(.2), roughness: .42, metalness: .12 }),
+    inner: new THREE.MeshStandardMaterial({ color: 0xffb3c6, emissive: 0xff7a9a, emissiveIntensity: .25, roughness: .6 }),
+    shell: new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: .2 + rar * .03, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.BackSide }),
+    shell2: new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: .09, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.BackSide }),
     glow: new THREE.SpriteMaterial({ map: glowTex(), color: c, transparent: true, opacity: .5, blending: THREE.AdditiveBlending, depthWrite: false })
   };
   if (!unique) matC[k] = o; return o;
@@ -50,72 +54,101 @@ const G = {
   eye: new THREE.SphereGeometry(.15, 16, 12), pupil: new THREE.SphereGeometry(.078, 12, 10), shine: new THREE.SphereGeometry(.026, 8, 6),
   foot: new THREE.SphereGeometry(.13, 12, 8), leg: new THREE.CylinderGeometry(.035, .035, 1, 6), arm: new THREE.CapsuleGeometry(.055, .26, 4, 8),
   cone: new THREE.ConeGeometry(.09, .34, 8), spike: new THREE.ConeGeometry(.055, .2, 6), ball: new THREE.SphereGeometry(.08, 10, 8), rod: new THREE.CylinderGeometry(.018, .018, .4, 6),
-  wing: new THREE.ConeGeometry(.17, .6, 3), spark: new THREE.SphereGeometry(.05, 6, 5)
+  wing: new THREE.ConeGeometry(.17, .6, 3), spark: new THREE.SphereGeometry(.05, 6, 5), unit: new THREE.SphereGeometry(1, 36, 24), ear: new THREE.ConeGeometry(.2, .55, 10), earRound: new THREE.SphereGeometry(.24, 14, 10), earLong: new THREE.CapsuleGeometry(.12, .5, 4, 10), claw: new THREE.ConeGeometry(.035, .13, 6), mouth: new THREE.TorusGeometry(.11, .028, 6, 14, Math.PI)
 };
 
 /* ---------- 몬스터 만들기 ---------- */
+function rngFrom(h) { let s = h >>> 0; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const UP = new THREE.Vector3(0, 1, 0), FWD = new THREE.Vector3(0, 0, 1);
 function build(m, unique) {
-  const pos = m.pos, rar = m.rar || 0, M = mats(pos, rar, unique), word = m.w, style = hash(pos + word) % 5;
+  const pos = m.pos, rar = m.rar || 0, M = mats(pos, rar, unique), word = m.w, h = hash(pos + word), rnd = rngFrom(h);
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
-  // 긴 표현은 두 줄로 쌓는다
+  /* 1) 글자 배치 (긴 표현은 두 줄) */
   let lines = [word];
   if (word.includes(' ') && word.length > 9) { let best = 0, bd = 99; [...word].forEach((c, i) => { if (c === ' ' && Math.abs(i - (word.length - i - 1)) < bd) { bd = Math.abs(i - (word.length - i - 1)); best = i; } }); lines = [word.slice(0, best), word.slice(best + 1)]; }
-  const LH = 1.15, L = [], rows = []; let total = 0;
+  const LH = 1.15, L = []; let total = 0;
   lines.forEach((ln, li) => {
     let x = 0; const row = [];
     for (const ch of ln) {
       if (ch === ' ') { x += .4; continue; }
       const q = glyph(ch), lg = new THREE.Group(); lg.position.x = x;
-      const mesh = new THREE.Mesh(q.geo, M.body); lg.add(mesh);
+      lg.add(new THREE.Mesh(q.geo, M.body));
       const sh = new THREE.Mesh(q.geo, M.halo); sh.scale.setScalar(1.09); sh.position.set(-q.w * .045, -(q.minY + q.maxY) * .045, 0); lg.add(sh);
-      body.add(lg); const l = { g: lg, w: q.w, minY: q.minY, maxY: q.maxY, x, by: (lines.length - 1 - li) * LH, li }; row.push(l); L.push(l); x += q.w + .1;
+      body.add(lg); const l = { g: lg, w: q.w, minY: q.minY, maxY: q.maxY, by: (lines.length - 1 - li) * LH }; row.push(l); L.push(l); x += q.w + .1;
     }
-    const lw = x - .1; total = Math.max(total, lw); row.forEach(l => { l.g.position.x -= lw / 2; l.g.position.y = l.by; l.cx = l.x - lw / 2; }); rows.push({ row, lw });
+    const lw = x - .1; total = Math.max(total, lw); row.forEach(l => { l.g.position.x -= lw / 2; l.g.position.y = l.by; });
   });
-  const topRow = rows[0].row, botRow = rows[rows.length - 1].row;
-  const floor = Math.min(...botRow.map(l => l.minY)) - .08;
-  const n = topRow.length, first = botRow[0], last = botRow[botRow.length - 1], firstTop = topRow[0], lastTop = topRow[topRow.length - 1];
-  const anims = [], pupils = [], eyes = [];
-  // 눈 (글자에 붙은 눈알)
-  let ea = Math.round((n - 1) * .2), eb = Math.round((n - 1) * .75); if (eb === ea) eb = Math.min(n - 1, ea + 1); if (ea === eb) ea = Math.max(0, eb - 1);
-  for (const i of [ea, eb]) {
-    const l = topRow[i], e = new THREE.Group(), w = new THREE.Mesh(G.eye, eyeW), p = new THREE.Mesh(G.pupil, eyeB), s = new THREE.Mesh(G.shine, eyeW);
-    w.scale.z = .7; p.position.z = .085; s.position.set(.03, .035, .13);
-    e.add(w, p, s); e.position.set(l.w / 2, .34, .27); l.g.add(e); eyes.push(e); pupils.push(p);
+  const tTop = Math.max(...L.map(l => l.by + l.maxY)), tBot = Math.min(...L.map(l => l.by + l.minY)), tH = tTop - tBot;
+  /* 2) 몸통: 글자를 한 덩어리로 묶는 3D 타원체 */
+  const cy = (tTop + tBot) / 2 + .22, ry = tH / 2 + 1.25, rx = total / 2 + .62, rz = .78, cz = -.62;
+  const bm = new THREE.Mesh(G.unit, M.skin); bm.scale.set(rx, ry, rz); bm.position.set(0, cy, cz); body.add(bm);
+  const sh1 = new THREE.Mesh(G.unit, M.shell); sh1.scale.set(rx * 1.1, ry * 1.1, rz * 1.3); sh1.position.copy(bm.position); body.add(sh1);
+  const sh2 = new THREE.Mesh(G.unit, M.shell2); sh2.scale.set(rx * 1.28, ry * 1.26, rz * 1.6); sh2.position.copy(bm.position); body.add(sh2);
+  const surf = (nx, ny) => { const x = nx * rx, y = cy + ny * ry, z = cz + rz * Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny)); return { p: new THREE.Vector3(x, y, z), n: new THREE.Vector3(x / (rx * rx), (y - cy) / (ry * ry), (z - cz) / (rz * rz)).normalize() }; };
+  const anims = [], eyes = [], pupils = [], pivots = [];
+  /* 3) 눈·입 (몸통 윗부분) */
+  for (const d of [-1, 1]) {
+    const s = surf(d * .3, .56), e = new THREE.Group(), w = new THREE.Mesh(G.eye, eyeW), p = new THREE.Mesh(G.pupil, eyeB), sp = new THREE.Mesh(G.shine, eyeW);
+    w.scale.set(1.25, 1.25, .8); p.scale.setScalar(1.25); p.position.z = .1; sp.position.set(.04, .05, .17); e.add(w, p, sp);
+    e.position.copy(s.p).addScaledVector(s.n, .02); e.quaternion.setFromUnitVectors(FWD, s.n); body.add(e); eyes.push(e); pupils.push(p);
   }
-  // 발·다리
-  for (const l of [first, last]) {
-    const f = new THREE.Mesh(G.foot, M.part); f.scale.set(1.2, .6, 1.5); f.position.set(l.w / 2, floor, .08); l.g.add(f);
-    const gap = l.minY - floor; if (gap > .05) { const lg = new THREE.Mesh(G.leg, M.part); lg.scale.y = gap; lg.position.set(l.w / 2, floor + gap / 2, .02); l.g.add(lg); }
+  { const s = surf(0, .34), mo = new THREE.Mesh(G.mouth, eyeB); mo.rotation.z = Math.PI; mo.position.copy(s.p).addScaledVector(s.n, .03); mo.quaternion.premultiply(new THREE.Quaternion().setFromUnitVectors(FWD, s.n)); body.add(mo); }
+  /* 4) 귀 — 철자마다 랜덤 */
+  const earType = Math.floor(rnd() * 4), earMat = earType === 3 ? M.part : M.skin;
+  for (const d of [-1, 1]) {
+    const s = surf(d * .56, .78), dir = s.n.clone().add(new THREE.Vector3(d * .55, .35, 0)).normalize();
+    const pv = new THREE.Group(); pv.position.copy(s.p).addScaledVector(s.n, -.06); pv.quaternion.setFromUnitVectors(UP, dir); pv.scale.setScalar(1.6);
+    const wob = new THREE.Group(); pv.add(wob); let mesh;
+    if (earType === 0) { mesh = new THREE.Mesh(G.ear, earMat); mesh.position.y = .22; const inn = new THREE.Mesh(G.ear, M.inner); inn.scale.set(.55, .7, .5); inn.position.set(0, .18, .09); wob.add(inn); }
+    else if (earType === 1) { mesh = new THREE.Mesh(G.earRound, earMat); mesh.position.y = .1; mesh.scale.set(1, 1, .6); const inn = new THREE.Mesh(G.earRound, M.inner); inn.scale.set(.6, .6, .4); inn.position.set(0, .1, .08); wob.add(inn); }
+    else if (earType === 2) { mesh = new THREE.Mesh(G.earLong, earMat); mesh.position.y = .35; mesh.scale.z = .6; }
+    else { mesh = new THREE.Mesh(G.cone, earMat); mesh.position.y = .18; mesh.scale.set(1.2, 1.3, 1.2); }
+    wob.add(mesh); body.add(pv); pivots.push({ wob, d });
   }
-  // 팔
-  const arms = [];
-  [[firstTop, -1], [lastTop, 1]].forEach(([l, d]) => { const a = new THREE.Mesh(G.arm, M.part); a.position.set(d < 0 ? -.04 : l.w + .04, .32, .05); a.rotation.z = d * -.9; l.g.add(a); arms.push({ a, d }); });
-  // 특징 (철자마다 다름)
+  /* 5) 발 */
+  const footType = Math.floor(rnd() * 2), bottom = cy - ry - .08;
+  for (const d of [-1, 1]) {
+    const f = new THREE.Mesh(G.foot, M.part); f.scale.set(2.1, 1.1, 2.3); f.position.set(d * rx * .44, bottom + .1, cz + rz * .55); body.add(f);
+    if (footType === 1) for (let k = -1; k <= 1; k++) { const t = new THREE.Mesh(G.claw, M.part); t.rotation.x = Math.PI / 2; t.position.set(d * rx * .44 + k * .1, bottom + .07, cz + rz * .55 + .26); body.add(t); }
+  }
+  /* 6) 손 (흔들림) */
+  const handType = Math.floor(rnd() * 2), hands = [];
+  for (const d of [-1, 1]) {
+    const sh = new THREE.Group(); sh.scale.setScalar(1.6); sh.position.set(d * rx * .93, cy - .12 * ry, cz + .32);
+    const arm = new THREE.Mesh(G.arm, M.part); arm.position.set(d * .2, -.12, 0); arm.rotation.z = d * -1.15; sh.add(arm);
+    const hd = new THREE.Mesh(G.foot, M.part); hd.position.set(d * .38, -.3, 0); sh.add(hd);
+    if (handType === 1) for (let k = -1; k <= 1; k++) { const c = new THREE.Mesh(G.claw, M.part); c.position.set(d * .43 + k * .03, -.4 + Math.abs(k) * .03, 0); c.rotation.z = Math.PI + k * .4; sh.add(c); }
+    body.add(sh); hands.push({ sh, d });
+  }
+  /* 7) 추가 부위 두 가지 (꼬리·날개·더듬이·등가시·볼) */
+  const all = ['tail', 'wings', 'antenna', 'spikes', 'cheeks'], ex = [];
+  while (ex.length < 2) { const k = all[Math.floor(rnd() * all.length)]; if (!ex.includes(k)) ex.push(k); }
   const flap = [];
-  if (style === 0) for (const [l, d] of [[firstTop, -1], [lastTop, 1]]) { const c = new THREE.Mesh(G.cone, M.part); c.position.set(l.w / 2 + d * .05, l.maxY + .1, 0); c.rotation.z = -d * .35; l.g.add(c); }
-  if (style === 1) { const l = topRow[Math.floor(n / 2)], r = new THREE.Mesh(G.rod, M.part), b = new THREE.Mesh(G.ball, new THREE.MeshBasicMaterial({ color: 0xffffff })); r.position.set(l.w / 2, l.maxY + .2, 0); b.position.set(l.w / 2, l.maxY + .45, 0); l.g.add(r, b); anims.push(t => { b.scale.setScalar(1 + Math.sin(t * 5) * .25); }); }
-  if (style === 2) for (const l of topRow) { const c = new THREE.Mesh(G.spike, M.part); c.position.set(l.w / 2, l.maxY + .06, 0); l.g.add(c); }
-  if (style === 3) for (const d of [-1, 1]) { const w = new THREE.Mesh(G.wing, M.part); w.scale.z = .3; w.position.set(d * .28, .1, 0); w.rotation.z = -d * 1.1; const wg = new THREE.Group(); wg.position.set(d * (total / 2 - .1), .45 + (lines.length - 1) * LH * .5, -.28); wg.add(w); body.add(wg); flap.push({ wg, d }); }
-  if (style === 4) { const tail = new THREE.Group(); tail.position.set(last.cx + last.w + .02, .12, 0); let r = .09; for (let i = 0; i < 4; i++) { const s = new THREE.Mesh(G.ball, M.part); s.scale.setScalar(r / .08); s.position.set(i * .16, i * .07, 0); tail.add(s); r *= .8; } body.add(tail); anims.push(t => { tail.rotation.z = Math.sin(t * 4) * .35; }); }
-  // 합체 표현은 왕관
-  let crown; if (m.phrase) { crown = new THREE.Group(); for (let i = 0; i < 5; i++) { const c = new THREE.Mesh(G.cone, new THREE.MeshStandardMaterial({ color: 0xffd84a, emissive: 0xffa800, emissiveIntensity: .8 })); const a = i / 5 * Math.PI * 2; c.position.set(Math.cos(a) * .32, 0, Math.sin(a) * .32); crown.add(c); } crown.position.set(0, 1.15, 0); g.add(crown); }
-  // 후광
-  const spr = new THREE.Sprite(M.glow); spr.scale.set(total * 1.7 + 1, 2.8 + (lines.length - 1) * 1.6, 1); spr.position.set(0, .35, -.6); g.add(spr);
-  // 등급 링
-  let ring; if (rar > 0) { ring = new THREE.Mesh(new THREE.TorusGeometry(total / 2 + .45, .03, 8, 48), new THREE.MeshBasicMaterial({ color: RC[rar], transparent: true, opacity: .85 })); ring.rotation.x = Math.PI / 2; ring.position.y = floor + .02; g.add(ring); }
-  body.position.y = -floor;
-  if (ring) ring.position.y = .02; if (crown) crown.position.y = .85 + (lines.length - 1) * LH - floor + .1;
-  spr.position.y = .35 + (lines.length - 1) * LH * .5 - floor;
+  if (ex.includes('tail')) { const tail = new THREE.Group(); tail.position.set(rx * .78, cy - ry * .35, cz - rz * .35); let r = .17; for (let i = 0; i < 5; i++) { const s = new THREE.Mesh(G.ball, i === 4 ? M.part : M.skin); s.scale.setScalar(r / .08); s.position.set(i * .2, i * .1 + Math.sin(i) * .05, 0); tail.add(s); r *= .86; } body.add(tail); anims.push(t => { tail.rotation.z = Math.sin(t * 4) * .3; }); }
+  if (ex.includes('wings')) for (const d of [-1, 1]) { const w = new THREE.Mesh(G.wing, M.part); w.scale.set(1.5, 1.4, .25); w.position.set(d * .42, .22, 0); w.rotation.z = -d * 1.0; const wg = new THREE.Group(); wg.position.set(d * rx * .62, cy + ry * .1, cz - rz * .55); wg.add(w); body.add(wg); flap.push({ wg, d }); }
+  if (ex.includes('antenna')) { const r = new THREE.Mesh(G.rod, M.part), bl = new THREE.Mesh(G.ball, new THREE.MeshBasicMaterial({ color: 0xffffff })); r.position.set(0, cy + ry + .1, cz + .08); bl.position.set(0, cy + ry + .36, cz + .08); const gl = new THREE.Sprite(M.glow); gl.scale.set(.9, .9, 1); gl.position.copy(bl.position); body.add(r, bl, gl); anims.push(t => { bl.scale.setScalar(1.2 + Math.sin(t * 5) * .35); gl.material.opacity = .5; }); }
+  if (ex.includes('spikes')) for (let i = -2; i <= 2; i++) { const nx = i * .2, yy = cy + ry * Math.sqrt(Math.max(0, 1 - nx * nx)) - .06, c = new THREE.Mesh(G.spike, M.part); c.position.set(nx * rx, yy, cz - .05); c.rotation.z = -nx * .9; c.scale.setScalar(1.3 - Math.abs(i) * .15); body.add(c); }
+  if (ex.includes('cheeks')) for (const d of [-1, 1]) { const s = surf(d * .62, .3), c = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: 0xff8fb0, transparent: true, opacity: .75, blending: THREE.AdditiveBlending, depthWrite: false })); c.position.copy(s.p).addScaledVector(s.n, .1); c.scale.set(.5, .38, 1); body.add(c); }
+  /* 8) 왕관·후광·링·반짝이 */
+  let crown; if (m.phrase) { crown = new THREE.Group(); for (let i = 0; i < 5; i++) { const c = new THREE.Mesh(G.cone, new THREE.MeshStandardMaterial({ color: 0xffd84a, emissive: 0xffa800, emissiveIntensity: .9 })); const a = i / 5 * Math.PI * 2; c.position.set(Math.cos(a) * .3, 0, Math.sin(a) * .3); crown.add(c); } crown.position.set(0, cy + ry + .55, cz + .1); body.add(crown); }
+  const spr = new THREE.Sprite(M.glow); spr.scale.set(rx * 4.2, ry * 3.6, 1); spr.position.set(0, cy, cz - .7); body.add(spr);
+  let ring; if (rar > 0) { ring = new THREE.Mesh(new THREE.TorusGeometry(rx + .5, .035, 8, 56), new THREE.MeshBasicMaterial({ color: RC[rar], transparent: true, opacity: .9 })); ring.rotation.x = Math.PI / 2; ring.position.y = bottom + .04; body.add(ring); }
+  const sp = []; for (let i = 0; i < 16; i++) sp.push((rnd() - .5) * (rx * 2.8), cy + (rnd() - .4) * ry * 2.6, cz + (rnd() - .3) * 1.8);
+  const spg = new THREE.BufferGeometry(); spg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
+  const sparks = new THREE.Points(spg, new THREE.PointsMaterial({ color: new THREE.Color(PC[pos]).lerp(WHITE, .6), size: .14, transparent: true, opacity: .9, blending: THREE.AdditiveBlending, depthWrite: false, map: glowTex() })); body.add(sparks);
+  body.position.y = -bottom;
   const out = {
-    group: g, width: total, top: 1.0 + (lines.length - 1) * LH - floor, L, pupils,
+    group: g, width: rx * 2 + .8, top: cy + ry + .75 - bottom, L, pupils,
     update(t) {
-      L.forEach((l, i) => { l.g.position.y = l.by + Math.sin(t * 2.4 + i * .7) * .05; l.g.rotation.z = Math.sin(t * 1.7 + i) * .035; });
-      const b = ((t * .9 + (hash(word) % 7)) % 3.4) < .12 ? .1 : 1; eyes.forEach(e => e.scale.y = b);
+      L.forEach((l, i) => { l.g.position.y = l.by + Math.sin(t * 2.4 + i * .7) * .03; });
+      bm.scale.set(rx, ry * (1 + Math.sin(t * 2.6) * .018), rz);
+      const b = ((t * .9 + (h % 7)) % 3.4) < .12 ? .1 : 1; eyes.forEach(e => e.scale.y = b);
       pupils.forEach((p, i) => { p.position.x = Math.sin(t * .9 + i * 2) * .035; });
-      arms.forEach(({ a, d }, i) => { a.rotation.z = d * -.9 + Math.sin(t * 3 + i * 2) * .3; });
-      flap.forEach(({ wg, d }) => { wg.rotation.y = d * (.2 + Math.sin(t * 6) * .35); });
+      pivots.forEach(({ wob, d }, i) => { wob.rotation.z = Math.sin(t * 3 + i * 2) * .12 * d; });
+      hands.forEach(({ sh, d }, i) => { sh.rotation.z = d * Math.sin(t * 3 + i * 2.2) * .35; });
+      flap.forEach(({ wg, d }) => { wg.rotation.y = d * (.15 + Math.sin(t * 6) * .35); });
       anims.forEach(f => f(t)); if (crown) crown.rotation.y = t * 1.2; if (ring) ring.rotation.z = t * .8;
+      sparks.rotation.y = t * .5; sparks.position.y = Math.sin(t * 1.5) * .08; sh1.material.opacity = (.2 + rar * .03) * (.85 + Math.sin(t * 2) * .15);
     }
   };
   out.update(.4); return out;
@@ -130,7 +163,7 @@ function lights(scene, col) {
 let TR, TS, TC; const thumbs = {};
 function thumbInit() {
   TR = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); TR.setSize(176, 176); TR.setClearColor(0, 0);
-  TS = new THREE.Scene(); lights(TS); TC = new THREE.PerspectiveCamera(30, 1, .1, 50); TC.position.set(0, 1.6, 7.4); TC.lookAt(0, .75, 0);
+  TS = new THREE.Scene(); lights(TS); TC = new THREE.PerspectiveCamera(30, 1, .1, 50); TC.position.set(0, 1.2, 7.6); TC.lookAt(0, .95, 0);
 }
 export function thumb(m) {
   const k = m.pos + '|' + m.w + '|' + (m.rar || 0); if (thumbs[k]) return thumbs[k];
@@ -198,7 +231,7 @@ export const stage = {
     const { scene, stars } = mkSpace(0x1a1238), cam = new THREE.PerspectiveCamera(36, 1, .1, 60); lights(scene, PC[m.pos]);
     const d = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.4, .3, 40), new THREE.MeshStandardMaterial({ color: 0x2a2150, roughness: .5, metalness: .4 })); d.position.y = -.15; scene.add(d);
     const rg = new THREE.Mesh(new THREE.TorusGeometry(2.3, .05, 8, 56), new THREE.MeshBasicMaterial({ color: PC[m.pos] })); rg.rotation.x = Math.PI / 2; scene.add(rg);
-    const mon = fit(build(m), 4.2, .5, 1.6); scene.add(mon.group); cam.position.set(0, mon.h * .7 + 1.6, 8.5); cam.lookAt(0, mon.h * .45, 0);
+    const mon = fit(build(m), 4.2, .5, 1.6); scene.add(mon.group); cam.position.set(0, mon.h * .45 + .8, 8.2); cam.lookAt(0, mon.h * .42, 0);
     over = { kind: 'view', scene, cam, stars, mon, el, clip, t0: performance.now() };
   },
   /* 전투 */
@@ -265,7 +298,7 @@ function frame(ts) {
   const cam = act.kind === 'home' ? act.w.cam : act.cam, scene = act.kind === 'home' ? act.w.scene : act.scene;
   cam.aspect = fw / fh; cam.updateProjectionMatrix();
   if (act.kind === 'home') {
-    const W = act.w; cam.position.set(Math.sin(t * .25) * 1.2, 5, 11.8); cam.lookAt(0, 1.2, -.4);
+    const W = act.w; cam.position.set(Math.sin(t * .25) * 1.2, 3.2, 11.8); cam.lookAt(0, 1.5, -.4);
     W.mons.forEach(o => { o.mon.update(t + o.ph); o.mon.group.position.y = Math.abs(Math.sin(t * 1.6 + o.ph)) * .12; o.mon.group.rotation.y = Math.sin(t * .5 + o.ph) * .18; }); W.stars.rotation.y = t * .01;
   } else if (act.kind === 'view') {
     act.mon.update(t); act.mon.group.rotation.y = Math.sin(t * .8) * .45; act.mon.group.position.y = Math.sin(t * 1.5) * .08;

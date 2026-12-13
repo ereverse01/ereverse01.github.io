@@ -95,3 +95,4 @@ h2:first-child{margin-top:2px}
 @keyframes tap{50%{transform:translateY(10px) scale(.9)}}
 .bub{position:absolute;left:12px;right:12px;max-width:520px;margin:0 auto;background:#fff;color:#2a1a3a;border-radius:16px;padding:10px 14px 14px;font-weight:800;font-size:16px;line-height:1.45;pointer-events:auto;box-shadow:0 6px 24px #0008}
 .skipbtn{background:none;color:#8a7fb0;font-size:12px;padding:2px 6px;pointer-events:auto}
+.mon .th{filter:drop-shadow(0 0 7px var(--c,#fff)) drop-shadow(0 0 2px var(--c,#fff))}
