@@ -46,7 +46,7 @@ function fresh() {
   return s;
 }
 function load() { try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) { S = null; } if (!S || !S.mons) S = fresh(); }
-function save() { S.last = Date.now(); localStorage.setItem(KEY, JSON.stringify(S)); }
+function save() { S.last = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
 
 /* ---------- 단어·몬스터 ---------- */
 const keyOf = m => m.pos + ':' + m.w;
@@ -369,7 +369,7 @@ const ACT = {
   sortie: d => sortieModal(+d.a, +d.i),
   go: d => battle(+d.a, +d.i),
   claim: () => { const own = ['v', 'n', 'a', 'd'].reduce((s, p) => s + W[p].filter(w => S.owned[p + ':' + w[0]]).length, 0); const av = Math.floor(own / 15) - S.claimed; if (av <= 0) return; S.claimed += av; S.gold += 500 * av; commit(); toast(`🪙 ${500 * av} 획득!`); },
-  reset: () => { if (confirm('저장된 게임을 모두 지우고 처음부터 시작할까요?')) { localStorage.removeItem(KEY); S = fresh(); ui.tab = 'home'; commit(); } }
+  reset: () => { if (confirm('저장된 게임을 모두 지우고 처음부터 시작할까요?')) { try { localStorage.removeItem(KEY); } catch (e) {} S = fresh(); ui.tab = 'home'; commit(); } }
 };
 document.addEventListener('click', e => {
   if (e.target.id === 'modal') return ACT.close();
