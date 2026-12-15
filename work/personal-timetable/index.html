@@ -1242,6 +1242,12 @@
   }
   const unitNames = u => [...new Set(Object.values(u.cells).flatMap(c => c ? names(c.t) : []))];
   const busyOut = (n, d, p, cols) => Object.values(dayCells(d).cells).some(c => c.p === p && !cols.includes(c.col) && names(c.t).includes(n));
+  // 이미 시작했거나 지나간 수업 (오늘은 교시 시작 시각 기준)
+  function isPast(d, p) {
+    const now = new Date(), t = iso(now);
+    const hm = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+    return d < t || (d === t && !!TIMES[p - 1] && TIMES[p - 1] <= hm);
+  }
   function findCombos(key, from, to) {
     const { d, p, col } = splitKey(key);
     const X0 = cellOf(key), kind = kindOf(d, p, col, X0), grp = !!kind && kind !== 'C';
@@ -1250,15 +1256,15 @@
     const X = unitAt(d, p, cols);
     const res = { grp, cols, X, two: [], three: [], from, to, g };
     if (!kind) return { ...res, why: g === 3 && !(W && W.slot3) ? '3학년 선택·공통 시간 정보가 아직 없어요. 담당자 화면에서 요일별 전체시간표 파일을 한 번 다시 올려 주세요.' : '선택과목인지 공통과목인지 알 수 없는 칸이라 조합을 찾지 않아요.' };
-    if (d < today) return { ...res, why: '지난 날짜의 수업이라 교체 조합을 찾지 않아요.' };
+    if (isPast(d, p)) return { ...res, why: '이미 지난 수업이라 교체 조합을 찾지 않아요.' };
     if (X) X.blk = kind;
     if (!X || !unitNames(X).length) return res;
     const sig = u => cols.map(c => u.cells[c] ? (u.cells[c].s || '') + '/' + (u.cells[c].t || '') : '').join('|');
     const units = [];
-    weeksOf(from, to).flat().filter(dd => dd >= today).forEach(dd => {   // 지난 날짜는 빼기
+    weeksOf(from, to).flat().forEach(dd => {
       const dc = dayCells(dd);
       for (let pp = 1; pp <= dc.maxP; pp++) {
-        if (dd === d && pp === p) continue;
+        if ((dd === d && pp === p) || isPast(dd, pp)) continue;   // 지난 수업은 빼기
         const u = unitAt(dd, pp, cols);
         if (!u) continue;
         const main = grp ? Object.values(u.cells).find(Boolean) : u.cells[col];
