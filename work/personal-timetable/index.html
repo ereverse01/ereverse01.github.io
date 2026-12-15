@@ -1760,11 +1760,12 @@
   });
   const closeSwap = () => { $('modal').hidden = true; swapAt = null; };
 
-  // 교체 조합에서 선생님 이름 누르면: 그 선생님 현재 시간표 (누른 칸 주 ~ 상대 칸 주), 상대 칸 강조
+  // 교체 조합에서 선생님 이름 누르면: 그 선생님 현재 시간표 (누른 칸 주 ~ 그 달 말일, 상대 칸이 더 뒤면 그 주까지), 상대 칸 강조
   function openPeek(name, pk) {
     const y = splitKey(pk), x = swapAt ? splitKey(swapAt) : y;
     const a = x.d < y.d ? x.d : y.d, b = x.d < y.d ? y.d : x.d;
-    const from = weekDays(a)[0], to = weekDays(b)[4];
+    const from = weekDays(a)[0], fri = weekDays(b)[4], ad = parseIso(a);
+    const monthEnd = iso(new Date(ad.getFullYear(), ad.getMonth() + 1, 0)), to = fri > monthEnd ? fri : monthEnd;
     const r = personalHTML(name, from, to, pk);
     $('peekBox').innerHTML = '<div class="mhead"><div><h2>' + esc(name) + ' 선생님 현재 시간표</h2>'
       + '<div class="meta">' + md(from) + ' ~ ' + md(to) + ' · 파란 칸: ' + esc(slotName(y.d, y.p)) + ' (바꿀 자리)</div></div>'
