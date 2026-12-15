@@ -1250,11 +1250,12 @@
     const X = unitAt(d, p, cols);
     const res = { grp, cols, X, two: [], three: [], from, to, g };
     if (!kind) return { ...res, why: g === 3 && !(W && W.slot3) ? '3학년 선택·공통 시간 정보가 아직 없어요. 담당자 화면에서 요일별 전체시간표 파일을 한 번 다시 올려 주세요.' : '선택과목인지 공통과목인지 알 수 없는 칸이라 조합을 찾지 않아요.' };
+    if (d < today) return { ...res, why: '지난 날짜의 수업이라 교체 조합을 찾지 않아요.' };
     if (X) X.blk = kind;
     if (!X || !unitNames(X).length) return res;
     const sig = u => cols.map(c => u.cells[c] ? (u.cells[c].s || '') + '/' + (u.cells[c].t || '') : '').join('|');
     const units = [];
-    weeksOf(from, to).flat().forEach(dd => {
+    weeksOf(from, to).flat().filter(dd => dd >= today).forEach(dd => {   // 지난 날짜는 빼기
       const dc = dayCells(dd);
       for (let pp = 1; pp <= dc.maxP; pp++) {
         if (dd === d && pp === p) continue;
@@ -1298,6 +1299,30 @@
     const c = Object.values(u.cells)[0];
     return c && c.t ? (c.s ? c.s + ' ' : '') + c.t : '빈 칸';
   }
+  // 교체한 뒤 3시간 연속 수업이 되는 선생님 (수업을 옮기는 선생님의, 옮기기 전·후 날짜만 확인)
+  function longRuns(cyc, cols) {
+    const after = new Map();   // 날짜 → 교체한 뒤의 칸들
+    const cellsOn = d => {
+      if (!after.has(d)) after.set(d, { ...dayCells(d).cells });
+      return after.get(d);
+    };
+    comboOps(cyc, cols).forEach(o => { cellsOn(o.d)[o.p + '|' + o.col] = { p: o.p, col: o.col, t: o.val.t }; });
+    const check = new Map();   // 선생님|날짜
+    cyc.forEach((u, i) => {
+      const s = cyc[(i + 1) % cyc.length];
+      unitNames(u).forEach(n => [u.d, s.d].forEach(d => check.set(n + '|' + d, [n, d])));
+    });
+    const out = [];
+    check.forEach(([n, d]) => {
+      const ps = [...new Set(Object.values(cellsOn(d)).filter(c => names(c.t).includes(n)).map(c => c.p))].sort((a, b) => a - b);
+      for (let i = 0, start = 0; i < ps.length; i++) {
+        if (ps[i + 1] === ps[i] + 1) continue;
+        if (i - start >= 2) out.push(n + ' ' + md(d) + '(' + dowOf(d) + ') ' + ps[start] + '~' + ps[i] + '교시');
+        start = i + 1;
+      }
+    });
+    return out;
+  }
   let comboState = null;
   function openCombos(key, mode) {
     mode = mode || (comboState && comboState.key === key ? comboState.mode : 'week');
@@ -1328,30 +1353,36 @@
     let html = '<div class="mhead"><div><h2>🔁 교체 조합</h2><div class="meta">' + esc(slotName(d, splitKey(key).p) + ' ' + who) + '</div></div><button id="swapClose">✕ 닫기</button></div>'
       + '<div class="crange">' + [['week', '이번 주'], ['2w', '2주 (다음 주까지)'], ['range', '조회 기간 (' + md(getRange() ? getRange()[0] : from) + '~' + md(getRange() ? getRange()[1] : to) + ')']]
         .map(([k, t]) => '<button data-crange="' + k + '"' + (k === mode ? ' class="on"' : '') + '>' + t + '</button>').join('') + '<button data-back="1">← 시간표로</button></div>'
-      + '<p class="meta">' + md(from) + ' ~ ' + md(to) + ' 안에서 아무도 겹치지 않게 바꿀 수 있는 조합이에요. '
+      + '<p class="meta">' + md(from < today && today <= to ? today : from) + ' ~ ' + md(to) + ' 안에서 아무도 겹치지 않게 바꿀 수 있는 조합이에요. '
       + (R.grp ? '선택과목 묶음은 그 학년 전체가 같이 움직이고, 다른 묶음하고만 바꿔요.' : '같은 반 공통과목끼리만 바꿔요 (선택과목 묶음과는 안 바꿈).') + '</p>';
     if (R.why) html += '<p class="msg">' + esc(R.why) + '</p>';
     else if (!R.X || !unitNames(R.X).length) html += '<p class="msg">이 칸에는 바꿀 수업이 없어요.</p>';
     else {
-      html += '<h3 style="margin:16px 0 4px">2명 맞바꾸기 · ' + R.two.length + '가지</h3>';
-      if (!R.two.length) html += '<p class="meta">없어요.</p>';
-      let last = '';
-      R.two.slice().sort((a, b) => (a[0].d + a[0].p).localeCompare(b[0].d + b[0].p)).forEach(c => {
-        const i = R.two.indexOf(c), Y = c[0];
-        if (Y.d !== last) { html += '<div class="combo-day">' + md(Y.d) + ' (' + dowOf(Y.d) + ')</div>'; last = Y.d; }
-        html += '<div class="combo"><span>' + one(R.X) + ' <span class="arrow">↔</span> ' + one(Y) + '</span><button class="primary" data-combo="t' + i + '">이걸로 교체</button></div>';
-      });
       const MAX = 150;
-      html += '<h3 style="margin:22px 0 4px">3명 돌려 바꾸기 · ' + R.three.length + '가지' + (R.three.length > MAX ? ' (앞의 ' + MAX + '개만 보여요)' : '') + '</h3>'
-        + '<p class="meta" style="margin:0">A → B 자리, B → C 자리, C → A 자리로 옮겨요.</p>';
-      if (!R.three.length) html += '<p class="meta">없어요.</p>';
-      last = '';
-      R.three.map((c, i) => ({ c, i })).sort((a, b) => (a.c[0].d + a.c[0].p + a.c[1].d + a.c[1].p).localeCompare(b.c[0].d + b.c[0].p + b.c[1].d + b.c[1].p)).slice(0, MAX).forEach(({ c, i }) => {
-        const [Y, Z] = c;
-        if (Y.d !== last) { html += '<div class="combo-day">' + md(Y.d) + ' (' + dowOf(Y.d) + ')</div>'; last = Y.d; }
-        html += '<div class="combo"><span>' + one(R.X) + ' <span class="arrow">→</span> ' + one(Y) + ' 자리<br>' + one(Y) + ' <span class="arrow">→</span> ' + one(Z) + ' 자리<br>'
-          + one(Z) + ' <span class="arrow">→</span> ' + one(R.X) + ' 자리</span><button class="primary" data-combo="h' + i + '">이걸로 교체</button></div>';
-      });
+      const key1 = x => x.c.map(u => u.d + u.p).join('');
+      const all = (list, id) => list.map((c, i) => ({ c, id: id + i, runs: longRuns([R.X, ...c], R.cols) })).sort((a, b) => key1(a).localeCompare(key1(b)));
+      const two = all(R.two, 't'), three = all(R.three, 'h');
+      const lines = c => c.length === 1
+        ? one(R.X) + ' <span class="arrow">↔</span> ' + one(c[0])
+        : one(R.X) + ' <span class="arrow">→</span> ' + one(c[0]) + ' 자리<br>' + one(c[0]) + ' <span class="arrow">→</span> ' + one(c[1]) + ' 자리<br>'
+          + one(c[1]) + ' <span class="arrow">→</span> ' + one(R.X) + ' 자리';
+      const block = (title, list) => {
+        if (!list.length) return '';
+        let h = '<h4 style="margin:12px 0 4px;font-size:15px">' + title + ' · ' + list.length + '가지' + (list.length > MAX ? ' (앞의 ' + MAX + '개만 보여요)' : '') + '</h4>', last = '';
+        list.slice(0, MAX).forEach(({ c, id, runs }) => {
+          const d0 = c[0].d;
+          if (d0 !== last) { h += '<div class="combo-day">' + md(d0) + ' (' + dowOf(d0) + ')</div>'; last = d0; }
+          h += '<div class="combo"><span>' + lines(c) + (runs.length ? '<br><small>⚠ 3시간 연속: ' + esc(runs.join(', ')) + '</small>' : '')
+            + '</span><button class="primary" data-combo="' + id + '">이걸로 교체</button></div>';
+        });
+        return h;
+      };
+      const group = (title, a, b) => '<h3 style="margin:18px 0 4px">' + title + ' · ' + (a.length + b.length) + '가지</h3>'
+        + (b.length ? '<p class="meta" style="margin:0">3명 돌려 바꾸기: A → B 자리, B → C 자리, C → A 자리로 옮겨요.</p>' : '')
+        + (a.length + b.length ? block('2명 맞바꾸기', a) + block('3명 돌려 바꾸기', b) : '<p class="meta">없어요.</p>');
+      const good = x => !x.runs.length, bad = x => x.runs.length;
+      html += group('⭐ 추천: 아무도 3시간 연속 수업이 안 되는 조합', two.filter(good), three.filter(good));
+      if (two.some(bad) || three.some(bad)) html += group('그 밖의 조합 (누군가 3시간 연속 수업이 돼요)', two.filter(bad), three.filter(bad));
     }
     $('swapBox').innerHTML = html;
     $('modal').hidden = false;
