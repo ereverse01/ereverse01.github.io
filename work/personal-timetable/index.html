@@ -1077,7 +1077,7 @@
     });
     return '수업 변동 안내 드립니다.' + (one ? ' (' + classes[0] + ')' : '') + '\n\n'
       + blocks.concat(etc).join('\n\n') + '\n\n감사합니다 🙂'
-      + '\n\n개인시간표 열람 링크\n[개인시간표](' + VIEW_URL + ')';
+      + '\n\n개인시간표 열람 링크\n' + VIEW_URL;
   }
   document.addEventListener('click', async e => {
     if (!e.target.closest('#logMsg')) return;
