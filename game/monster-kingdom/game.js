@@ -27,11 +27,11 @@ for (const [e, k] of PREPS) LOOK[e] = { pos: 'i', ko: k };   // i = 전치사 �
 const TOTAL = ['v', 'n', 'a', 'd'].reduce((s, p) => s + W[p].length, 0);
 const EGG_COST = 100, FUSE_COST = 150, FUSE_LV = 3, BREED_LV = 5, MAXEGG = 5;
 const ARENAS = [
-  { id: 1, n: '속삭이는 초원', ic: '🌾', prep: ['up', 'down'], troops: [
+  { id: 1, n: '속삭이는 초원', ic: '🌾', prep: ['up', 'down', 'in', 'at'], troops: [
     { n: '초원 순찰대', cnt: 2, lv: 2, rar: 0 }, { n: '초원 기병대', cnt: 3, lv: 4, rar: 0 }, { n: '초원 수비군', cnt: 4, lv: 7, rar: 1 }] },
-  { id: 2, n: '메아리 협곡', ic: '⛰️', prep: ['on', 'off'], troops: [
+  { id: 2, n: '메아리 협곡', ic: '⛰️', prep: ['on', 'off', 'away', 'back', 'for'], troops: [
     { n: '협곡 척후병', cnt: 3, lv: 9, rar: 1 }, { n: '협곡 궁수대', cnt: 4, lv: 12, rar: 1 }, { n: '협곡 대장군', cnt: 5, lv: 16, rar: 2 }] },
-  { id: 3, n: '단어의 성채', ic: '🏰', prep: ['out', 'up', 'down'], troops: [
+  { id: 3, n: '단어의 성채', ic: '🏰', prep: ['out', 'up', 'down', 'about', 'around', 'with', 'into'], troops: [
     { n: '성문 경비대', cnt: 4, lv: 18, rar: 2 }, { n: '성채 근위대', cnt: 5, lv: 22, rar: 2 }, { n: '성주의 친위대', cnt: 6, lv: 27, rar: 3 }] }
 ];
 const tid = (a, i) => a.id + '-' + i;
@@ -383,7 +383,7 @@ const modalHidden = () => $('#modal').hidden;
 const TUT = [
   { t: '알이 준비됐어요! 🥚 연구실로 가 볼까요?', sel: navSel('lab'), done: () => ui.tab === 'lab' },
   { t: '부화 버튼을 눌러 알을 깨워요!', sel: () => '[data-act="hatch"]', done: () => S.mons.length > 0 },
-  { t: '첫 몬스터 탄생! 글자가 곧 몬스터의 몸이에요. 눈이 달린 철자를 확인하고 닫아요.', sel: closeSel, done: modalHidden },
+  { t: '첫 몬스터 탄생! 동사몬은 육지 동물이에요. 배에 붙은 철자를 확인하고 닫아요.', sel: closeSel, done: modalHidden },
   { t: '이제 키워 봐요. 몬스터 탭으로!', sel: navSel('mons'), done: () => ui.tab === 'mons' },
   { t: '몬스터를 눌러요', sel: () => '#view .mon', done: () => !modalHidden() },
   { t: '먹이를 5번 줘 봐요! 🍖', sel: () => '#modal [data-act="feed"][data-n="5"]', done: () => (S.mons[0] && S.mons[0].lv >= 3),

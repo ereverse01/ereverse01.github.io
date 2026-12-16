@@ -29,7 +29,8 @@ const W = {
     ['take','가져가다'],['talk','이야기하다'],['teach','가르치다'],['tell','말해 주다'],['think','생각하다'],['throw','던지다'],['touch','만지다'],['try','시도하다'],['turn','돌다'],['travel','여행하다'],
     ['use','사용하다'],['understand','이해하다'],
     ['visit','방문하다'],
-    ['wait','기다리다'],['wake','깨다'],['walk','걷다'],['want','원하다'],['wash','씻다'],['watch','지켜보다'],['wear','입다'],['win','이기다'],['work','일하다'],['write','쓰다'],['worry','걱정하다']
+    ['wait','기다리다'],['wake','깨다'],['walk','걷다'],['want','원하다'],['wash','씻다'],['watch','지켜보다'],['wear','입다'],['win','이기다'],['work','일하다'],['write','쓰다'],['worry','걱정하다'],
+    ['brush','닦다'],['breathe','숨 쉬다']
   ],
   n: [
     ['decision','결정'],['mistake','실수'],['progress','진전'],['effort','노력'],['friend','친구'],['care','주의, 돌봄'],['shower','샤워'],['break','휴식'],['chance','기회'],['picture','사진, 그림'],
@@ -37,20 +38,33 @@ const W = {
     ['story','이야기'],['bike','자전거'],['shopping','쇼핑'],['question','질문'],['book','책'],['letter','편지'],['door','문'],['dinner','저녁 식사'],['song','노래'],['problem','문제'],
     ['lesson','교훈, 수업'],['bus','버스'],['rain','비'],['wind','바람'],['food','음식'],['price','가격'],['habit','습관'],['idea','생각'],['air','공기'],['noise','소음'],
     ['coffee','커피'],['building','건물'],['room','방'],
-    ['apple','사과'],['water','물'],['house','집'],['school','학교'],['teacher','선생님'],['dog','개'],['cat','고양이'],['tree','나무'],['sky','하늘'],['sun','태양'],['moon','달'],['star','별'],['car','자동차'],['phone','전화기'],['music','음악'],['family','가족'],['city','도시'],['river','강'],['garden','정원'],['bird','새'],['flower','꽃'],['mountain','산'],['sea','바다'],['bread','빵']
+    ['apple','사과'],['water','물'],['house','집'],['school','학교'],['teacher','선생님'],['dog','개'],['cat','고양이'],['tree','나무'],['sky','하늘'],['sun','태양'],['moon','달'],['star','별'],['car','자동차'],['phone','전화기'],['music','음악'],['family','가족'],['city','도시'],['river','강'],['garden','정원'],['bird','새'],['flower','꽃'],['mountain','산'],['sea','바다'],['bread','빵'],
+    ['bag','가방'],['desk','책상'],['chair','의자'],['pencil','연필'],['clock','시계'],['window','창문'],['table','탁자'],['bed','침대'],['cup','컵'],['milk','우유'],
+    ['egg','달걀'],['rice','밥, 쌀'],['juice','주스'],['park','공원'],['cloud','구름'],['snow','눈(날씨)'],['mother','어머니'],['father','아버지'],['baby','아기'],['student','학생'],
+    ['doctor','의사'],['hand','손'],['eye','눈(신체)'],['face','얼굴'],['heart','마음, 심장'],['name','이름'],['word','단어'],['movie','영화'],['ball','공'],['box','상자'],
+    ['hat','모자'],['shoe','신발'],['key','열쇠'],['map','지도'],['gift','선물'],['photo','사진'],['luck','행운'],['birthday','생일'],['dream','꿈'],['teeth','이(치아)'],
+    ['seat','자리, 좌석'],['secret','비밀']
   ],
   a: [
     ['heavy','무거운, 심한'],['strong','강한'],['fast','빠른'],['high','높은'],['low','낮은'],['bad','나쁜'],['good','좋은'],['fresh','신선한'],['loud','시끄러운'],['light','가벼운, 약한'],
     ['tall','키가 큰'],['dark','어두운'],['best','최고의'],['different','다른'],
-    ['big','큰'],['small','작은'],['happy','행복한'],['sad','슬픈'],['kind','친절한'],['quiet','조용한'],['bright','밝은'],['warm','따뜻한'],['new','새로운'],['old','오래된'],['easy','쉬운'],['difficult','어려운'],['famous','유명한'],['brave','용감한'],['clever','영리한'],['hungry','배고픈'],['tired','피곤한'],['young','어린'],['beautiful','아름다운'],['funny','웃긴']
+    ['big','큰'],['small','작은'],['happy','행복한'],['sad','슬픈'],['kind','친절한'],['quiet','조용한'],['bright','밝은'],['warm','따뜻한'],['new','새로운'],['old','오래된'],['easy','쉬운'],['difficult','어려운'],['famous','유명한'],['brave','용감한'],['clever','영리한'],['hungry','배고픈'],['tired','피곤한'],['young','어린'],['beautiful','아름다운'],['funny','웃긴'],
+    ['cute','귀여운'],['blue','파란'],['red','빨간'],['green','초록의'],['yellow','노란'],['black','검은'],['white','흰'],['hot','뜨거운'],['cool','시원한'],['long','긴'],
+    ['short','짧은'],['busy','바쁜'],['important','중요한'],['pretty','예쁜'],['angry','화난'],['sleepy','졸린'],['dirty','더러운'],['rich','부자인'],['poor','가난한'],['smart','똑똑한'],
+    ['lucky','운 좋은'],['safe','안전한'],['sweet','달콤한'],['soft','부드러운'],['full','가득 찬'],['empty','빈'],['wet','젖은'],['dry','마른'],['great','멋진, 큰'],['nice','좋은, 친절한'],
+    ['sick','아픈'],['special','특별한'],['free','자유로운, 무료의'],['wrong','틀린'],['deep','깊은'],['wild','야생의'],['gentle','온화한'],['silly','어리석은'],['clear','맑은, 분명한']
   ],
   d: [
     ['loudly','큰 소리로'],['carefully','조심스럽게'],['hard','열심히'],['quickly','빠르게'],['slowly','천천히'],['well','잘'],['strongly','강하게'],['completely','완전히'],
-    ['always','항상'],['never','결코 ~않다'],['often','자주'],['sometimes','가끔'],['really','정말'],['very','매우'],['soon','곧'],['today','오늘'],['already','이미'],['together','함께'],['suddenly','갑자기'],['almost','거의'],['easily','쉽게'],['gently','부드럽게']
+    ['always','항상'],['never','결코 ~않다'],['often','자주'],['sometimes','가끔'],['really','정말'],['very','매우'],['soon','곧'],['today','오늘'],['already','이미'],['together','함께'],['suddenly','갑자기'],['almost','거의'],['easily','쉽게'],['gently','부드럽게'],
+    ['happily','행복하게'],['sadly','슬프게'],['quietly','조용히'],['badly','나쁘게, 몹시'],['early','일찍'],['late','늦게'],['here','여기에'],['there','거기에'],['now','지금'],['again','다시'],
+    ['also','또한'],['still','아직도'],['just','방금, 그냥'],['usually','보통'],['finally','마침내'],['maybe','아마'],['probably','아마도'],['tomorrow','내일'],['yesterday','어제'],['outside','밖에서'],
+    ['inside','안에서'],['ever','언젠가, 한 번이라도'],['once','한 번'],['twice','두 번'],['everywhere','어디에나'],['exactly','정확히'],['nearly','거의'],['quite','꽤'],['too','너무, ~도'],['luckily','다행히'],
+    ['bravely','용감하게'],['politely','공손하게'],['brightly','밝게'],['warmly','따뜻하게'],['softly','부드럽게'],['safely','안전하게'],['deeply','깊이'],['clearly','분명히']
   ]
 };
 const LETTER_W = {a:8,b:6,c:10,d:6,e:5,f:5,g:3.5,h:3.5,i:2,j:1,k:2,l:4,m:4,n:1.5,o:2,p:9,q:.4,r:8,s:11,t:6,u:2,v:1,w:4};
-const PREPS = [['up','위로'],['down','아래로'],['on','붙어서, 켜서'],['off','떨어져, 꺼서'],['out','밖으로']];
+const PREPS = [['up','위로'],['down','아래로'],['on','붙어서, 켜서'],['off','떨어져, 꺼서'],['out','밖으로'],['in','안으로'],['at','~에, ~을 향해'],['away','멀리'],['back','뒤로, 다시'],['for','~을 위해'],['about','~에 대해'],['around','주위에'],['with','~와 함께'],['into','~ 안으로']];
 const COLLOC = [
   // 동사 + 명사
   ['make','decision','make a decision','결정을 내리다','I need to make a decision.','나는 결정을 내려야 해.'],
@@ -129,6 +143,60 @@ const COLLOC = [
   ['run','out','run out','다 떨어지다','We ran out of milk.','우유가 다 떨어졌어.'],
   ['look','up','look up','찾아보다','Look up the word.','그 단어를 찾아봐.'],
   ['pick','up','pick up','집어 들다','Pick up the ball.','공을 집어 들어.'],
-  ['show','up','show up','나타나다','He didn\'t show up.','그는 나타나지 않았다.']
+  ['show','up','show up','나타나다','He didn\'t show up.','그는 나타나지 않았다.'],
+  // 추가 — 동사 + 명사
+  ['take','photo','take a photo','사진을 찍다','Let\'s take a photo.','사진 찍자.'],
+  ['brush','teeth','brush your teeth','이를 닦다','Brush your teeth before bed.','자기 전에 이를 닦아.'],
+  ['keep','secret','keep a secret','비밀을 지키다','Can you keep a secret?','비밀 지킬 수 있어?'],
+  ['drink','milk','drink milk','우유를 마시다','I drink milk every day.','나는 매일 우유를 마신다.'],
+  ['watch','movie','watch a movie','영화를 보다','We watch a movie on Friday.','우리는 금요일에 영화를 본다.'],
+  ['listen','music','listen to music','음악을 듣다','I listen to music on the bus.','나는 버스에서 음악을 듣는다.'],
+  ['play','ball','play ball','공놀이를 하다','Kids play ball in the park.','아이들이 공원에서 공놀이를 한다.'],
+  ['send','gift','send a gift','선물을 보내다','I will send a gift to her.','나는 그녀에게 선물을 보낼 거야.'],
+  ['lose','key','lose a key','열쇠를 잃어버리다','I lost my key.','나는 열쇠를 잃어버렸다.'],
+  ['follow','dream','follow your dream','꿈을 좇다','Follow your dream.','네 꿈을 좇아.'],
+  // 추가 — 형용사 + 명사
+  ['blue','sky','blue sky','파란 하늘','Look at the blue sky.','파란 하늘을 봐.'],
+  ['hot','water','hot water','뜨거운 물','Be careful, hot water!','조심해, 뜨거운 물이야!'],
+  ['great','idea','great idea','멋진 생각','What a great idea!','정말 멋진 생각이야!'],
+  ['good','luck','good luck','행운','Good luck on your test!','시험 잘 봐!'],
+  ['free','time','free time','자유 시간','What do you do in your free time?','너는 자유 시간에 뭐 해?'],
+  ['deep','sea','deep sea','깊은 바다','Strange fish live in the deep sea.','깊은 바다에는 신기한 물고기가 산다.'],
+  ['long','time','long time','오랜 시간','I haven\'t seen you for a long time.','오랜만이야.'],
+  ['happy','birthday','happy birthday','생일 축하','Happy birthday to you!','생일 축하해!'],
+  ['sweet','dream','sweet dreams','좋은 꿈','Good night and sweet dreams.','잘 자고 좋은 꿈 꿔.'],
+  ['big','family','big family','대가족','I have a big family.','우리는 대가족이다.'],
+  ['clear','sky','clear sky','맑은 하늘','The sky is clear today.','오늘은 하늘이 맑다.'],
+  ['empty','seat','empty seat','빈자리','Is this an empty seat?','여기 빈자리예요?'],
+  // 추가 — 동사 + 부사
+  ['try','again','try again','다시 해 보다','Don\'t worry, try again.','걱정 마, 다시 해 봐.'],
+  ['leave','early','leave early','일찍 떠나다','We should leave early.','우리는 일찍 떠나야 해.'],
+  ['arrive','late','arrive late','늦게 도착하다','Don\'t arrive late.','늦게 오지 마.'],
+  ['drive','safely','drive safely','안전하게 운전하다','Please drive safely.','안전 운전하세요.'],
+  ['smile','brightly','smile brightly','환하게 웃다','She smiles brightly.','그녀는 환하게 웃는다.'],
+  ['breathe','deeply','breathe deeply','깊이 숨 쉬다','Close your eyes and breathe deeply.','눈을 감고 깊이 숨 쉬어.'],
+  ['speak','clearly','speak clearly','또렷하게 말하다','Please speak clearly.','또렷하게 말해 주세요.'],
+  ['live','happily','live happily','행복하게 살다','They lived happily ever after.','그들은 오래오래 행복하게 살았다.'],
+  // 추가 — 부사 + 형용사
+  ['very','important','very important','매우 중요한','This is very important.','이건 매우 중요해.'],
+  ['really','cute','really cute','정말 귀여운','The puppy is really cute.','그 강아지는 정말 귀여워.'],
+  // 추가 — 동사 + 전치사 아이템
+  ['come','in','come in','들어오다','Please come in.','들어오세요.'],
+  ['look','at','look at','~을 보다','Look at the board.','칠판을 봐.'],
+  ['laugh','at','laugh at','~을 비웃다','Don\'t laugh at me.','나를 비웃지 마.'],
+  ['go','away','go away','가 버리다','Go away, bee!','저리 가, 벌아!'],
+  ['run','away','run away','도망가다','The cat ran away.','고양이가 도망갔다.'],
+  ['throw','away','throw away','버리다','Throw away the trash.','쓰레기를 버려.'],
+  ['come','back','come back','돌아오다','Come back soon.','곧 돌아와.'],
+  ['give','back','give back','돌려주다','Give back my pen.','내 펜 돌려줘.'],
+  ['wait','for','wait for','~을 기다리다','I will wait for you.','너를 기다릴게.'],
+  ['look','for','look for','~을 찾다','I am looking for my bag.','나는 내 가방을 찾고 있어.'],
+  ['ask','for','ask for','~을 요청하다','Ask for help.','도움을 요청해.'],
+  ['worry','about','worry about','~을 걱정하다','Don\'t worry about it.','그건 걱정하지 마.'],
+  ['think','about','think about','~에 대해 생각하다','Think about it.','그것에 대해 생각해 봐.'],
+  ['look','around','look around','둘러보다','Let\'s look around the town.','동네를 둘러보자.'],
+  ['turn','around','turn around','돌아서다','Turn around slowly.','천천히 돌아서.'],
+  ['agree','with','agree with','~에 동의하다','I agree with you.','네 말에 동의해.'],
+  ['run','into','run into','우연히 만나다','I ran into my teacher.','나는 선생님을 우연히 만났다.']
 ];
 if (typeof module !== 'undefined') module.exports = { W, LETTER_W, PREPS, COLLOC };
