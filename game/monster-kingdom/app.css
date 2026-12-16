@@ -96,3 +96,29 @@ h2:first-child{margin-top:2px}
 .bub{position:absolute;left:12px;right:12px;max-width:520px;margin:0 auto;background:#fff;color:#2a1a3a;border-radius:16px;padding:10px 14px 14px;font-weight:800;font-size:16px;line-height:1.45;pointer-events:auto;box-shadow:0 6px 24px #0008}
 .skipbtn{background:none;color:#8a7fb0;font-size:12px;padding:2px 6px;pointer-events:auto}
 .mon .th{filter:drop-shadow(0 0 7px var(--c,#fff)) drop-shadow(0 0 2px var(--c,#fff))}
+/* 알 뽑기 연출 */
+#nav button{position:relative}
+#nav .nb{position:absolute;top:3px;left:calc(50% + 6px);min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:#ff5a6e;color:#fff;font:800 11px/17px sans-serif;font-style:normal}
+#nav button.bump b{animation:bump .5s}
+@keyframes bump{30%{transform:scale(1.5) translateY(-4px)}60%{transform:scale(.9)}}
+.eggpop{position:fixed;inset:0;z-index:65;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;background:radial-gradient(circle,rgba(255,220,120,.25),transparent 60%)}
+.eggpop .egg{width:118px;height:148px;border-radius:50% 50% 48% 48%/58% 58% 42% 42%;display:flex;align-items:center;justify-content:center;
+  background:radial-gradient(circle at 34% 28%,#fff 0 8%,#fff4d6 22%,#ffd877 62%,#e9a83a 100%);box-shadow:0 10px 30px rgba(0,0,0,.45),inset -8px -10px 18px rgba(170,100,20,.35);
+  animation:eggin .55s cubic-bezier(.2,1.6,.4,1) both,eggwob 1s .55s ease-in-out}
+.eggpop .egg b{font:900 58px/1 sans-serif;color:#2a1a3a;text-shadow:0 2px 0 #fff8}
+.eggpop .eggt{margin-top:16px;background:#fff;color:#2a1a3a;font-weight:800;font-size:17px;padding:8px 16px;border-radius:99px;box-shadow:0 4px 14px #0006;animation:eggin .5s .15s both}
+.eggpop.fly .egg{transition:transform .65s cubic-bezier(.5,0,.8,.6),opacity .65s;transform:translate(var(--dx),var(--dy)) scale(.18);opacity:.6;animation:none}
+.eggpop.fly .eggt{transition:opacity .3s;opacity:0}
+.eggpop.fly{background:none;transition:background .3s}
+@keyframes eggin{0%{transform:scale(.2);opacity:0}100%{transform:scale(1);opacity:1}}
+@keyframes eggwob{25%{transform:rotate(-8deg)}50%{transform:rotate(7deg)}75%{transform:rotate(-4deg)}}
+.labbub{position:fixed;z-index:66;transform:translateX(-50%);background:#fff;color:#2a1a3a;font-weight:800;font-size:16px;padding:9px 15px;border-radius:14px;box-shadow:0 6px 18px #0007;text-align:center;white-space:nowrap;cursor:pointer;animation:eggin .35s both,bob 1s .35s ease-in-out infinite}
+.labbub small{display:block;font-size:11px;font-weight:700;color:#7a6a8a}
+.labbub::after{content:'';position:absolute;bottom:-9px;left:calc(50% + var(--ax,0px));transform:translateX(-50%);border:9px solid transparent;border-bottom:0;border-top-color:#fff}
+@keyframes bob{50%{translate:0 -5px}}
+/* 튜토리얼 첫 안내 */
+#tuttext{white-space:pre-line}
+#tutnext{display:block;width:100%;margin-top:12px}
+#tutnext[hidden]{display:none}
+.bub.center{top:28% !important;bottom:auto !important;font-size:17px;padding:16px 18px 18px}
+#tut.dim{background:rgba(8,5,20,.72)}

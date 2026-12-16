@@ -38,12 +38,12 @@ const tid = (a, i) => a.id + '-' + i;
 const TITLES = [[0, '견습 조련사'], [1, '초원의 영주'], [3, '협곡의 영주'], [6, '성채 공략자'], [9, '워드몬 킹']];
 
 /* ---------- 상태 ---------- */
-const KEY = 'wordmon-kingdom-v1';
+const KEY = 'wordmon-kingdom-v2'; // v1 저장은 새 디자인 적용 때 초기화
+try { localStorage.removeItem('wordmon-kingdom-v1'); } catch (e) {}
 let S;
 const ui = { tab: 'home', dex: 'v', army: false };
 function fresh() {
   const s = { gold: 400, food: 100, mons: [], eggs: [], owned: {}, best: {}, phr: {}, items: {}, cleared: {}, army: [], seq: 1, last: Date.now(), claimed: 0, acc: { g: 0, f: 0 } };
-  s.eggs.push({ id: s.seq++, kind: 'l', letter: 'm', force: 'make', rar: 1, end: Date.now(), dur: 1000 });
   s.tut = 0;
   return s;
 }
@@ -94,10 +94,36 @@ function pickLetter() {
 function buyEgg() {
   if (S.eggs.length >= MAXEGG) return toast('알은 최대 ' + MAXEGG + '개까지 가질 수 있어요');
   if (S.gold < EGG_COST) return toast('골드가 부족해요');
-  const letter = pickLetter(); if (!letter) return toast('모든 동사를 모았어요! 🎉');
   S.gold -= EGG_COST;
+  if (S.tut >= 0 && !S.mons.length && !S.eggs.length) { /* 튜토리얼 첫 알: make 알, 금방 부화 */
+    S.eggs.push({ id: S.seq++, kind: 'l', letter: 'm', force: 'make', rar: 1, end: Date.now() + 3000, dur: 3000 }); commit(); eggPop('m'); return; }
+  const letter = pickLetter(); if (!letter) { S.gold += EGG_COST; return toast('모든 동사를 모았어요! 🎉'); }
   S.eggs.push({ id: S.seq++, kind: 'l', letter, end: Date.now() + 20000, dur: 20000 });
-  commit();
+  commit(); eggPop(letter);
+}
+/* 알 뽑기 연출: 알이 톡 나타나고 → 연구실 버튼으로 날아가고 → "연구실로 가세요" 말풍선 */
+function eggPop(letter) {
+  document.querySelectorAll('.eggpop,.labbub').forEach(e => e.remove());
+  const tut = S.tut >= 0, onLab = ui.tab === 'lab';
+  const w = document.createElement('div'); w.className = 'eggpop';
+  w.innerHTML = `<div class="egg"><b>${letter.toUpperCase()}</b></div><div class="eggt">${letter.toUpperCase()} 알을 뽑았어요!</div>`;
+  document.body.appendChild(w);
+  const nb = $('#nav [data-v="lab"]');
+  setTimeout(() => {
+    if (nb) { const r = nb.getBoundingClientRect(), e = w.querySelector('.egg').getBoundingClientRect();
+      w.style.setProperty('--dx', (r.left + r.width / 2 - (e.left + e.width / 2)) + 'px'); w.style.setProperty('--dy', (r.top + 10 - (e.top + e.height / 2)) + 'px'); }
+    w.classList.add('fly');
+  }, 1300);
+  setTimeout(() => {
+    w.remove(); if (nb) { nb.classList.remove('bump'); void nb.offsetWidth; nb.classList.add('bump'); }
+    if (onLab || tut || !nb || !nb.isConnected) return;
+    const r = nb.getBoundingClientRect(), bb = document.createElement('div'); bb.className = 'labbub';
+    bb.innerHTML = '연구실로 가세요! 🥚<small>20초 뒤에 부화해요</small>';
+    bb.style.left = Math.min(innerWidth - 98, Math.max(98, r.left + r.width / 2)) + 'px'; bb.style.bottom = (innerHeight - r.top + 10) + 'px';
+    bb.style.setProperty('--ax', (r.left + r.width / 2 - Math.min(innerWidth - 98, Math.max(98, r.left + r.width / 2))) + 'px');
+    bb.onclick = () => { bb.remove(); ACT.tab({ v: 'lab' }); };
+    document.body.appendChild(bb); setTimeout(() => bb.remove(), 4500);
+  }, 2000);
 }
 function breed(id) {
   const m = monById(id); if (!m || !canBreed(m)) return;
@@ -267,7 +293,8 @@ function armyEdit() {
 /* ---------- 화면 ---------- */
 const TABS = [['home', '🏰', '왕국'], ['mons', '🐾', '몬스터'], ['lab', '🥚', '연구실'], ['dex', '📖', '도감'], ['war', '⚔️', '전투']];
 function renderHead() { $('#head').innerHTML = `<div class="res"><span>🪙 ${Math.floor(S.gold)}</span><span>🍖 ${Math.floor(S.food)}</span><span>⚔️ ${armyPower()}</span></div><small>워드몬 킹덤</small>`; }
-function renderNav() { $('#nav').innerHTML = TABS.map(t => `<button class="${ui.tab === t[0] ? 'on' : ''}" data-act="tab" data-v="${t[0]}"><b>${t[1]}</b>${t[2]}</button>`).join(''); }
+function renderNav() { $('#nav').innerHTML = TABS.map(t => `<button class="${ui.tab === t[0] ? 'on' : ''}" data-act="tab" data-v="${t[0]}"><b>${t[1]}</b>${t[2]}${t[0] === 'lab' && S.eggs.length ? `<i class="nb">${S.eggs.length}</i>` : ''}</button>`).join('');
+  if (ui.tab === 'lab') document.querySelectorAll('.labbub').forEach(e => e.remove()); }
 function render() {
   renderHead(); renderNav(); $('#view').innerHTML = VIEWS[ui.tab](); tickBars();
   try {
@@ -381,8 +408,10 @@ const navSel = v => () => `#nav [data-v="${v}"]`;
 const closeSel = () => '#modal [data-act="close"]';
 const modalHidden = () => $('#modal').hidden;
 const TUT = [
-  { t: '알이 준비됐어요! 🥚 연구실로 가 볼까요?', sel: navSel('lab'), done: () => ui.tab === 'lab' },
-  { t: '부화 버튼을 눌러 알을 깨워요!', sel: () => '[data-act="hatch"]', done: () => S.mons.length > 0 },
+  { t: '👑 워드몬 킹덤에 온 걸 환영해요!\n영어 단어 몬스터 ‘워드몬’을 부화시키고 번식시켜 군대를 키워요. 그 군대로 왕국을 하나씩 점령해 나가는 게임이에요.', sel: () => null, next: true, center: true },
+  { t: '이제 부화를 위해 알을 뽑아 보자! 🥚 알 뽑기 버튼을 눌러요.', sel: () => '#view [data-act="buyegg"]', done: () => S.eggs.length > 0 || S.mons.length > 0, home: true },
+  { t: '알을 뽑았어요! 알은 연구실에서 부화해요. 연구실로 가요!', sel: navSel('lab'), done: () => ui.tab === 'lab' },
+  { t: '알이 다 자라면 부화 버튼을 눌러 알을 깨워요!', sel: () => '[data-act="hatch"]', done: () => S.mons.length > 0 },
   { t: '첫 몬스터 탄생! 동사몬은 육지 동물이에요. 배에 붙은 철자를 확인하고 닫아요.', sel: closeSel, done: modalHidden },
   { t: '이제 키워 봐요. 몬스터 탭으로!', sel: navSel('mons'), done: () => ui.tab === 'mons' },
   { t: '몬스터를 눌러요', sel: () => '#view .mon', done: () => !modalHidden() },
@@ -410,10 +439,11 @@ function tutLoop() {
   requestAnimationFrame(tutLoop);
   const box = $('#tut'); if (!tutOn()) { box.hidden = true; return; }
   const st = TUT[S.tut]; if (!st) return finishTut();
-  if (st.done()) { if (st.after) st.after(); S.tut++; save(); if (S.tut >= TUT.length) finishTut(); return; }
+  if (st.home && ui.tab !== 'home' && !S.eggs.length) { ui.tab = 'home'; render(); }
+  if (st.next ? ui.tutNext : st.done()) { ui.tutNext = false; if (st.after) st.after(); S.tut++; save(); if (S.tut >= TUT.length) finishTut(); return; }
   box.hidden = false;
   const sel = st.sel(), el = sel ? document.querySelector(sel) : null, spot = $('#tutspot'), hand = $('#tuthand'), bub = $('#tutbub');
-  $('#tuttext').textContent = st.t; $('#tutstep').textContent = (S.tut + 1) + ' / ' + TUT.length;
+  $('#tuttext').textContent = st.t; $('#tutstep').textContent = (S.tut + 1) + ' / ' + TUT.length; $('#tutnext').hidden = !st.next; bub.classList.toggle('center', !!st.center); box.classList.toggle('dim', !!st.center);
   if (el) {
     const r = el.getBoundingClientRect(); spot.style.display = 'block';
     spot.style.cssText += `;left:${r.left - 5}px;top:${r.top - 5}px;width:${r.width + 10}px;height:${r.height + 10}px`;
@@ -424,6 +454,7 @@ function tutLoop() {
 document.addEventListener('click', e => {
   if (!tutOn()) return;
   if (e.target.closest('#tutskip') || e.target.closest('#skip')) return;
+  if (e.target.closest('#tutnext')) { ui.tutNext = true; return; }
   const st = TUT[S.tut], sel = st && st.sel(), tgt = sel ? document.querySelector(sel) : null;
   if (tgt && tgt.contains(e.target)) return;
   e.stopPropagation(); e.preventDefault();
