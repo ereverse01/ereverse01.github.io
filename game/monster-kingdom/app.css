@@ -137,3 +137,4 @@ h2:first-child{margin-top:2px}
 .mgb.ok{transform:scale(1.4);opacity:0;border-color:#5dffa8}
 .mgb.no{transform:rotate(18deg) scale(.8);opacity:0;border-color:#ff5a6e}
 .mgpop{position:absolute;color:#ffd84a;font-weight:900;font-size:20px;pointer-events:none;animation:up .7s forwards;text-shadow:0 2px 4px #000}
+.mon{position:relative}.mon .cnt{position:absolute;top:4px;right:6px;background:#ff5a6e;color:#fff;font:800 12px/18px sans-serif;font-style:normal;padding:0 6px;border-radius:9px}
