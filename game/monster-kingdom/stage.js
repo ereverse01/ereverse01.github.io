@@ -3,6 +3,7 @@
    · thumb(m): 카드용 3D 스냅샷 이미지 / stage: 왕국·상세·전투 3D 화면 */
 import * as THREE from 'three';
 import { loadMon, buildMon, pickKind } from './mon.js';
+import { makeMap } from './map3d.js';
 
 const PC = { v: 0xff4d5e, n: 0x3d9bff, a: 0x2ee67f, d: 0xffc22e, p: 0xc277ff };
 const RC = [0, 0x5aa9ff, 0xc084fc, 0xffc83d];
@@ -95,7 +96,7 @@ function slotPos(n) {
   const back = backN === 1 ? [[0, -2.4]] : backN === 2 ? [[-1.7, -2.2], [1.7, -2.2]] : backN === 3 ? [[-3, -2], [0, -3], [3, -2]] : [];
   return [...front, ...back];
 }
-let world;
+let world, mapW;
 let lastRect = null, pickCb = null;
 export const stage = {
   speed: v => { speed = v; },
@@ -111,6 +112,21 @@ export const stage = {
     base = { kind: 'home', w: world, el, clip }; pickCb = onTap; if (el) el.onclick = e => pickWorld(e);
   },
   off() { base = null; },
+  /* 전투 지도: 3D 지형 위 지점들. 지점을 누르면 onPick(k) */
+  map(el, clip, data, onPick) {
+    if (!R) liveInit(); if (!mapW) mapW = makeMap(build, fit);
+    let mh = document.getElementById('maphud'); if (!mh) { mh = document.createElement('div'); mh.id = 'maphud'; document.body.appendChild(mh); }
+    mapW.set(data, mh); if (data.sel != null) mapW.select(data.sel);
+    if (mapW.el !== el) { mapW.el = el; if (!mapW.started) { mapW.started = 1; const p = mapW.pointAt(mapW.tokenT); mapW.focus.set(p.x * .35, p.z + 1); mapW.want.copy(mapW.focus); } }
+    base = { kind: 'map', M: mapW, el, clip };
+    let sx = 0, sy = 0, fz = 0, drag = false, down = false;
+    el.onpointerdown = e => { down = true; drag = false; sx = e.clientX; sy = e.clientY; fz = mapW.want.y; try { el.setPointerCapture(e.pointerId); } catch (x) {} };
+    el.onpointermove = e => { if (!down) return; const dy = e.clientY - sy; if (Math.abs(dy) + Math.abs(e.clientX - sx) > 8) drag = true; if (drag) mapW.want.y = mapW.focus.y = Math.max(-42, Math.min(7, fz - dy * .045)); };
+    el.onpointerup = e => { if (!down) return; down = false; if (drag) return; const r = el.getBoundingClientRect(); const k = mapW.pick(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1)); if (k >= 0 && onPick) onPick(k); };
+    el.onpointercancel = () => { down = false; };
+  },
+  mapSelect(k) { if (mapW) mapW.select(k); },
+  mapWalk(k) { return mapW ? mapW.walk(k, tween) : Promise.resolve(); },
   /* 상세·부화·합체: 한 마리를 크게 */
   view(m, el, clip) {
     if (!m) { if (over && over.kind === 'view') over = null; return; }
@@ -173,7 +189,9 @@ function frame(ts) {
   for (let i = anims.length - 1; i >= 0; i--) { const a = anims[i], p = Math.min(1, (now - a.t0) / a.dur); a.fn(p); if (p >= 1) { anims.splice(i, 1); a.res(); } }
   R.setScissorTest(false); R.setClearColor(0x000000, 0); R.setViewport(0, 0, innerWidth, innerHeight); R.clear();
   if (over && over.kind === 'view' && (!(over.el && over.el.isConnected) || document.getElementById('modal').hidden)) over = null;
-  const act = over || base; if (!act) return;
+  const act = over || base, mh = document.getElementById('maphud');
+  if (mh) mh.style.display = act && act.kind === 'map' && document.getElementById('modal').hidden ? '' : 'none';
+  if (!act) return;
   if (!over && !document.getElementById('modal').hidden) return;
   const el = act.kind === 'home' ? act.el : act.el; if (!el || !el.isConnected) return;
   let r = el.getBoundingClientRect(), x0 = r.left, y0 = r.top, x1 = r.right, y1 = r.bottom;
@@ -182,11 +200,13 @@ function frame(ts) {
   const w = x1 - x0, h = y1 - y0; if (w < 4 || h < 4) return;
   // 카메라는 요소 전체 크기 기준으로 계산하고, 보이는 부분만 잘라서 그린다
   const fw = r.width, fh = r.height; lastRect = { x: r.left, top: r.top, w: fw, h: fh };
-  const cam = act.kind === 'home' ? act.w.cam : act.cam, scene = act.kind === 'home' ? act.w.scene : act.scene;
+  const cam = act.kind === 'home' ? act.w.cam : act.kind === 'map' ? act.M.cam : act.cam, scene = act.kind === 'home' ? act.w.scene : act.kind === 'map' ? act.M.scene : act.scene;
   cam.aspect = fw / fh; cam.updateProjectionMatrix();
   if (act.kind === 'home') {
     const W = act.w; cam.position.set(Math.sin(t * .25) * 1.2, 3.2, 11.8); cam.lookAt(0, 1.5, -.4);
     W.mons.forEach(o => { o.mon.update(t + o.ph); o.mon.group.position.y = Math.abs(Math.sin(t * 1.6 + o.ph)) * .12; o.mon.group.rotation.y = Math.sin(t * .5 + o.ph) * .18; }); W.stars.rotation.y = t * .01;
+  } else if (act.kind === 'map') {
+    act.M.tick(t, Math.min(.1, (now - (clock.last || now)) / 1000), r, { x0, y0, x1, y1 });
   } else if (act.kind === 'view') {
     act.mon.update(t); act.mon.group.rotation.y = Math.sin(t * .8) * .45; act.mon.group.position.y = Math.sin(t * 1.5) * .08;
   } else {
@@ -196,5 +216,5 @@ function frame(ts) {
   }
   // 요소의 일부만 보일 때: 전체 요소 크기의 뷰포트를 만들고 보이는 영역만 scissor
   R.setViewport(r.left, innerHeight - r.bottom, fw, fh); R.setScissor(x0, innerHeight - y1, w, h); R.setScissorTest(true);
-  R.render(scene, cam);
+  R.render(scene, cam); clock.last = now;
 }

@@ -180,6 +180,29 @@ const ADV = { v: 'n', n: 'a', a: 'd', d: 'v' };
 const adv = (a, b) => ADV[a] === b ? 1.3 : ADV[b] === a ? .8 : 1;
 const arenaDone = a => a.troops.every((_, i) => S.cleared[tid(a, i)]);
 const arenaOpen = a => a.id === 1 || arenaDone(ARENAS[a.id - 2]);
+/* 지도 지점: 0..8 (지역 3 × 부대 3), 앞 지점을 정복해야 다음 지점이 열린다 */
+const NODES = ARENAS.flatMap((a, ai) => a.troops.map((t, i) => ({ a, ai, t, i, k: ai * 3 + i })));
+const nodeDone = k => !!S.cleared[tid(NODES[k].a, NODES[k].i)];
+const nodeOpen = k => k === 0 || nodeDone(k - 1) || nodeDone(k);
+const nodeState = k => nodeDone(k) ? 'done' : nodeOpen(k) ? 'open' : 'lock';
+const nextNode = () => { const k = NODES.findIndex(n => !nodeDone(n.k)); return k < 0 ? NODES.length - 1 : k; };
+function leaderMon() { const am = armyMons(); const l = am.length ? am : S.mons; return l.length ? [...l].sort((a, b) => power(b) - power(a))[0] : null; }
+function mapData() {
+  return { nodes: NODES.map(n => ({ name: n.t.n, stars: n.i + 1, state: nodeState(n.k), enemy: enemies(n.a, n.i)[0] })), at: S.at ?? -1, leader: leaderMon(), sel: ui.node ?? nextNode(),
+    regions: ARENAS.map((a, ai) => ({ name: a.ic + ' ' + a.n, k: ai * 3 + 1 })) };
+}
+function nodeCard(k) {
+  const n = NODES[k], st = nodeState(k), en = enemies(n.a, n.i), ep = en.reduce((s, m) => s + power(m), 0), ap = armyPower(), here = (S.at ?? -1) === k;
+  const odds = ap >= ep * 1.15 ? ['유리', 'var(--ok)'] : ap >= ep * .85 ? ['비슷', 'var(--gold)'] : ['불리', 'var(--bad)'];
+  return `<div class="card nodecard ${st}"><div class="row sp"><div><span class="dim">${n.a.ic} ${n.a.n} · ${k + 1}번 지점</span><div class="big"><b>${n.t.n}</b> <span style="color:var(--gold)">${'★'.repeat(n.i + 1)}</span></div></div>
+    <div class="nst">${st === 'done' ? '🚩 정복' : st === 'open' ? '⚔️ 공격 가능' : '🔒 잠김'}</div></div>
+    <div class="row" style="gap:6px;margin:6px 0 8px;flex-wrap:wrap">${en.map(m => `<img class="ethumb" src="${thumb3d(m)}" alt="${m.w}">`).join('')}</div>
+    <div class="dim">적 병력 ${n.t.cnt} · 전투력 <b style="color:var(--ink)">${ep}</b> · 내 군대 <b style="color:var(--ink)">${ap}</b> ${ap ? `<b style="color:${odds[1]}">(${odds[0]})</b>` : ''}</div>
+    <div class="dim">${st === 'done' ? '재도전 보상 🪙' + Math.round(n.t.g * .3) : '정복 보상 🪙' + n.t.g + ' + 전치사 아이템'}</div>
+    ${st === 'lock' ? '<button class="btn off" style="width:100%;margin-top:8px">🔒 앞 지점을 먼저 정복하세요</button>'
+      : `<button class="btn" style="width:100%;margin-top:8px" data-act="sortie" data-a="${n.ai}" data-i="${n.i}">${here ? '' : '🚶 이동해서 '}${st === 'done' ? '재도전' : '공격!'}</button>`}</div>`;
+}
+function pickNode(k) { ui.node = k; stage.mapSelect(k); const c = $('#nodecard'); if (c) c.innerHTML = nodeCard(k); }
 function enemies(a, i) {
   const t = a.troops[i], r = seeded(a.id * 100 + i + 1), out = [];
   for (let j = 0; j < t.cnt; j++) {
@@ -246,7 +269,7 @@ async function battle(ai, i) {
     html = `<div class="card"><h3 style="margin:0 0 6px">💥 패배…</h3><div class="dim">알을 더 뽑고 합체해서 더 강한 몬스터로 다시 도전하세요. 뒤 품사(명사·형용사·부사)와 합체 표현일수록 강해요!</div></div>`;
   }
   commit(false); $('#vs').textContent = res.win ? '승리!' : '패배…'; $('#res').innerHTML = html + '<button class="btn" style="width:100%" id="bclose">돌아가기</button>';
-  $('#bclose').onclick = () => { if (B) B.dispose(); stage.speed(1); ov.hidden = true; render(); };
+  $('#bclose').onclick = () => { if (B) B.dispose(); stage.speed(1); ov.hidden = true; if (res.win) ui.node = null; render(); };
 }
 
 /* ---------- 모달·토스트 ---------- */
@@ -287,7 +310,8 @@ function render() {
     if (ui.tab === 'home') {
       const am = armyMons(), list = am.length ? am : [...S.mons].sort((a, b) => power(b) - power(a)).slice(0, 3);
       stage.home(list, $('#win'), $('#view'), id => showMon(id));
-    } else stage.off();
+    } else if (ui.tab === 'war') stage.map($('#map'), $('#view'), mapData(), pickNode);
+    else stage.off();
   } catch (e) { console.warn(e); }
 }
 function commit(r = true) { save(); renderHead(); if (r) render(); }
@@ -349,16 +373,11 @@ const VIEWS = {
     <div class="tabs">${tabs.map(p => `<button class="${ui.dex === p ? 'on' : ''}" data-act="dex" data-v="${p}">${POS[p].n}<br><small>${cnt(p)}/${tot(p)}</small></button>`).join('')}</div>${body}`;
   },
   war() {
-    const am = armyMons();
-    return `${mgBtn()}${cgBtn()}<div class="card"><div class="row sp"><b>내 군대 ${am.length}/${slots()} · 전투력 ${armyPower()}</b><button class="btn sm" data-act="armyedit">편성</button></div>
-    <div class="grid" style="margin-top:8px">${am.map(m => card(m, `data-act="mon" data-id="${m.id}"`)).join('') || '<div class="dim" style="grid-column:1/-1">편성 버튼을 눌러 몬스터를 골라요</div>'}</div></div>
-    ${ARENAS.map((a, ai) => {
-      const open = arenaOpen(a);
-      return `<h2>${a.ic} ${a.n} ${arenaDone(a) ? '✅' : ''}</h2>` + (open ? a.troops.map((t, i) => {
-        const en = enemies(a, i), ep = en.reduce((s, m) => s + power(m), 0), done = S.cleared[tid(a, i)];
-        return `<div class="card row sp"><div><b>${t.n}</b> <span style="color:var(--gold)">${'★'.repeat(i + 1)}</span><div class="dim">병력 ${t.cnt} · 전투력 ${ep} · ${done ? '✅ 격파' : '보상 🪙' + t.g}</div></div><button class="btn sm" data-act="sortie" data-a="${ai}" data-i="${i}">${done ? '재도전' : '출전'}</button></div>`;
-      }).join('') : '<div class="card dim">🔒 이전 지역을 모두 정복하면 열려요</div>');
-    }).join('')}`;
+    const am = armyMons(), done = NODES.filter(n => nodeDone(n.k)).length;
+    return `<div class="card row sp warbar"><div><b>⚔️ ${armyPower()}</b> <span class="dim">내 군대 ${am.length}/${slots()}</span><div class="armyrow">${am.map(m => `<img src="${thumb3d(m)}" alt="${m.w}" data-act="mon" data-id="${m.id}">`).join('') || '<span class="dim">편성 버튼으로 몬스터를 골라요</span>'}</div></div><button class="btn sm" data-act="armyedit">편성</button></div>
+    <div class="window map" id="map"><div class="maptip">🗺️ 정복 ${done}/${NODES.length} · 위아래로 밀어 지도 보기 · 지점을 눌러요</div></div>
+    <div id="nodecard">${nodeCard(ui.node ?? nextNode())}</div>
+    <div style="margin-top:10px">${mgBtn()}${cgBtn()}</div>`;
   }
 };
 const x_hidden = n => n > 0 ? `<div class="dim" style="text-align:center;margin:8px 0">🔍 아직 모르는 조합이 ${n}개 더 있어요</div>` : '';
@@ -378,7 +397,11 @@ const ACT = {
   hatch: d => hatch(d.id),
   merge: d => merge(d.p, d.w),
   fuse: d => fuse(+d.i),
-  sortie: d => sortieModal(+d.a, +d.i),
+  sortie: async d => {
+    const k = +d.a * 3 + +d.i; if (ui.walking) return;
+    if ((S.at ?? -1) !== k) { ui.walking = true; try { await stage.mapWalk(k); } catch (e) {} ui.walking = false; S.at = k; save(); }
+    sortieModal(+d.a, +d.i);
+  },
   go: d => battle(+d.a, +d.i),
   claim: () => { const own = ['v', 'n', 'a', 'd'].reduce((s, p) => s + W[p].filter(w => S.owned[p + ':' + w[0]]).length, 0); const av = Math.floor(own / 15) - S.claimed; if (av <= 0) return; S.claimed += av; S.gold += 500 * av; commit(); toast(`🪙 ${500 * av} 획득!`); },
   reset: () => { if (confirm('저장된 게임을 모두 지우고 처음부터 시작할까요?')) { try { localStorage.removeItem(KEY); } catch (e) {} S = fresh(); ui.tab = 'home'; commit(); } }
@@ -410,7 +433,7 @@ const TUT = [
   { t: '군대를 편성해요', sel: () => '[data-act="armyedit"]', done: () => !modalHidden() },
   { t: '방금 합체한 몬스터를 골라요', sel: () => `#modal [data-act="toggle"][data-id="${phraseId()}"]`, done: () => S.army.length > 0 },
   { t: '완료를 눌러요', sel: closeSel, done: modalHidden },
-  { t: '첫 부대에 출전해요!', sel: () => '[data-act="sortie"]', done: () => !modalHidden() },
+  { t: '🗺️ 지도에서 첫 지점을 공격해요! 군대가 길을 따라 이동해요.', sel: () => '[data-act="sortie"]', done: () => !modalHidden() },
   { t: '출전!', sel: () => '#modal [data-act="go"]', done: () => !$('#battle').hidden },
   { t: '몬스터들이 싸워요. 지켜봐요! 👀', sel: () => null, done: () => !!$('#bclose') },
   { t: '승리! 돌아가요', sel: () => '#bclose', done: () => $('#battle').hidden }
