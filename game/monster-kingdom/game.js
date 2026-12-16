@@ -72,7 +72,7 @@ function mkMon(pos, w, rar) {
 }
 const monById = id => S.mons.find(m => m.id == id);
 // 골드는 시간으로 쌓이지 않음 (부화·합체·전투 승리·전치사 줍기로 얻음)
-const HATCH_GOLD = 20, FUSE_GOLD = 200, MG_COOL = 3 * 60 * 1000, MG_TIME = 25;
+const HATCH_GOLD = 20, FUSE_GOLD = 200, MG_COOL = 3 * 60 * 1000, MG_TIME = 25, CG_COOL = 5 * 60 * 1000, CG_ROUNDS = 3, CG_HEARTS = 3;
 
 /* ---------- 그림 (3D 스냅샷) ---------- */
 const thumb = m => { try { return thumb3d(m); } catch (e) { console.warn(e); return ''; } };
@@ -300,7 +300,7 @@ const VIEWS = {
     <div class="card"><div class="dim">칭호</div><div style="font-size:22px;font-weight:900">${t}</div>
     <div class="row sp" style="margin-top:8px"><span>정복한 부대 ${c}/9</span><span>단어 ${own}/${TOTAL}</span><span>합체 ${Object.keys(S.phr).length}/${COLLOC.length}</span></div></div>
     <div class="card dim">🪙 골드는 새 몬스터 부화·합체·전투 승리·전치사 줍기로 얻어요</div>
-    ${mgBtn()}
+    ${mgBtn()}${cgBtn()}
     <button class="btn" style="width:100%" data-act="buyegg">🥚 알파벳 알 뽑기 (🪙${EGG_COST})</button>
     <div style="margin-top:24px;text-align:center"><button class="btn sec sm" data-act="reset">처음부터 다시</button></div>`;
   },
@@ -350,7 +350,7 @@ const VIEWS = {
   },
   war() {
     const am = armyMons();
-    return `${mgBtn()}<div class="card"><div class="row sp"><b>내 군대 ${am.length}/${slots()} · 전투력 ${armyPower()}</b><button class="btn sm" data-act="armyedit">편성</button></div>
+    return `${mgBtn()}${cgBtn()}<div class="card"><div class="row sp"><b>내 군대 ${am.length}/${slots()} · 전투력 ${armyPower()}</b><button class="btn sm" data-act="armyedit">편성</button></div>
     <div class="grid" style="margin-top:8px">${am.map(m => card(m, `data-act="mon" data-id="${m.id}"`)).join('') || '<div class="dim" style="grid-column:1/-1">편성 버튼을 눌러 몬스터를 골라요</div>'}</div></div>
     ${ARENAS.map((a, ai) => {
       const open = arenaOpen(a);
@@ -374,6 +374,7 @@ const ACT = {
   toggle: d => { const i = S.army.indexOf(+d.id); if (i >= 0) S.army.splice(i, 1); else if (S.army.length < slots()) S.army.push(+d.id); else toast('편성 칸이 가득 찼어요'); commit(false); armyEdit(); },
   buyegg: () => buyEgg(),
   mg: () => miniGame(),
+  cg: () => collocGame(),
   hatch: d => hatch(d.id),
   merge: d => merge(d.p, d.w),
   fuse: d => fuse(+d.i),
@@ -485,6 +486,48 @@ function miniGame() {
     const H = f.clientHeight; fall = fall.filter(o => { if (o.hit) return false; o.y += o.v * dt; o.b.style.top = o.y + 'px'; if (o.y > H) { o.b.remove(); if (o.isP) combo = 0; return false; } return true; });
     requestAnimationFrame(loop); };
   setTimeout(() => { const h = f.querySelector('.mghelp'); if (h) h.remove(); requestAnimationFrame(t0 => { last = t0; loop(t0); }); }, 1600);
+}
+
+/* ---------- 미니게임: 콜로케이션 찾기 ---------- */
+// 내 몬스터 단어와 어울리는 단어를 모두 찾으면 그 단어 몬스터들을 받는다
+const partnersOf = w => COLLOC.filter(c => c[0] === w || c[1] === w).map(c => ({ w: c[0] === w ? c[1] : c[0], c }));
+const cgTargets = () => [...new Set(S.mons.filter(m => !m.phrase).map(m => m.w))].filter(w => partnersOf(w).length);
+function cgBtn() {
+  const left = (S.cgNext || 0) - Date.now(), none = !cgTargets().length;
+  return `<button class="btn mgbtn cgbtn${left > 0 || none ? ' off' : ''}" data-act="cg">🔗 콜로케이션 찾기 <small>${left > 0 ? `<span data-left="${S.cgNext}">${fmt(left / 1000)}</span> 뒤에 다시` : none ? '어울리는 단어가 있는 몬스터가 필요해요' : '내 몬스터와 어울리는 단어를 모두 찾으면 그 몬스터를 받아요'}</small></button>`;
+}
+function collocGame() {
+  if ((S.cgNext || 0) > Date.now()) return toast('조금 쉬었다가 다시 할 수 있어요');
+  const targets = cgTargets(); if (!targets.length) return toast('어울리는 단어가 있는 몬스터가 아직 없어요');
+  const order = [...targets].sort(() => Math.random() - .5).slice(0, CG_ROUNDS), got = [], items = {};
+  let round = 0, alive = true;
+  const box = document.createElement('div'); box.id = 'mg'; box.className = 'cg'; document.body.appendChild(box);
+  const finish = () => { if (!alive) return; alive = false; box.remove(); S.cgNext = Date.now() + CG_COOL;
+    const ms = got.map(g => mkMon(LOOK[g.w].pos, g.w, 0)); for (const k in items) S.items[k] = (S.items[k] || 0) + items[k]; commit();
+    openModal(`<h3 class="big">🔗 콜로케이션 찾기 끝!</h3><div class="card" style="text-align:center">${ms.length || Object.keys(items).length ? `<div style="margin-bottom:8px">새로 받은 몬스터</div><div class="grid">${ms.map(m => card(m)).join('')}</div>${Object.keys(items).map(k => `<span class="chip" style="--c:var(--p)">전치사 ${k} ×${items[k]}</span>`).join(' ')}` : '<div class="dim">이번엔 받은 몬스터가 없어요. 다음엔 꼭 다 찾아봐요!</div>'}</div>
+      <button class="btn" style="width:100%" data-act="close">좋아요</button>`); };
+  const play = () => {
+    if (round >= order.length) return finish();
+    const w = order[round], L = LOOK[w], ps = partnersOf(w), ans = new Set(ps.map(p => p.w));
+    const pool = ['v', 'n', 'a', 'd'].flatMap(p => W[p].map(x => x[0])).concat(PREPS.map(x => x[0])).filter(x => !ans.has(x) && x !== w);
+    const ansShow = [...ans].sort(() => Math.random() - .5).slice(0, 6), wrongN = Math.max(3, 8 - ansShow.length);
+    const opts = [...ansShow, ...pool.sort(() => Math.random() - .5).slice(0, wrongN)].sort(() => Math.random() - .5);
+    let hearts = CG_HEARTS, found = new Set();
+    box.innerHTML = `<div class="mgtop"><b>🔗 콜로케이션 찾기 ${round + 1}/${order.length}</b><span id="cgh">${'❤️'.repeat(hearts)}</span><button class="btn sm sec" id="mgx">그만</button></div>
+      <div class="cgbody"><div class="cgt"><img class="th" src="${thumb({ pos: L.pos, w, rar: 0 })}" style="width:120px;height:120px"><div class="cgw">${w}</div><div class="dim">${L.ko} · ${POS[L.pos].n}</div></div>
+      <div class="cgq"><b>${w}</b>와(과) 함께 쓰는 단어를 <b>모두</b> 찾아요! <small>(${ansShow.length}개)</small></div>
+      <div class="cgopts">${opts.map(o => `<button class="cgo" data-w="${o}">${o}</button>`).join('')}</div><div class="cgmsg" id="cgmsg"></div></div>`;
+    box.querySelector('#mgx').onclick = finish;
+    box.querySelectorAll('.cgo').forEach(b => b.onclick = () => {
+      if (!alive || b.disabled) return; const o = b.dataset.w; b.disabled = true;
+      if (ans.has(o)) { found.add(o); const c = ps.find(p => p.w === o).c; b.classList.add('ok'); b.innerHTML = `${o}<small>${c[2]}</small>`;
+        if (ansShow.every(x => found.has(x))) { ansShow.forEach(x => { if (LOOK[x].pos === 'i') items[x] = (items[x] || 0) + 1; else got.push({ w: x }); });
+          box.querySelector('#cgmsg').innerHTML = `🎉 모두 찾았어요! <b>${ansShow.join(', ')}</b> 몬스터를 받아요`; box.querySelectorAll('.cgo').forEach(x => x.disabled = true); round++; setTimeout(play, 1800); } }
+      else { hearts--; b.classList.add('no'); box.querySelector('#cgh').textContent = '❤️'.repeat(hearts) + '🤍'.repeat(CG_HEARTS - hearts);
+        if (hearts <= 0) { box.querySelector('#cgmsg').innerHTML = `😢 아쉬워요! 정답: <b>${ansShow.join(', ')}</b>`; box.querySelectorAll('.cgo').forEach(x => { x.disabled = true; if (ans.has(x.dataset.w)) x.classList.add('ok'); }); round++; setTimeout(play, 2200); } }
+    });
+  };
+  play();
 }
 /* ---------- 시계 ---------- */
 function tickBars() {

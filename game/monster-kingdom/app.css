@@ -138,3 +138,17 @@ h2:first-child{margin-top:2px}
 .mgb.no{transform:rotate(18deg) scale(.8);opacity:0;border-color:#ff5a6e}
 .mgpop{position:absolute;color:#ffd84a;font-weight:900;font-size:20px;pointer-events:none;animation:up .7s forwards;text-shadow:0 2px 4px #000}
 .mon{position:relative}.mon .cnt{position:absolute;top:4px;right:6px;background:#ff5a6e;color:#fff;font:800 12px/18px sans-serif;font-style:normal;padding:0 6px;border-radius:9px}
+/* 콜로케이션 찾기 */
+.cgbtn{background:linear-gradient(90deg,#ff8a5a,#e05ad0)}
+#mg.cg{background:linear-gradient(#3a1d4a,#1c1230 70%)}
+.cgbody{flex:1;overflow:auto;padding:4px 16px 20px;color:#fff;text-align:center}
+.cgt{display:flex;flex-direction:column;align-items:center}
+.cgw{font-size:30px;font-weight:900;margin-top:-4px}
+.cgq{margin:14px 0 12px;font-size:17px;font-weight:700}
+.cgq small{opacity:.7}
+.cgopts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.cgo{padding:14px 8px;border-radius:14px;border:3px solid #fff3;background:#ffffff14;color:#fff;font:800 19px sans-serif;display:flex;flex-direction:column;align-items:center;gap:2px}
+.cgo small{font-size:11px;font-weight:600;opacity:.85}
+.cgo.ok{background:#2fae6a;border-color:#7dffb4}
+.cgo.no{background:#a83246;border-color:#ff7a8e;animation:hit .3s}
+.cgmsg{margin-top:16px;font-size:16px;font-weight:700;min-height:24px}
