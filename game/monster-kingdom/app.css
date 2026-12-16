@@ -122,3 +122,18 @@ h2:first-child{margin-top:2px}
 #tutnext[hidden]{display:none}
 .bub.center{top:28% !important;bottom:auto !important;font-size:17px;padding:16px 18px 18px}
 #tut.dim{background:rgba(8,5,20,.72)}
+/* 전치사 줍기 미니게임 */
+.mgbtn{width:100%;margin-bottom:10px;background:linear-gradient(90deg,#3dd6c0,#7a8cff);color:#fff;display:flex;flex-direction:column;align-items:center;gap:2px}
+.mgbtn small{font-size:11px;font-weight:600;opacity:.9}
+.mgbtn.off{filter:grayscale(.7) brightness(.8)}
+#mg{position:fixed;inset:0;z-index:55;background:linear-gradient(#1d3a5a,#122038 70%,#0c1528);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
+.mgtop{display:flex;align-items:center;gap:14px;padding:12px 14px;color:#fff;font-size:15px}
+.mgtop b:first-child{flex:1}
+#mgf{position:relative;flex:1;overflow:hidden;touch-action:none}
+.mghelp{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#fff;font-size:20px;font-weight:800;line-height:1.6}
+.mghelp small{font-size:13px;opacity:.7}
+.mgb{position:absolute;top:-60px;min-width:64px;height:64px;padding:0 12px;border-radius:32px;border:3px solid #fff;color:#1a1424;font:900 19px/58px sans-serif;
+  background:radial-gradient(circle at 35% 30%,#fff,hsl(var(--h),85%,78%) 60%,hsl(var(--h),70%,62%));box-shadow:0 4px 12px #0006;transition:transform .2s,opacity .25s}
+.mgb.ok{transform:scale(1.4);opacity:0;border-color:#5dffa8}
+.mgb.no{transform:rotate(18deg) scale(.8);opacity:0;border-color:#ff5a6e}
+.mgpop{position:absolute;color:#ffd84a;font-weight:900;font-size:20px;pointer-events:none;animation:up .7s forwards;text-shadow:0 2px 4px #000}
