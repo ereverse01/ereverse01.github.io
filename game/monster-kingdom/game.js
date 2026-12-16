@@ -44,7 +44,7 @@ try { ['wordmon-kingdom-v1', 'wordmon-kingdom-v2'].forEach(k => localStorage.rem
 let S;
 const ui = { tab: 'home', dex: 'v', army: false };
 function fresh() {
-  const s = { gold: 400, mons: [], eggs: [], owned: {}, best: {}, phr: {}, items: {}, cleared: {}, army: [], seq: 1, last: Date.now(), claimed: 0 };
+  const s = { gold: 1500, mons: [], eggs: [], owned: {}, best: {}, phr: {}, items: {}, cleared: {}, army: [], seq: 1, last: Date.now(), claimed: 0 };
   s.tut = 0;
   return s;
 }
