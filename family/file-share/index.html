@@ -45,6 +45,7 @@
     <div class="card center">
       <p>컴퓨터와 휴대폰 사이에 파일을 주고받아요.<br><span class="sub">파일은 <b>내 구글 드라이브</b>에 잠시 저장돼요.</span></p>
       <button class="primary" id="google">구글로 시작하기</button>
+      <button class="link" id="resume" hidden>📂 지난 방 다시 열기 (파일 그대로)</button>
       <p class="sub">허용 화면에서 <b>드라이브 체크칸</b>이 나오면 체크해 주세요.<br>QR을 찍어서 들어오는 사람은 로그인하지 않아도 돼요.</p>
     </div>
     <details class="card" id="adv">
@@ -81,6 +82,10 @@
       <div class="sub">다른 기기의 카메라로 찍으면 같은 방에 들어와요</div>
       <p><button id="copy">🔗 링크 복사</button></p>
       <div class="sub" id="left"></div>
+      <div id="extendBox" hidden>
+        <button class="primary" id="extend"></button>
+        <p class="sub" id="extendNote"></p>
+      </div>
     </div>
     <div class="card">
       <label id="drop" for="pick">⬆️ <b>파일 올리기</b><br><span class="sub">눌러서 선택하거나 여기로 끌어다 놓기 (파일당 <span id="max">100MB</span>까지)</span></label>
@@ -140,6 +145,34 @@ const G = isLocal
   : { auth: 'https://accounts.google.com/o/oauth2/v2/auth', api: 'https://www.googleapis.com', revoke: 'https://oauth2.googleapis.com/revoke' };
 const login = () => { try { return JSON.parse(store.get('google')) || null; } catch { return null; } };
 const owns = () => !!(room && (!room.g || login()?.t === room.t));
+const KEEP = 24 * 3600000; // 시간이 지난 방의 파일을 남겨 두는 기간
+const myRoom = () => { try { return JSON.parse(store.get('myroom')) || null; } catch { return null; } };
+const saveMyRoom = (id, exp) => store.set('myroom', JSON.stringify({ id, exp }));
+
+function extend(id) {
+  if ($('progress').textContent && !confirm('올리는 중인 파일이 있어요. 연장하면 올리기가 끊겨요. 계속할까요?')) return;
+  store.set('extend', id);
+  store.del('google');
+  startLogin();
+}
+async function reopen(id, s) {
+  const exp = String(s.exp - 120000);
+  try {
+    await drive(s.t, '/drive/v3/files/' + id + '?fields=id', { method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ appProperties: { exp } }) });
+  } catch (e) {
+    return toast(e.message === '이미 닫힌 방이에요.' ? '방을 찾지 못했어요. 지워졌거나, 방을 만든 계정과 다른 구글 계정이에요.' : e.message);
+  }
+  saveMyRoom(id, exp);
+  enter({ g: id, t: s.t, exp });
+  toast('1시간 연장했어요. 휴대폰은 새 QR을 찍어 주세요.');
+}
+function drawExtend() {
+  const mine = !!room.g && myRoom()?.id === room.g, left = room.exp - Date.now();
+  $('extendBox').hidden = !(mine && left < 10 * 60000);
+  $('extend').textContent = left > 0 ? '⏱ 1시간 연장' : '📂 방 다시 열기';
+  $('extendNote').textContent = left > 0 ? '곧 닫혀요. 연장해도 파일은 그대로 있어요.' : '파일은 하루 동안 내 드라이브에 남아 있어요.';
+}
 
 function startLogin() {
   if (/KAKAOTALK|NAVER\(inapp|Instagram|FBAN|FBAV|Line\//i.test(navigator.userAgent))
@@ -152,11 +185,14 @@ function startLogin() {
 function finishLogin(p) {
   history.replaceState(null, '', location.pathname);
   const ok = p.state && p.state === store.get('state');
-  store.del('state'); showHome();
+  store.del('state');
+  const pending = store.get('extend'); store.del('extend');
+  showHome();
   if (!ok) return toast('로그인을 확인하지 못했어요. 다시 눌러 주세요.');
   if (p.error || !p.access_token) return toast('로그인을 취소했어요');
   if (!(p.scope || '').split(' ').includes(SCOPE)) return toast('드라이브 사용에 체크해야 쓸 수 있어요. 다시 눌러서 체크해 주세요.');
   store.set('google', JSON.stringify({ t: p.access_token, exp: Date.now() + (Number(p.expires_in) || 3600) * 1000 }));
+  if (pending) return reopen(pending, login());
   createGoogleRoom();
 }
 async function drive(token, path, opt = {}) {
@@ -194,9 +230,10 @@ async function createGoogleRoom() {
     if (!root) root = await mkdir(s.t, 'QR파일교환_임시', { qrshare: 'root' });
     // 지난번에 지우지 못한 방 정리
     for (const f of await query(s.t, "appProperties has { key='qrshare' and value='room' } and trashed=false", 'id,appProperties'))
-      if (Number(f.appProperties?.exp) < Date.now()) await drive(s.t, '/drive/v3/files/' + f.id, { method: 'DELETE' }).catch(() => {});
+      if (Number(f.appProperties?.exp) + KEEP < Date.now()) await drive(s.t, '/drive/v3/files/' + f.id, { method: 'DELETE' }).catch(() => {});
     const exp = String(s.exp - 120000);
     const id = await mkdir(s.t, '교환방', { qrshare: 'room', exp }, [root]);
+    saveMyRoom(id, exp);
     enter({ g: id, t: s.t, exp });
   } catch (e) {
     if (!login()) { creating = false; return startLogin(); }
@@ -229,7 +266,7 @@ async function googleClose() {
   await drive(t, '/drive/v3/files/' + room.g, { method: 'DELETE' });
   // 출입증을 폐기해서 이미 나간 QR이 더는 통하지 않게 한다
   try { await fetch(G.revoke, { method: 'POST', body: new URLSearchParams({ token: t }) }); } catch {}
-  store.del('google');
+  store.del('google'); store.del('myroom');
 }
 
 const api = (action, extra = {}) => call(room.api, { action, room: room.room, exp: room.exp, token: room.token, ...extra },
@@ -240,6 +277,8 @@ function showHome() {
   history.replaceState(null, '', location.pathname);
   $('room').hidden = true; $('home').hidden = false;
   $('google').disabled = false;
+  const last = myRoom();
+  $('resume').hidden = !(last && Number(last.exp) + KEEP > Date.now());
   const saved = !!(store.get('api') && store.get('pw'));
   $('setup').hidden = saved; $('reset').hidden = !saved;
 }
@@ -249,6 +288,7 @@ function link() {
 }
 
 function enter(r) {
+  timers.forEach(clearInterval); timers = [];
   room = r; shown = '';
   history.replaceState(null, '', link());
   $('home').hidden = true; $('room').hidden = false;
@@ -265,9 +305,9 @@ function enter(r) {
 
 function tick() {
   const s = Math.max(0, Math.floor((room.exp - Date.now()) / 1000));
-  if (!s && room.g && owns() && !room.cleaned) { room.cleaned = true; drive(room.t, '/drive/v3/files/' + room.g, { method: 'DELETE' }).catch(() => {}); }
+  drawExtend();
   const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
-  $('left').textContent = s ? `⏱ ${h ? h + '시간 ' : ''}${m}분 ${s % 60}초 뒤에 자동으로 지워져요` : '⏱ 시간이 지나 닫힌 방이에요';
+  $('left').textContent = s ? `⏱ ${h ? h + '시간 ' : ''}${m}분 ${s % 60}초 ${room.g ? '뒤에 방이 닫혀요' : '뒤에 자동으로 지워져요'}` : '⏱ 시간이 지나 닫힌 방이에요';
 }
 
 const fmt = b => b < 1024 ? b + ' B' : b < 1048576 ? (b / 1024).toFixed(0) + ' KB' : (b / 1048576).toFixed(1) + ' MB';
@@ -349,6 +389,11 @@ async function download(f, btn) {
 }
 
 $('google').onclick = createGoogleRoom;
+$('extend').onclick = () => extend(room.g);
+$('resume').onclick = () => {
+  const last = myRoom(), s = login();
+  if (s && s.exp - Date.now() > 10 * 60000) reopen(last.id, s); else extend(last.id);
+};
 $('create').onclick = async () => {
   const u = store.get('api') || $('api').value.trim(), pw = store.get('pw') || $('pw').value;
   if (!validApi(u)) return toast('Apps Script 웹 앱 주소(…/exec)를 확인해 주세요');
