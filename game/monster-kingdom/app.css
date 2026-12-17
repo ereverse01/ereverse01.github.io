@@ -249,3 +249,18 @@ h2{font-size:19px}
 .ethumb{border-radius:14px}
 .window.map{border-radius:22px}
 .maptip{font-family:Jua,sans-serif;font-weight:400;font-size:12px;color:var(--deep)}
+/* 칭호 카드: 네온 글씨 + 네온 테두리 */
+.titlecard{position:relative;padding:14px 16px 14px;border:2px solid transparent;border-radius:22px;
+ background:linear-gradient(160deg,#211a4c,#15103a) padding-box,var(--holo2) border-box;
+ box-shadow:0 0 14px #8ff0ff66,0 0 30px #c9a2ff55,inset 0 0 18px #c9a2ff33;animation:neonpulse 2.4s ease-in-out infinite alternate}
+@keyframes neonpulse{to{box-shadow:0 0 20px #ff9ed888,0 0 40px #8ff0ff55,inset 0 0 22px #8ff0ff33}}
+.titlecard .tlab{font:15px Jua,sans-serif;color:#8ff0ff;letter-spacing:2px;text-shadow:0 0 6px #8ff0ff,0 0 14px #8ff0ff99}
+.titlecard .ttl{font:32px/1.2 Jua,sans-serif;color:#fff;margin-top:2px;
+ text-shadow:0 0 4px #fff,0 0 10px #ff9ed8,0 0 22px #c9a2ff,0 0 38px #c9a2ff99}
+.titlecard .tstats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.titlecard .tstats span{display:flex;flex-direction:column;align-items:center;padding:7px 4px 6px;border-radius:14px;background:#ffffff08;border:1.5px solid var(--n);box-shadow:0 0 8px var(--n),inset 0 0 8px color-mix(in srgb,var(--n) 35%,transparent)}
+.titlecard .tstats small{font:13px Jua,sans-serif;color:var(--n);text-shadow:0 0 6px var(--n)}
+.titlecard .tstats b{font:24px/1.15 Jua,sans-serif;font-weight:400;color:#fff;text-shadow:0 0 6px var(--n),0 0 14px var(--n)}
+.titlecard .tstats i{font-style:normal;font-size:14px;color:#d8d0ff;text-shadow:none;opacity:.8}
+.titlecard .s1{--n:#8ff0ff}.titlecard .s2{--n:#ff9ed8}.titlecard .s3{--n:#ffe48a}
+@media (prefers-reduced-motion:reduce){.titlecard{animation:none}}

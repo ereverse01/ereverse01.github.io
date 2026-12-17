@@ -327,8 +327,8 @@ const VIEWS = {
   home() {
     const c = clearedCount(), t = TITLES.filter(x => x[0] <= c).pop()[1], own = ['v', 'n', 'a', 'd'].reduce((s, p) => s + W[p].filter(w => S.owned[p + ':' + w[0]]).length, 0);
     return `<div class="window" id="win"></div>
-    <div class="card"><div class="dim">칭호</div><div style="font-size:22px;font-weight:900">${t}</div>
-    <div class="row sp" style="margin-top:8px"><span>정복한 부대 ${c}/9</span><span>단어 ${own}/${TOTAL}</span><span>합체 ${Object.keys(S.phr).length}/${COLLOC.length}</span></div></div>
+    <div class="card titlecard"><div class="tlab">칭호</div><div class="ttl">${t}</div>
+    <div class="tstats"><span class="s1"><small>정복한 부대</small><b>${c}<i>/9</i></b></span><span class="s2"><small>단어</small><b>${own}<i>/${TOTAL}</i></b></span><span class="s3"><small>합체</small><b>${Object.keys(S.phr).length}<i>/${COLLOC.length}</i></b></span></div></div>
     <div class="card dim">🪙 골드는 새 몬스터 부화·합체·전투 승리·전치사 줍기로 얻어요</div>
     ${mgBtn()}${cgBtn()}
     <button class="btn" style="width:100%" data-act="buyegg">🥚 알파벳 알 뽑기 (🪙${EGG_COST})</button>
