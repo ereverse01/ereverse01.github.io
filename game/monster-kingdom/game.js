@@ -389,10 +389,20 @@ const VIEWS = {
   },
   lab() {
     const now = Date.now();
-    const eggs = S.eggs.map(e => {
-      const left = (e.end - now) / 1000, ready = left <= 0;
-      return `<div class="card egg"><div class="ball ${e.kind === 'b' ? 'b' : ''}">${e.kind === 'l' ? e.letter.toUpperCase() : POS[e.pos].n[0]}</div><div class="info"><b>${e.kind === 'l' ? `알파벳 ${e.letter.toUpperCase()} 알` : `${e.from}의 ${POS[e.pos].n}몬 알`}</b><div class="bar"><i data-start="${e.end - e.dur}" data-end="${e.end}"></i></div><div class="dim" data-left="${e.end}">${ready ? '부화할 수 있어요!' : fmt(left)}</div></div><button class="btn ${ready ? '' : 'off'}" data-act="hatch" data-id="${e.id}">부화</button></div>`;
+    /* 부화 캡슐: 알이 유리관 속 배양액에 떠 있고, 배양액이 차오르면 부화 */
+    const pods = Array.from({ length: MAXEGG }, (_, i) => {
+      const e = S.eggs[i];
+      if (!e) return `<button class="pod empty" data-act="buyegg"><div class="cap"><i class="led"></i></div><div class="tube"><div class="plus">＋</div><small>빈 캡슐</small></div><div class="base"><span class="lcd">-- : --</span><span class="pno">#${i + 1}</span></div></button>`;
+      const left = (e.end - now) / 1000, ready = left <= 0, L = e.kind === 'l' ? e.letter.toUpperCase() : POS[e.pos].n[0];
+      return `<div class="pod${ready ? ' ready' : ''}"><div class="cap"><i class="led"></i></div><div class="tube">
+        <div class="liq" data-start="${e.end - e.dur}" data-end="${e.end}" data-h="1"><span></span><span></span><span></span></div>
+        <div class="pegg"><b>${L}</b></div></div>
+        <div class="base"><span class="lcd" data-left="${e.end}">${ready ? 'READY' : fmt(left)}</span><span class="pno">#${i + 1} · ${e.kind === 'l' ? L + ' 알' : POS[e.pos].n + '몬'}</span>
+        <button class="btn sm ${ready ? '' : 'off'}" data-act="hatch" data-id="${e.id}">부화</button></div></div>`;
     }).join('');
+    const eggs = `<div class="labpanel"><div class="labtop"><b>🧪 부화 연구실</b><span class="lights"><i></i><i></i><i></i></span><span class="lcd">캡슐 ${S.eggs.length}/${MAXEGG}</span></div>
+      <div class="pods">${pods}</div>
+      <button class="btn eggbtn" data-act="buyegg">＋ 새 알 넣기 (🪙${EGG_COST})</button></div>`;
     const gs = {}; for (const m of S.mons) if (!m.phrase && NEXT[m.pos]) (gs[keyOf(m)] = gs[keyOf(m)] || []).push(m);
     const br = Object.values(gs).sort((a, b) => b.length - a.length).slice(0, 8).map(g => { const m = g[0], ok = g.length >= MERGE_N;
       return `<div class="card row sp"><div class="row">${th(m, 44)}<div><b>${m.w}</b> <span class="chip" style="--c:${POS[m.pos].c}">${POS[m.pos].n}</span><div class="bar" style="width:120px;margin:4px 0"><i style="width:${Math.min(100, g.length / MERGE_N * 100)}%"></i></div><div class="dim">${g.length}/${MERGE_N}마리 → ${POS[NEXT[m.pos]].n}몬 랜덤</div></div></div><button class="btn sm ${ok ? '' : 'off'}" data-act="merge" data-p="${m.pos}" data-w="${m.w}">합체</button></div>`; }).join('');
@@ -400,7 +410,7 @@ const VIEWS = {
     const fs = COLLOC.map((c, i) => ({ c, i, st: fuseStatus(c) }));
     const ready = fs.filter(x => x.st.ready), near = fs.filter(x => !x.st.ready && !x.st.done && x.st.half && x.st.A.ok !== x.st.B.ok).slice(0, 8), hidden = fs.filter(x => !x.st.done).length - ready.length - near.length;
     const line = x => { const [a, b] = x.c; return `<b>${a}</b> + <b>${b}</b>`; };
-    return `<h2>🥚 알 (${S.eggs.length}/${MAXEGG})</h2>${eggs || '<div class="card dim">알이 없어요</div>'}<button class="btn" style="width:100%" data-act="buyegg">알파벳 알 뽑기 (🪙${EGG_COST})</button>
+    return `${eggs}
     <h2>🧬 같은 몬스터 ${MERGE_N}마리 합체</h2><div class="dim" style="margin-bottom:8px">같은 몬스터 ${MERGE_N}마리 → 다음 품사 몬스터 1마리 (동사 → 명사 → 형용사 → 부사)</div>${br || '<div class="card dim">알을 뽑아서 같은 몬스터를 모아 보세요</div>'}
     <h2>✦ 단어 합체</h2><div class="card"><div class="dim" style="margin-bottom:6px">보유 전치사 (전치사 줍기·전투에서 얻고, 합체하면 1개씩 없어져요)</div>${items}</div>
     <div class="dim" style="margin-bottom:8px">어울리는 조합만 합체돼요. 🪙${FUSE_COST} 필요. 합체하면 재료 몬스터는 사라지고 더 강한 표현 몬스터 1마리가 돼요. 같은 합체를 여러 번 할 수도 있어요.</div>
@@ -610,8 +620,8 @@ function collocGame() {
 /* ---------- 시계 ---------- */
 function tickBars() {
   const now = Date.now(); let ready = false;
-  document.querySelectorAll('[data-end]').forEach(el => { const s = +el.dataset.start, en = +el.dataset.end; el.style.width = Math.min(100, (now - s) / (en - s) * 100) + '%'; });
-  document.querySelectorAll('[data-left]').forEach(el => { const l = (+el.dataset.left - now) / 1000; if (l > 0) el.textContent = fmt(l); else if (!el.dataset.r) { el.dataset.r = 1; ready = true; } });
+  document.querySelectorAll('[data-end]').forEach(el => { const s = +el.dataset.start, en = +el.dataset.end, v = Math.min(100, (now - s) / (en - s) * 100) + '%'; if (el.dataset.h) el.style.height = v; else el.style.width = v; });
+  document.querySelectorAll('[data-left]').forEach(el => { const l = (+el.dataset.left - now) / 1000; if (l > 0) el.textContent = fmt(l); else if (!el.dataset.r) { el.dataset.r = 1; ready = true; if (el.classList.contains('lcd')) el.textContent = 'READY'; } });
   return ready;
 }
 async function init() {
