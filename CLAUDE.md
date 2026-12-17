@@ -23,6 +23,7 @@
 | 학력평가 시간표, 시간표 교체, 감독 교체 | `work/teacher-slot/` | index.html, gas/ |
 | 시험지, 시험문제 편집, 시험지 편집기 | `work/exam-maker/` | index.html, hwpx.js, template.js |
 | QR 파일 교환, 파일 교환 | `work/file-share/` | index.html, privacy.html, gas/ (`family/file-share/`는 지우지 말 것: 구글 로그인 리디렉션 주소이며 새 주소로 넘겨줌) |
+| 바탕화면 친구들, 아바타 대화, 말풍선 | `work/desk-friends/` | index.html, characters.js, gas/ (three.module.js·three.core.js는 3D 라이브러리라 고치지 말 것) |
 | 메모장, 내 메모장 | `family/my-memo/` | index.html, sw.js, desktop/ |
 | 가계부 | `family/family-budget/` | index.html |
 | 주유카드 | `family/family-fuel/` | index.html |
