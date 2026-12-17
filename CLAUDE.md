@@ -18,6 +18,7 @@
 | 몽타주 | `class/montage-maker/` | index.html, parts.js |
 | 보상카드, 강화카드 | `class/reinforcement-cards/` | index.html, cards.js |
 | 롤링페이퍼 | `class/rolling-paper/` | index.html, apps-script.gs |
+| eReverse, 이레버스, 시민 도시, 땅 | `class/ereverse-city/` | index.html, core.js, world.js, apps-script.gs |
 | 진도표, 수업 진도표 | `work/class-progress/` | index.html, google-apps-script.gs |
 | 개인시간표, 시간표, 학급시간표 | `work/personal-timetable/` | index.html, parser.js, gas/ |
 | 학력평가 시간표, 시간표 교체, 감독 교체 | `work/teacher-slot/` | index.html, gas/ |
