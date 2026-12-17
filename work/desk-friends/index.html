@@ -58,6 +58,14 @@ button:disabled{opacity:.5;cursor:default}
 #orderBar .me{color:#e0541f;font-weight:700}
 #orderBar .done{color:#999;text-decoration:line-through}
 #toast{position:absolute;left:50%;top:48px;transform:translateX(-50%);background:rgba(0,0,0,.8);color:#fff;padding:7px 14px;border-radius:999px;font-size:13px;z-index:30;display:none}
+/* 바탕화면(투명 오버레이) 모드 */
+#app.ov{--bg:transparent;background:transparent}
+.ov .floor,.ov #top,.ov #log{display:none!important}
+.ov .modal{background:rgba(10,12,30,.28)}
+.ov #chat{left:50%;right:auto;transform:translateX(-50%);width:min(520px,92%);bottom:24px;display:none;background:rgba(255,255,255,.96);border-radius:999px;padding:6px;box-shadow:0 4px 18px rgba(0,0,0,.4)}
+.ov #chat.show{display:flex}
+#trash{position:absolute;left:50%;top:14px;transform:translateX(-50%);width:260px;height:76px;border-radius:18px;border:3px dashed #fff;background:rgba(200,50,50,.55);color:#fff;font-weight:700;font-size:15px;display:none;align-items:center;justify-content:center;z-index:25;text-align:center;line-height:1.4}
+#trash.on{display:flex}#trash.hot{background:rgba(230,30,30,.9);transform:translateX(-50%) scale(1.06)}
 </style>
 </head>
 <body>
@@ -77,6 +85,7 @@ button:disabled{opacity:.5;cursor:default}
   <div id="log"></div>
   <form id="chat" autocomplete="off"><input id="msg" maxlength="60" placeholder="말풍선으로 보낼 말을 쓰고 Enter"><button class="primary">보내기</button></form>
   <div id="toast"></div>
+  <div id="trash">🗑 여기에 놓으면<br>화면에서 치워져요</div>
 
   <div class="modal" id="mSet"><form class="card" id="fSet">
     <h2>처음 한 번만 설정해요</h2>
@@ -168,6 +177,9 @@ function toast(t) { const e = $('toast'); e.textContent = t; e.style.display = '
 function setStatus(t, bad) { const s = $('status'); s.textContent = t; s.className = bad ? 'bad' : ''; }
 
 // three.js
+const OV = !!window.deskOverlay;                       // Windows 바탕화면 프로그램 안에서 열렸는가
+const bridge = window.deskOverlay || { setInteractive() {}, setFocusable() {}, onCommand() {} };
+if (OV) app.classList.add('ov');
 const stage = $('stage');
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: false });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -175,13 +187,18 @@ renderer.setClearColor(0, 0);
 stage.append(renderer.domElement);
 const scene = new THREE.Scene();
 addLights(scene);
-const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 200);
+const camera = OV ? new THREE.OrthographicCamera(-1, 1, 1, 0, -4000, 4000) : new THREE.PerspectiveCamera(30, 1, 0.1, 200);
 const shadowGeo = new THREE.CircleGeometry(0.75, 24);
 const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.25, depthWrite: false });
 
 function fit() {
   const w = stage.clientWidth || 800, h = stage.clientHeight || 500;
   renderer.setSize(w, h, false);
+  if (OV) {                                           // 화면 픽셀 = 월드 좌표 (왼쪽 아래가 0,0)
+    camera.left = -w / 2; camera.right = w / 2; camera.top = h; camera.bottom = 0;
+    camera.updateProjectionMatrix();
+    return;
+  }
   camera.aspect = w / h;
   const n = Math.max(actors.size, 1), rows = n > 5 ? 2 : 1, cols = rows === 2 ? Math.ceil(n / 2) : n;
   const spanW = Math.max(cols, 3) * 2.6 + (rows === 2 ? 1.3 : 0) + 0.6;
@@ -196,6 +213,7 @@ function fit() {
 new ResizeObserver(fit).observe(stage);
 
 function layout() {
+  if (OV) return;
   const list = [...actors.values()].sort((a, b) => a.m.order - b.m.order);
   const n = list.length, rows = n > 5 ? 2 : 1, cols = rows === 2 ? Math.ceil(n / 2) : n;
   list.forEach((a, i) => {
@@ -209,6 +227,7 @@ function makeActor(m) {
   const a = { id: m.id, m, pos: new THREE.Vector3(), home: new THREE.Vector3(), tx: 0, dir: 1, walk: 0, yaw: 0, nextWander: 0, bubbleUntil: 0, charId: null };
   a.group = new THREE.Group(); scene.add(a.group);
   a.shadow = new THREE.Mesh(shadowGeo, shadowMat); a.shadow.rotation.x = -Math.PI / 2; a.shadow.position.y = 0.01; a.group.add(a.shadow);
+  if (OV) { a.shadow.rotation.set(0, 0, 0); a.shadow.scale.set(1.1, 0.3, 1); a.shadow.position.set(0, 0.05, -1.5); }
   a.label = document.createElement('div'); a.label.className = 'label'; app.append(a.label);
   a.bubble = document.createElement('div'); a.bubble.className = 'bubble'; a.bubble.style.display = 'none'; app.append(a.bubble);
   return a;
@@ -287,8 +306,16 @@ $('chat').onsubmit = async e => {
   e.preventDefault();
   const t = $('msg').value.trim(); if (!t) return;
   $('msg').value = '';
+  if (OV) hideChat();
   try { await api('say', { text: t }); await poll(true); } catch (err) { toast('보내지 못했어요'); }
 };
+function showChat() { $('chat').classList.add('show'); bridge.setFocusable(true); setTimeout(() => $('msg').focus(), 60); }
+function hideChat() { $('chat').classList.remove('show'); $('msg').blur(); releaseFocus(); }
+addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || !OV) return;
+  if ($('chat').classList.contains('show')) hideChat();
+  else if ($('mPick').classList.contains('on')) close('mPick');
+});
 
 /* 캐릭터 고르기 */
 const grid = $('grid');
@@ -330,8 +357,9 @@ function showPreview(id) {
   pv.cur = charById(id).build(); pv.s.add(pv.cur.root);
   pv.cur.root.scale.setScalar(2.9 / Math.max(pv.cur.top, 2.6));
 }
-function open(m) { $(m).classList.add('on'); }
-function close(m) { $(m).classList.remove('on'); }
+function open(m) { $(m).classList.add('on'); if (OV) bridge.setFocusable(true); }
+function close(m) { $(m).classList.remove('on'); releaseFocus(); }
+function releaseFocus() { if (OV && !document.querySelector('.modal.on') && !$('chat').classList.contains('show')) bridge.setFocusable(false); }
 $('bPick').onclick = () => { chosenInPick = me && me.char; if (chosenInPick) showPreview(chosenInPick); else showPreview(CHARACTERS[0].id); renderPick(); open('mPick'); };
 $('pCancel').onclick = () => close('mPick');
 $('pOk').onclick = async () => {
@@ -356,8 +384,8 @@ $('fSet').onsubmit = e => {
 
 /* 배경 */
 const bgSaved = localStorage.getItem('deskFriendsBg') || 'night';
-$('selBg').value = bgSaved; app.className = 'bg-' + bgSaved;
-$('selBg').onchange = e => { app.className = 'bg-' + e.target.value; localStorage.setItem('deskFriendsBg', e.target.value); };
+$('selBg').value = bgSaved; if (!OV) app.className = 'bg-' + bgSaved;
+$('selBg').onchange = e => { if (!OV) app.className = 'bg-' + e.target.value; localStorage.setItem('deskFriendsBg', e.target.value); };
 
 /* 항상 위 창 (Document Picture-in-Picture) */
 $('bPip').onclick = async () => {
@@ -376,6 +404,118 @@ $('bPip').onclick = async () => {
   } catch (e) { toast('창을 띄우지 못했어요'); }
 };
 
+/* ───────── 바탕화면 모드: 화면 전체를 자유롭게 돌아다니고, 드래그로 옮기거나 치우기 ───────── */
+const POS_KEY = 'deskFriendsPos';
+const posStore = JSON.parse(localStorage.getItem(POS_KEY) || '{}');       // {id:{x,y,parked,hidden}} (x,y 는 화면 비율)
+let ovBase = Number(localStorage.getItem('deskFriendsSize')) || 60;      // 캐릭터 크기(1 단위 = 몇 픽셀)
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const floorOf = H => H - 34;                  // 이름표가 화면 아래로 잘리지 않게 여유를 둔다
+function ovScale(a, H) { return ovBase * (1 - 0.5 * clamp((floorOf(H) - a.sy) / (H * 0.75), 0, 1)); }   // 위쪽(먼 곳)일수록 작게
+function savePos() {
+  const W = stage.clientWidth, H = stage.clientHeight;
+  actors.forEach(a => { if (a.sx !== undefined) posStore[a.id] = { x: a.sx / W, y: a.sy / H, parked: !!a.parked, hidden: !!a.hidden }; });
+  localStorage.setItem(POS_KEY, JSON.stringify(posStore));
+}
+function ovStep(a, now, dt, t, W, H) {
+  if (a.sx === undefined) {
+    const p = posStore[a.id];
+    a.sx = p ? p.x * W : W * (0.1 + Math.random() * 0.8);
+    a.sy = p ? p.y * H : floorOf(H);
+    a.parked = p ? p.parked : false; a.hidden = p ? p.hidden : false;
+    a.tx = a.sx; a.ty = a.sy;
+  }
+  a.group.visible = !a.hidden;
+  const show = a.hidden ? 'none' : '';
+  a.label.style.display = show;
+  if (a.hidden) { a.bubble.style.display = 'none'; return; }
+  const band = Math.min(H * 0.3, 280);
+  let moving = false;
+  if (a.drag) { a.walk += (0 - a.walk) * Math.min(1, dt * 10); }
+  else if (!a.parked) {
+    if (now > a.nextWander) {
+      a.nextWander = now + 3000 + Math.random() * 7000;
+      if (Math.random() < 0.7) { a.tx = clamp(a.sx + (Math.random() - 0.5) * W * 0.6, 60, W - 60); a.ty = clamp(floorOf(H) - Math.random() * band, floorOf(H) - band, floorOf(H)); }
+    }
+    const dx = a.tx - a.sx, dy = a.ty - a.sy, d = Math.hypot(dx, dy);
+    if (d > 4) {
+      moving = true;
+      const sp = Math.min(d, dt * ovBase * 1.2);
+      a.sx += dx / d * sp; a.sy += dy / d * sp;
+      if (Math.abs(dx) > 2) a.dir = Math.sign(dx);
+    }
+  }
+  if (!a.drag) a.walk += ((moving ? 1 : 0) - a.walk) * Math.min(1, dt * 8);
+  const sc = ovScale(a, H);
+  const talking = a.drag || now < a.bubbleUntil;
+  a.model.anim(t + a.m.order, a.walk, talking, dt);
+  a.yaw = angLerp(a.yaw, a.model.yaw(a.dir, a.walk > 0.3, a.dir), Math.min(1, dt * 7));
+  a.model.root.rotation.y = a.yaw;
+  a.group.scale.setScalar(sc);
+  a.group.position.set(a.sx - W / 2, H - a.sy - (a.drag ? 10 : 0), a.sy * 0.5);
+  a.shadow.visible = !a.drag;
+  a.label.style.transform = `translate(-50%,0) translate(${a.sx}px,${a.sy + 4}px)`;
+  a.bubble.style.transform = `translate(-50%,-100%) translate(${a.sx}px,${a.sy - (a.model.top + 0.1) * sc - (a.drag ? 10 : 0)}px)`;
+  if (a.bubble.style.display !== 'none' && now > a.bubbleUntil) a.bubble.style.display = 'none';
+}
+let dragA = null, grab = { x: 0, y: 0 }, interactive = false;
+function actorAt(x, y) {
+  const H = stage.clientHeight; let best = null;
+  actors.forEach(a => {
+    if (a.hidden || a.sx === undefined) return;
+    const sc = ovScale(a, H), half = sc * (a.charId === 'beetle' ? 1.7 : 1.0), h = a.model.top * sc;
+    if (x > a.sx - half && x < a.sx + half && y > a.sy - h && y < a.sy + 8 && (!best || a.sy > best.sy)) best = a;
+  });
+  return best;
+}
+function overUI(x, y) {
+  const el = document.elementFromPoint(x, y);
+  return !!(el && el.closest('.modal.on, #chat.show, #trash.on'));
+}
+function setInteractive(on) { if (on !== interactive) { interactive = on; bridge.setInteractive(on); } }
+if (OV) {
+  const inTrash = (x, y) => { const r = $('trash').getBoundingClientRect(); return x > r.left && x < r.right && y > r.top && y < r.bottom; };
+  addEventListener('mousemove', e => {
+    if (dragA) {
+      const W = stage.clientWidth, H = stage.clientHeight;
+      dragA.sx = clamp(e.clientX - grab.x, 20, W - 20); dragA.sy = clamp(e.clientY - grab.y, 80, H);
+      $('trash').classList.toggle('hot', inTrash(e.clientX, e.clientY));
+      return;
+    }
+    const a = actorAt(e.clientX, e.clientY);
+    setInteractive(!!a || overUI(e.clientX, e.clientY));
+    document.body.style.cursor = a ? 'grab' : '';
+  });
+  addEventListener('mousedown', e => {
+    if (e.button !== 0 || overUI(e.clientX, e.clientY)) return;
+    const a = actorAt(e.clientX, e.clientY); if (!a) return;
+    dragA = a; a.drag = true; grab = { x: e.clientX - a.sx, y: e.clientY - a.sy };
+    $('trash').classList.add('on'); document.body.style.cursor = 'grabbing';
+    e.preventDefault();
+  });
+  addEventListener('mouseup', e => {
+    if (!dragA) return;
+    const a = dragA; dragA = null; a.drag = false;
+    const r = $('trash').getBoundingClientRect();
+    if (e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom) { a.hidden = true; toast(`${a.m.name} 님을 치웠어요. 트레이 메뉴에서 다시 부를 수 있어요`); }
+    else a.parked = true;                                           // 놓은 자리에 가만히 서 있음
+    $('trash').classList.remove('on', 'hot'); document.body.style.cursor = '';
+    savePos(); setInteractive(!!actorAt(e.clientX, e.clientY) || overUI(e.clientX, e.clientY));
+  });
+  addEventListener('dblclick', e => {                               // 더블클릭: 다시 돌아다니게
+    const a = actorAt(e.clientX, e.clientY); if (!a) return;
+    a.parked = false; a.nextWander = 0; savePos(); toast(`${a.m.name} 님이 다시 돌아다녀요`);
+  });
+  bridge.onCommand(c => {
+    if (c === 'say') showChat();
+    else if (c === 'pick') $('bPick').click();
+    else if (c === 'settings') $('bSet').click();
+    else if (c === 'unhide') { actors.forEach(a => { a.hidden = false; a.parked = false; }); savePos(); toast('치운 친구들을 모두 불렀어요'); }
+    else if (c.startsWith('size:')) { ovBase = Number(c.slice(5)) || 60; localStorage.setItem('deskFriendsSize', ovBase); }
+  });
+  addEventListener('pagehide', savePos);
+  setInterval(savePos, 15000);
+}
+
 /* 그리기 반복 */
 const v = new THREE.Vector3();
 const angLerp = (a, b, k) => { let d = ((b - a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; return a + d * k; };
@@ -384,6 +524,7 @@ function tick(now) {
   const dt = Math.min((now - last) / 1000, 0.1); last = now;
   const t = now / 1000, W = stage.clientWidth, H = stage.clientHeight;
   actors.forEach(a => {
+    if (OV) { ovStep(a, now, dt, t, W, H); return; }
     // 제자리 근처를 어슬렁어슬렁
     if (now > a.nextWander) { a.tx = a.home.x + (Math.random() - 0.5) * 0.9; a.nextWander = now + 2500 + Math.random() * 5000; }
     const dx = a.tx - a.pos.x, moving = Math.abs(dx) > 0.05 && a.m.char !== 'x';

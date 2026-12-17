@@ -1,0 +1,16 @@
+{
+  "name": "desk-friends",
+  "productName": "바탕화면 친구들",
+  "version": "1.0.0",
+  "description": "친구들 3D 아바타를 바탕화면에 얹고 말풍선으로 대화하는 프로그램",
+  "main": "main.js",
+  "scripts": {
+    "prestart": "node copy-web.js",
+    "start": "electron .",
+    "build": "node copy-web.js && electron-packager . DeskFriends --platform=win32 --arch=x64 --icon=icon.ico --out=dist --overwrite --ignore=\"^/dist\""
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.1",
+    "electron": "^45.8.1"
+  }
+}
