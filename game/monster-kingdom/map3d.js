@@ -149,7 +149,7 @@ export function makeMap(build, fit, lightsFn) {
     M.place(data.at, data.nodes);
     /* 이름표 */
     hud.innerHTML = ''; M.labels = [];
-    data.nodes.forEach((nd, k) => { const el = document.createElement('div'); el.className = 'ml ' + nd.state; el.innerHTML = `<b>${nd.state === 'done' ? '🚩' : nd.state === 'lock' ? '🔒' : '⚔️'} ${nd.name}</b><i>${'★'.repeat(nd.stars)}</i>`; hud.appendChild(el); M.labels.push({ el, v: new THREE.Vector3(PTS[k + 1][0], height(PTS[k + 1][0], PTS[k + 1][1]) + 2.1, PTS[k + 1][1]) }); });
+    data.nodes.forEach((nd, k) => { const el = document.createElement('div'); el.className = 'ml ' + nd.state; el.innerHTML = `<b>${nd.state === 'done' ? '🚩' : nd.state === 'lock' ? '🔒' : '⚔️'} ${nd.name}</b><i>${'★'.repeat(nd.stars)}</i>${nd.state === 'lock' && nd.need ? `<small>${nd.need} 이기면 열림</small>` : ''}`; hud.appendChild(el); M.labels.push({ el, v: new THREE.Vector3(PTS[k + 1][0], height(PTS[k + 1][0], PTS[k + 1][1]) + 2.1, PTS[k + 1][1]) }); });
     data.regions.forEach(rg => { const el = document.createElement('div'); el.className = 'ml region'; el.textContent = rg.name; hud.appendChild(el); const [x, z] = PTS[rg.k + 1]; M.labels.push({ el, v: new THREE.Vector3(x > 0 ? -5.2 : 5.2, 3.6, z - 1.5) }); });
     { const el = document.createElement('div'); el.className = 'ml camp'; el.textContent = '⛺ 내 진영'; hud.appendChild(el); M.labels.push({ el, v: new THREE.Vector3(PTS[0][0], 2, PTS[0][1] + .6) }); }
   };
@@ -168,7 +168,7 @@ export function makeMap(build, fit, lightsFn) {
     /* 이름표 위치 */
     const v = new THREE.Vector3();
     M.labels.forEach(l => { v.copy(l.v).project(cam); const sx = rect.left + (v.x * .5 + .5) * rect.width, sy = rect.top + (-v.y * .5 + .5) * rect.height;
-      const vis = v.z < 1 && sx > clip.x0 + 10 && sx < clip.x1 - 10 && sy > clip.y0 + 14 && sy < clip.y1 - 4;
+      const vis = v.z < 1 && sx > clip.x0 + 10 && sx < clip.x1 - 10 && sy - (l.h || (l.h = l.el.offsetHeight || 30)) > clip.y0 + 2 && sy < clip.y1 - 4;
       l.el.style.opacity = vis ? '' : 0; l.el.style.transform = `translate(${sx}px,${sy}px) translate(-50%,-100%)`; });
   };
   /* 행군: 현재 위치에서 지점 k까지 길을 따라 걷는다 */

@@ -224,7 +224,7 @@ const nodeState = k => nodeDone(k) ? 'done' : nodeOpen(k) ? 'open' : 'lock';
 const nextNode = () => { const k = NODES.findIndex(n => !nodeDone(n.k)); return k < 0 ? NODES.length - 1 : k; };
 function leaderMon() { const am = armyMons(); const l = am.length ? am : S.mons; return l.length ? [...l].sort((a, b) => power(b) - power(a))[0] : null; }
 function mapData() {
-  return { nodes: NODES.map(n => ({ name: n.t.n, stars: n.i + 1, state: nodeState(n.k), enemy: enemies(n.a, n.i)[0] })), at: S.at ?? -1, leader: leaderMon(), sel: ui.node ?? nextNode(),
+  return { nodes: NODES.map(n => ({ name: n.t.n, stars: n.i + 1, state: nodeState(n.k), enemy: enemies(n.a, n.i)[0], need: n.k > 0 ? NODES[n.k - 1].t.n : '' })), at: S.at ?? -1, leader: leaderMon(), sel: ui.node ?? nextNode(),
     regions: ARENAS.map((a, ai) => ({ name: a.ic + ' ' + a.n, k: ai * 3 + 1 })) };
 }
 function nodeCard(k) {
@@ -235,10 +235,12 @@ function nodeCard(k) {
     <div class="dim">적 병력 ${n.t.cnt} · 전투력 <b style="color:var(--ink)">${ep}</b> · 내 군대 <b style="color:var(--ink)">${ap}</b></div>
     <div class="dim" style="margin-top:3px"><span class="ptag">${PROF[n.t.pr || 'bal'].n}</span> ${PROF[n.t.pr || 'bal'].tip}</div>
     <div class="dim">${st === 'done' ? '재도전 보상 🪙' + Math.round(n.t.g * .3) : '정복 보상 🪙' + n.t.g + ' + 전치사 아이템'}</div>
-    ${st === 'lock' ? '<button class="btn off" style="width:100%;margin-top:8px">🔒 앞 지점을 먼저 정복하세요</button>'
+    ${st === 'lock' ? `<div class="lockbox"><b>🔒 왜 잠겨 있나요?</b><div>지점은 길을 따라 <b>순서대로</b> 정복해요. 바로 앞의 <b>${NODES[k - 1].t.n}</b>를 아직 이기지 못했어요.</div>
+      <b>🔓 여는 방법</b><ol><li>지금 공격할 수 있는 <b>${NODES[nextNode()].t.n}</b>(${nextNode() + 1}번)부터 이겨요.</li><li>이길 때마다 다음 지점이 하나씩 열려요. ${k + 1}번까지 <b>${k - nextNode()}번</b> 더 이기면 열려요.</li><li>지면 알을 더 뽑고 합체해서 능력치를 키운 뒤 다시 도전해요.</li></ol></div>
+      <button class="btn" style="width:100%;margin-top:8px" data-act="gonode" data-k="${nextNode()}">⚔️ 지금 공격할 곳(${NODES[nextNode()].t.n})으로</button>`
       : `<button class="btn" style="width:100%;margin-top:8px" data-act="sortie" data-a="${n.ai}" data-i="${n.i}">${here ? '' : '🚶 이동해서 '}${st === 'done' ? '재도전' : '공격!'}</button>`}</div>`;
 }
-function pickNode(k) { ui.node = k; stage.mapSelect(k); const c = $('#nodecard'); if (c) c.innerHTML = nodeCard(k); }
+function pickNode(k) { ui.node = k; stage.mapSelect(k); const c = $('#nodecard'); if (c) c.innerHTML = nodeCard(k); if (nodeState(k) === 'lock') toast(`🔒 ${NODES[nextNode()].t.n}부터 차례로 이기면 열려요`); }
 function enemies(a, i) {
   const t = a.troops[i], r = seeded(a.id * 100 + i + 1), out = [];
   for (let j = 0; j < t.cnt; j++) {
@@ -442,7 +444,8 @@ const VIEWS = {
   war() {
     const am = armyMons(), done = NODES.filter(n => nodeDone(n.k)).length;
     return `<div class="card row sp warbar"><div><b>⚔️ ${armyPower()}</b> <span class="dim">내 군대 ${am.length}/${slots()}</span><div class="armyrow">${am.map(m => `<img src="${thumb3d(m)}" alt="${m.w}" data-act="mon" data-id="${m.id}">`).join('') || '<span class="dim">편성 버튼으로 몬스터를 골라요</span>'}</div></div><button class="btn sm" data-act="armyedit">편성</button></div>
-    <div class="window map" id="map"><div class="maptip">🗺️ 정복 ${done}/${NODES.length} · 위아래로 밀어 지도 보기 · 지점을 눌러요</div></div>
+    <div class="maprule"><b>🗺️ 정복 ${done}/${NODES.length}</b><span>⚔️ 빨간 깃발만 공격 · 🔒 앞 지점을 이기면 다음이 열려요</span><small>지도를 위아래로 밀어 보고, 지점을 눌러 정보를 봐요</small></div>
+    <div class="window map" id="map"></div>
     <div id="nodecard">${nodeCard(ui.node ?? nextNode())}</div>
     <div style="margin-top:10px">${mgBtn()}${cgBtn()}</div>`;
   }
@@ -465,6 +468,7 @@ const ACT = {
   hatch: d => hatch(d.id),
   merge: d => merge(d.p, d.w),
   fuse: d => fuse(+d.i),
+  gonode: d => { pickNode(+d.k); $('#map')?.scrollIntoView({ block: 'start', behavior: 'smooth' }); },
   sortie: async d => {
     const k = +d.a * 3 + +d.i; if (ui.walking) return;
     if ((S.at ?? -1) !== k) { ui.walking = true; try { await stage.mapWalk(k); } catch (e) {} ui.walking = false; S.at = k; save(); }
