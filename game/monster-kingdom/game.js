@@ -100,7 +100,7 @@ const HATCH_GOLD = 20, FUSE_GOLD = 200, MG_COOL = 3 * 60 * 1000, MG_TIME = 25, C
 /* ---------- 그림 (3D 스냅샷) ---------- */
 const thumb = m => { try { return thumb3d(m); } catch (e) { console.warn(e); return ''; } };
 const th = (m, px = 72) => `<img class="th" style="width:${px}px;height:${px}px" src="${thumb(m)}" alt="">`;
-const card = (m, extra = '', more = '') => `<div class="mon r${m.rar} pos-${m.pos}${S.army.includes(m.id) ? ' army' : ''}" ${extra}><span class="tag" style="color:${POS[m.pos].c2}">${POS[m.pos].n}</span>${th(m)}<div class="w">${m.phrase ? m.w : m.w}</div><div class="k">${m.ko}</div><div class="lv">⚔️ ${power(m)}${m.phrase ? ' ✦' : ''}</div>${extra.includes('data-n=') ? `<i class="cnt">×${extra.match(/data-n="(\d+)"/)[1]}</i>` : ''}${more}</div>`;
+const card = (m, extra = '', more = '') => `<div class="mon r${m.rar} pos-${m.pos}${S.army.includes(m.id) ? ' army' : ''}" ${extra}><span class="tag" style="color:${POS[m.pos].c2}">${POS[m.pos].n}</span>${th(m)}<div class="w">${m.phrase ? m.w : m.w}</div><div class="k">${m.ko}</div><div class="lv">⚔️ ${power(m)}${m.phrase ? ' ✦' : ''}</div>${S.army.includes(m.id) && extra.includes('toggle') ? '<i class="sel">✓ 출전</i>' : ''}${extra.includes('data-n=') ? `<i class="cnt">×${extra.match(/data-n="(\d+)"/)[1]}</i>` : ''}${more}</div>`;
 /* 능력치 막대 (mx: 능력치별 최댓값 — 막대 길이 기준) */
 const statMax = list => Object.fromEntries(STATS.map(([k]) => [k, Math.max(1, ...list.map(m => stats(m)[k]))]));
 function statBars(m, mx, big) {
@@ -340,7 +340,10 @@ function armyEdit() {
   const so = ui.asort || 'pow', key = m => so === 'pow' ? power(m) : stats(m)[so];
   const list = [...S.mons].sort((a, b) => key(b) - key(a)), mx = statMax(list), T = teamSum(armyMons());
   const nk = ui.node ?? (typeof nextNode === 'function' ? nextNode() : 0), tgt = NODES[nk], pr = PROF[tgt.t.pr || 'bal'];
+  const am = armyMons(), picked = Array.from({ length: slots() }, (_, i) => { const m = am[i];
+    return m ? `<button class="slot on" data-act="toggle" data-id="${m.id}"><img src="${thumb(m)}" alt=""><b>${m.w}</b><i>✕</i></button>` : `<div class="slot"><span>＋</span><small>빈 자리</small></div>`; }).join('');
   openModal(`<h3>군대 편성 (${S.army.length}/${slots()})</h3>
+  <div class="picked"><div class="pkh">출전할 몬스터 <small>누르면 빠져요</small></div><div class="pkrow">${picked}</div></div>
   <div class="card tip">다음 상대 <b>${tgt.t.n}</b> · <span class="ptag">${pr.n}</span><div class="dim">${pr.tip}</div></div>
   <div class="teamsum">${STATS.map(([k, n, ic]) => `<span class="${k}"><small>${ic} ${n}</small><b>${T[k]}</b></span>`).join('')}</div>
   <div class="tabs sorts">${[['pow', '전투력'], ...STATS.map(x => [x[0], x[1]])].map(([k, n]) => `<button class="${so === k ? 'on' : ''}" data-act="asort" data-v="${k}">${n}</button>`).join('')}</div>

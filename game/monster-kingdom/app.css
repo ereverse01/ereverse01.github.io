@@ -337,3 +337,15 @@ h2{font-size:19px}
 .pipe{position:absolute;left:0;right:0;top:186px;height:8px;background:linear-gradient(#9aa0c8,#4b5078);opacity:.5;z-index:0}
 .eggbtn{position:relative;z-index:1;width:100%;margin-top:12px}
 @media (prefers-reduced-motion:reduce){.pod .liq span,.pod .pegg,.lights i,.pod .led{animation:none}}
+/* 편성: 선택된 몬스터 상자 */
+.picked{position:sticky;top:-16px;z-index:3;margin:0 -4px 10px;padding:8px 10px 10px;border-radius:18px;border:2px solid transparent;
+ background:linear-gradient(#211a4c,#211a4c) padding-box,var(--holo2) border-box;box-shadow:0 6px 18px #0008,0 0 14px #c9a2ff55}
+.pkh{font:15px Jua,sans-serif;margin-bottom:6px}.pkh small{font-size:12px;color:var(--dim);margin-left:4px}
+.pkrow{display:flex;gap:6px}
+.slot{flex:1;min-width:0;height:74px;border-radius:14px;border:2px dashed #ffffff33;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--dim);background:#ffffff08;position:relative;padding:2px}
+.slot span{font:22px Jua,sans-serif;color:#8ff0ff88}.slot small{font:11px Jua,sans-serif}
+.slot.on{border:2px solid #8ff0ff;background:#8ff0ff1a;box-shadow:0 0 10px #8ff0ff66;color:#fff}
+.slot.on img{width:44px;height:44px}
+.slot.on b{font:12px Jua,sans-serif;font-weight:400;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.slot.on i{position:absolute;top:2px;right:4px;font-style:normal;font-size:11px;color:#ffb3c8}
+.mon .sel{position:absolute;top:4px;right:5px;font:12px/18px Jua,sans-serif;font-style:normal;padding:0 7px;border-radius:9px;background:var(--holo);color:var(--deep);box-shadow:0 0 8px #8ff0ff}
