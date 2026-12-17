@@ -300,8 +300,14 @@ function armyEdit() {
 }
 
 /* ---------- 화면 ---------- */
-const TABS = [['home', '🏰', '왕국'], ['mons', '🐾', '몬스터'], ['lab', '🥚', '연구실'], ['dex', '📖', '도감'], ['war', '⚔️', '전투']];
-function renderHead() { $('#head').innerHTML = `<div class="res"><span>🪙 ${Math.floor(S.gold)}</span><span>⚔️ ${armyPower()}</span></div><small>워드몬 킹덤</small>`; }
+/* 탭 아이콘 (홀로그램 테마: 왕관 · 알 생물 · 부화기 · 책 · 칼) */
+const ICO = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+const TABS = [['home', ICO('M3 8l4 4 5-7 5 7 4-4-2 11H5zM5 19h14'), '왕국'],
+  ['mons', ICO('M12 3c4 0 7 6 7 11a7 7 0 0 1-14 0c0-5 3-11 7-11zM9.5 13h.01M14.5 13h.01M10 16.5q2 1.2 4 0'), '몬스터'],
+  ['lab', ICO('M4 21h16M6 21v-3h12v3M6 18a6 6 0 0 1 12 0M12 9.5c1.8 0 3 2.3 3 4.5s-1.2 3-3 3-3-.8-3-3 1.2-4.5 3-4.5zM12 3v2M7 5l1 1.5M17 5l-1 1.5'), '연구실'],
+  ['dex', ICO('M4 19V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2 2 2 0 0 0 2 2h13M9 8h6'), '도감'],
+  ['war', ICO('M14.5 17.5L3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M9.5 14.5L5 19M14.5 6.5L18 3h3v3l-3.5 3.5'), '전투']];
+function renderHead() { $('#head').innerHTML = `<div class="res"><span class="pill gold">${ICO('M12 4a8 8 0 1 0 0 16 8 8 0 1 0 0-16M12 8v8M9.5 10h5')}${Math.floor(S.gold)}</span><span class="pill pow">${ICO(TABS[4][1].match(/d="([^"]+)/)[1])}${armyPower()}</span></div><b class="logo">워드몬 킹덤</b>`; }
 function renderNav() { $('#nav').innerHTML = TABS.map(t => `<button class="${ui.tab === t[0] ? 'on' : ''}" data-act="tab" data-v="${t[0]}"><b>${t[1]}</b>${t[2]}${t[0] === 'lab' && S.eggs.length ? `<i class="nb">${S.eggs.length}</i>` : ''}</button>`).join('');
   if (ui.tab === 'lab') document.querySelectorAll('.labbub').forEach(e => e.remove()); }
 function render() {

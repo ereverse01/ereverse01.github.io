@@ -170,3 +170,82 @@ h2:first-child{margin-top:2px}
 .nodecard .nst{font-size:12px;font-weight:800;white-space:nowrap}
 .nodecard .big{font-size:17px;margin-top:2px}
 .ethumb{width:46px;height:46px;background:var(--bg2);border-radius:10px}
+
+/* ================= 홀로그램 파스텔 테마 (시안 D) ================= */
+@font-face{font-family:Jua;src:url(fonts/jua.woff2) format('woff2');font-display:swap}
+:root{--bg:#0d0a22;--bg2:#1b1640;--card:#ffffff0d;--line:#ffffff26;--ink:#f4f0ff;--dim:#b9b0dc;--gold:#ffe48a;
+ --c1:#8ff0ff;--c2:#c9a2ff;--c3:#ff9ed8;--c4:#ffe48a;--deep:#1f1442;
+ --holo:linear-gradient(90deg,#8ff0ff,#c9a2ff,#ff9ed8,#ffe48a);--holo2:linear-gradient(135deg,#8ff0ff,#c9a2ff,#ff9ed8,#ffe48a)}
+html,body{background:#0d0a22}
+.btn,h2,h3,.big .w,.big .ko,.tabs button,#nav button,.logo,.bub,.mon .w,.cgw,.cgo,.mgb,.mgtop,.eggt,.labbub,.ml,.nodecard .big,.pill{font-family:Jua,Pretendard,-apple-system,"Apple SD Gothic Neo",sans-serif;font-weight:400}
+#app{background:radial-gradient(circle at 15% 0%,#3b2a7a 0,#1a1440 40%,#0d0a22 75%)}
+/* 위쪽 */
+#head{background:transparent;border:0;padding:calc(10px + env(safe-area-inset-top)) 12px 6px}
+#head .res{gap:8px}
+.pill{display:inline-flex;align-items:center;gap:5px;padding:5px 12px 5px 9px;border-radius:99px;background:#ffffff14;font-size:15px;border:1px solid}
+.pill svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.pill.gold{color:#ffe48a;border-color:#ffe48a88}.pill.pow{color:#a3f7ff;border-color:#a3f7ff88}
+.logo{font-size:17px;background:var(--holo);-webkit-background-clip:text;background-clip:text;color:transparent}
+/* 아래 탭바: 떠 있는 유리 막대 */
+#nav{margin:0 10px calc(8px + env(safe-area-inset-bottom));padding:4px;border-radius:24px;background:#ffffff12;border:1px solid #ffffff2e;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+#nav button{font-size:13px;color:var(--dim);padding:6px 0 5px;gap:1px}
+#nav button b{display:flex;padding:3px 12px;border-radius:99px}
+#nav button svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#nav button.on{color:#fff}
+#nav button.on b{background:var(--holo);color:var(--deep);box-shadow:0 0 14px #c9a2ff99}
+#nav .nb{top:0;background:#ff6fae;box-shadow:0 0 8px #ff6fae}
+/* 카드·버튼 */
+.card{background:#ffffff0d;border:1px solid #ffffff24;border-radius:20px;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.btn{background:var(--holo);color:var(--deep);border-radius:16px;font-size:16px;padding:10px 16px;box-shadow:0 0 16px #c9a2ff66}
+.btn.sm{font-size:14px;border-radius:12px;padding:7px 12px;box-shadow:none}
+.btn.sec{background:#ffffff1a;color:var(--ink);box-shadow:none;border:1px solid #ffffff33}
+h2{font-size:19px}
+.tabs button{background:#ffffff10;border:1px solid #ffffff1f;border-radius:14px;font-size:14px}
+.tabs button.on{background:var(--holo);color:var(--deep);border-color:transparent}
+.mon{background:#1b1640;border-radius:16px}
+.mon .w{font-size:15px}
+.mon .lv{color:#ffe48a}
+.mon.army{box-shadow:0 0 0 2px #8ff0ff,0 0 12px #8ff0ff88}
+.bar{background:#ffffff14}
+.bar i{background:var(--holo)}
+.egg .ball{background:radial-gradient(circle at 35% 30%,#fff,#c9a2ff 70%);color:var(--deep)}
+.window,.vwin{background:radial-gradient(circle at 50% 30%,#2b2160,#151033);border:1px solid #ffffff22;border-radius:22px}
+/* 창(모달) */
+#modal{background:#0b0820b3}
+.sheet{border:2px solid transparent;background:linear-gradient(160deg,#241c52,#16113a) padding-box,var(--holo2) border-box;border-radius:28px 28px 0 0;box-shadow:0 -6px 40px #c9a2ff55}
+.sheet h3{font-size:22px}
+.stats div{background:#ffffff10;border-radius:12px}
+#toast{background:#241c52ee;border:1px solid #c9a2ff88;font-family:Jua,sans-serif;font-size:16px}
+/* 튜토리얼 말풍선 */
+.bub{color:#fff;border:2px solid transparent;border-radius:24px;padding:12px 16px 16px;font-size:17px;
+ background:linear-gradient(160deg,#241c52,#1a1440) padding-box,var(--holo2) border-box;box-shadow:0 0 36px #c9a2ff88}
+.bub.center{font-size:19px;padding:16px 18px 18px}
+#tutstep{opacity:1 !important;padding:2px 10px;border-radius:99px;background:#ffffff1f;color:#e6dcff;font-size:13px}
+.skipbtn{color:#b9b0dc}
+#tutnext{border-radius:18px;font-size:18px;padding:12px}
+#tut.dim{background:#0b0820a6}
+.spot{border-radius:18px;box-shadow:0 0 0 9999px rgba(11,8,32,.7),0 0 0 3px #8ff0ff,0 0 24px 5px #c9a2ffcc}
+@keyframes glowp{50%{box-shadow:0 0 0 9999px rgba(11,8,32,.7),0 0 0 3px #ff9ed8,0 0 32px 9px #8ff0ff}}
+.labbub{background:linear-gradient(#241c52,#1a1440) padding-box,var(--holo2) border-box;border:2px solid transparent;color:#fff}
+.labbub small{color:#c9b8ff}
+.labbub::after{border-top-color:#c9a2ff}
+.eggpop .eggt{background:#241c52;color:#fff;border:2px solid #c9a2ff}
+/* 미니게임 버튼: 홀로그램 테두리 */
+.mgbtn,.cgbtn{border:2px solid transparent;color:#fff;box-shadow:none;font-size:18px}
+.mgbtn{background:linear-gradient(#1b1640,#1b1640) padding-box,linear-gradient(90deg,#8ff0ff,#c9a2ff) border-box;color:#c8f8ff}
+.cgbtn{background:linear-gradient(#1b1640,#1b1640) padding-box,linear-gradient(90deg,#c9a2ff,#ff9ed8) border-box;color:#ffd6ee}
+.mgbtn small,.cgbtn small{font-family:Pretendard,-apple-system,sans-serif;color:var(--dim)}
+#mg{background:radial-gradient(circle at 30% 0%,#2d3f8a,#151033 60%)}
+#mg.cg{background:radial-gradient(circle at 70% 0%,#5a2a7a,#151033 60%)}
+.cgo{border-radius:18px;border:2px solid #ffffff2e}
+.cgo.ok{background:#2a8f7a;border-color:#8ff0ff;box-shadow:0 0 14px #8ff0ff88}
+.cgo.no{background:#8f2f5e;border-color:#ff9ed8}
+/* 전투 */
+#battle{background:radial-gradient(circle at 50% 0%,#3b2a7a,#0d0a22 70%)}
+#bwin{border-radius:22px}
+.nodecard{border-left:0;border:2px solid transparent}
+.nodecard.open{background:linear-gradient(#1b1640,#1b1640) padding-box,linear-gradient(135deg,#ff9ed8,#ffe48a) border-box}
+.nodecard.done{background:linear-gradient(#1b1640,#1b1640) padding-box,linear-gradient(135deg,#8ff0ff,#c9a2ff) border-box}
+.ethumb{border-radius:14px}
+.window.map{border-radius:22px}
+.maptip{font-family:Jua,sans-serif;font-weight:400;font-size:12px;color:var(--deep)}
