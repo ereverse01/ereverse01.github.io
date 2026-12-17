@@ -51,17 +51,24 @@ export function shoot(host, hud, words) {
     const g = canvasIn(host), { ctx } = g, fx = floaters(), R = { got: {}, n: 0, gold: 0 };
     const TIME = 30; let t = TIME, combo = 0, best = 0, cx = g.W / 2, tx = cx, fireT = 0, spawnT = .3, last = 0, alive = true;
     const bullets = [], drops = [];
-    const move = e => { tx = clamp(g.pt(e).x, 26, g.W - 26); };
-    g.c.addEventListener('pointerdown', e => { g.c.setPointerCapture?.(e.pointerId); move(e); }); g.c.addEventListener('pointermove', e => { if (e.buttons || e.pointerType !== 'mouse') move(e); else move(e); });
+    /* 아래 조종판을 끌면 좌우 이동, 위쪽 화면을 탭하면 그때만 한 발 발사 */
+    const PAD = 74, CY = () => g.H - PAD - 34, ptrs = {};
+    const fire = () => { if (fireT > 0 || !alive) return; bullets.push({ x: cx, y: CY() - 36 }); fireT = .14; recoil = 1; tone(900, .05, 'square', .04); };
+    g.c.addEventListener('pointerdown', e => { e.preventDefault(); const p = g.pt(e);
+      if (p.y > g.H - PAD - 10) { ptrs[e.pointerId] = 1; g.c.setPointerCapture?.(e.pointerId); tx = clamp(p.x, 26, g.W - 26); } else fire(); });
+    g.c.addEventListener('pointermove', e => { if (ptrs[e.pointerId]) tx = clamp(g.pt(e).x, 26, g.W - 26); });
+    const up = e => { delete ptrs[e.pointerId]; }; g.c.addEventListener('pointerup', up); g.c.addEventListener('pointercancel', up);
+    const key = e => { if (e.key === 'ArrowLeft') tx = clamp(tx - 40, 26, g.W - 26); else if (e.key === 'ArrowRight') tx = clamp(tx + 40, 26, g.W - 26); else if (e.key === ' ' || e.key === 'ArrowUp') { e.preventDefault(); fire(); } };
+    addEventListener('keydown', key); let recoil = 0;
     const spawn = () => { const isP = Math.random() < .5, w = isP ? pick(words.preps) : pick(words.others), r = 30;
       drops.push({ x: rand(r + 6, g.W - r - 6), y: -r, r, w, isP, hue: Math.floor(rand(0, 360)), v: 45 + (TIME - t) * 2.4 + rand(0, 25), sway: rand(0, 6) }); };
-    const finish = () => { if (!alive) return; alive = false; g.off(); R.gold += best >= 8 ? 30 : 0; R.note = `최고 콤보 ${best}`; done(R); };
+    const finish = () => { if (!alive) return; alive = false; g.off(); removeEventListener('keydown', key); R.gold += best >= 8 ? 30 : 0; R.note = `최고 콤보 ${best}`; done(R); };
     hud.stop = finish;
     const loop = now => {
       if (!alive) return; const dt = Math.min(.05, (now - (last || now)) / 1000); last = now;
       t -= dt; if (t <= 0) return finish(); hud.set(`⏱ ${Math.ceil(t)}`, `🎯 ${R.n}`, combo > 1 ? `🔥 ${combo}` : '');
       spawnT -= dt; if (spawnT <= 0) { spawn(); spawnT = Math.max(.42, .95 - (TIME - t) * .018); }
-      fireT -= dt; if (fireT <= 0) { bullets.push({ x: cx, y: g.H - 78 }); fireT = .24; }
+      fireT -= dt; recoil = Math.max(0, recoil - dt * 8);
       cx += (tx - cx) * Math.min(1, dt * 14);
       bg(ctx, g.W, g.H, '#1c2f6e', '#120c34');
       ctx.strokeStyle = 'rgba(143,240,255,.08)'; ctx.lineWidth = 1; for (let y = (now / 30) % 40; y < g.H; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(g.W, y); ctx.stroke(); }
@@ -73,14 +80,21 @@ export function shoot(host, hud, words) {
           break; }
       }
       for (let i = drops.length - 1; i >= 0; i--) { const d = drops[i]; if (d.dead) { drops.splice(i, 1); continue; } d.y += d.v * dt; d.x += Math.sin(now / 500 + d.sway) * 12 * dt;
-        if (d.y > g.H - 70) { if (d.isP) { combo = 0; fx.add(d.x, g.H - 90, '놓쳤어요', '#b9b0dc'); } drops.splice(i, 1); continue; }
+        if (d.y > CY() - 24) { if (d.isP) { combo = 0; fx.add(d.x, g.H - 90, '놓쳤어요', '#b9b0dc'); } drops.splice(i, 1); continue; }
         bubble(ctx, d.x, d.y, d.r, d.w, d.hue); }
       /* 대포 */
-      ctx.save(); ctx.translate(cx, g.H - 46);
+      ctx.save(); ctx.translate(cx, CY() + recoil * 5);
       ctx.fillStyle = '#2a2160'; ctx.strokeStyle = '#c9a2ff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(-30, 6, 60, 26, 10); ctx.fill(); ctx.stroke();
       const bg2 = ctx.createLinearGradient(-12, -36, 12, 0); bg2.addColorStop(0, '#8ff0ff'); bg2.addColorStop(1, '#c9a2ff'); ctx.fillStyle = bg2; ctx.shadowColor = '#8ff0ff'; ctx.shadowBlur = 16;
-      ctx.beginPath(); ctx.roundRect(-10, -34, 20, 44, 8); ctx.fill(); ctx.beginPath(); ctx.arc(0, 8, 18, Math.PI, 0); ctx.fill(); ctx.restore(); ctx.shadowBlur = 0;
-      ctx.fillStyle = 'rgba(255,255,255,.08)'; ctx.fillRect(0, g.H - 14, g.W, 14);
+      ctx.beginPath(); ctx.roundRect(-10, -34, 20, 44, 8); ctx.fill(); ctx.beginPath(); ctx.arc(0, 8, 18, Math.PI, 0); ctx.fill();
+      if (recoil > .4) { ctx.fillStyle = '#fff6b0'; ctx.shadowColor = '#ffd84a'; ctx.beginPath(); ctx.arc(0, -40, 10 * recoil, 0, Math.PI * 2); ctx.fill(); }
+      ctx.restore(); ctx.shadowBlur = 0;
+      /* 조종판 */
+      const py = g.H - PAD; ctx.fillStyle = 'rgba(201,162,255,.14)'; ctx.strokeStyle = 'rgba(201,162,255,.55)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(8, py, g.W - 16, PAD - 10, 18); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#8ff0ff'; ctx.shadowColor = '#8ff0ff'; ctx.shadowBlur = 12; ctx.beginPath(); ctx.arc(cx, py + (PAD - 10) / 2, 16, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
+      ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.font = '800 13px Jua, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('◀  여기를 끌어서 이동  ▶', g.W / 2, py + (PAD - 10) / 2 + (Math.abs(cx - g.W / 2) < 90 ? 24 : 0));
+      if (TIME - t < 4) { ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.font = '800 16px Jua, sans-serif'; ctx.fillText('👆 위쪽 화면을 탭하면 발사!', g.W / 2, g.H * .45); }
       fx.draw(ctx, dt); requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
@@ -94,6 +108,39 @@ function tone(freq, dur = .12, type = 'sine', vol = .15) {
     const o = AC.createOscillator(), gn = AC.createGain(); o.type = type; o.frequency.value = freq; gn.gain.setValueAtTime(vol, AC.currentTime); gn.gain.exponentialRampToValueAtTime(.001, AC.currentTime + dur);
     o.connect(gn).connect(AC.destination); o.start(); o.stop(AC.currentTime + dur); } catch (e) {}
 }
+
+/* 리듬 게임 배경 노래: 직접 지은 짧은 곡 (C–G–Am–F 진행, 드럼·베이스·화음·멜로디) */
+const mf = m => 440 * Math.pow(2, (m - 69) / 12);
+let NZ = null;
+function voice(at, m, dur, type, vol, dest) {
+  const o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.value = mf(m);
+  g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(vol, at + .015); g.gain.exponentialRampToValueAtTime(.001, at + dur);
+  o.connect(g).connect(dest); o.start(at); o.stop(at + dur + .05);
+}
+function drum(at, kind, dest) {
+  if (kind === 'k') { const o = AC.createOscillator(), g = AC.createGain(); o.frequency.setValueAtTime(150, at); o.frequency.exponentialRampToValueAtTime(40, at + .15);
+    g.gain.setValueAtTime(.55, at); g.gain.exponentialRampToValueAtTime(.001, at + .2); o.connect(g).connect(dest); o.start(at); o.stop(at + .22); return; }
+  if (!NZ) { NZ = AC.createBuffer(1, AC.sampleRate * .3, AC.sampleRate); const d = NZ.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+  const n = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(); n.buffer = NZ;
+  f.type = kind === 's' ? 'bandpass' : 'highpass'; f.frequency.value = kind === 's' ? 1800 : 7000;
+  const v = kind === 's' ? .35 : .08, d = kind === 's' ? .16 : .04; g.gain.setValueAtTime(v, at); g.gain.exponentialRampToValueAtTime(.001, at + d);
+  n.connect(f).connect(g).connect(dest); n.start(at); n.stop(at + d + .02);
+}
+const CH = [[48, 52, 55], [43, 47, 50], [45, 48, 52], [41, 45, 48]];
+/* 8분음표 32개 = 4마디 멜로디 (null = 쉼) */
+const MEL_A = [72, null, 76, 79, 79, null, 76, 74, 74, null, 71, 74, 79, null, 77, 76, 76, null, 72, 76, 81, null, 79, 76, 77, 76, 74, 72, 72, null, null, null];
+const MEL_B = [79, 81, 79, 76, 72, null, 76, 79, 83, null, 81, 79, 74, null, 71, 74, 76, 79, 81, 84, 83, null, 81, 79, 77, 79, 81, 77, 76, null, 74, null];
+function songStep(i, at, dest) {           // i = 8분음표 번호 (0부터)
+  const beat = i / 2, bar = Math.floor(beat / 4), inBar = beat % 4, q = Number.isInteger(beat);
+  if (bar === 0) { if (q) drum(at, inBar === 3 ? 's' : 'h', dest); if (q && inBar < 3) voice(at, 84, .06, 'square', .05, dest); return; }   // 카운트 인
+  const sec = Math.floor((bar - 1) / 4), c = CH[(bar - 1) % 4], E = 60 / 100 / 2;
+  if (q && (inBar === 0 || inBar === 2)) drum(at, 'k', dest); if (q && (inBar === 1 || inBar === 3)) drum(at, 's', dest); drum(at, 'h', dest);
+  if (inBar === 2.5 && sec > 0) drum(at, 'k', dest);
+  voice(at, c[0] - 12 + (i % 2 ? 12 : 0), E * .9, 'triangle', .22, dest);                                                       // 베이스
+  if (q && inBar % 2 === 0) c.forEach(m => voice(at, m + 12, E * 3.6, 'sawtooth', .025, dest));                                  // 화음
+  const mel = sec % 2 ? MEL_B : MEL_A, m = mel[((bar - 1) % 4) * 8 + (i % 8)];
+  if (m) voice(at, m, E * 1.6, 'square', sec === 2 ? .07 : .055, dest);                                                          // 멜로디
+}
 export function rhythm(host, hud, words) {
   return new Promise(done => {
     const g = canvasIn(host), { ctx } = g, fx = floaters(), R = { got: {}, n: 0, gold: 0 };
@@ -103,7 +150,7 @@ export function rhythm(host, hud, words) {
       const add = tm => { let ln; do ln = Math.floor(Math.random() * LANES); while (ln === lastLane); lastLane = ln; const isP = Math.random() < .78; notes.push({ tm, ln, isP, w: isP ? pick(words.preps) : pick(words.others), st: 0 }); };
       add(b * B); if (b > 18 && Math.random() < .3) add((b + .5) * B);
     }
-    const endT = (BEATS + 2) * B; let t0 = 0, combo = 0, best = 0, alive = true, last = 0, beatN = -1, flash = [0, 0, 0, 0], judge = null;
+    const endT = (BEATS + 2) * B; let ac0 = 0, sch = 0, mix = null, t0 = 0, combo = 0, best = 0, alive = true, last = 0, beatN = -1, flash = [0, 0, 0, 0], judge = null;
     const hitY = () => g.H - 120, speed = () => (hitY() + 30) / TRAVEL;
     const press = ln => { if (!alive) return; flash[ln] = 1; const now = (performance.now() - t0) / 1000;
       let best1 = null; for (const n of notes) if (!n.st && n.ln === ln && Math.abs(n.tm - now) < .2 && (!best1 || Math.abs(n.tm - now) < Math.abs(best1.tm - now))) best1 = n;
@@ -111,18 +158,19 @@ export function rhythm(host, hud, words) {
       const x = (ln + .5) * g.W / LANES;
       if (!best1.isP) { best1.st = 3; combo = 0; judge = { txt: '앗! 전치사 아님', col: '#ff9aa8', t: 0 }; tone(160, .2, 'sawtooth', .08); fx.add(x, hitY() - 30, '✕', '#ff9aa8'); return; }
       const d = Math.abs(best1.tm - now), perfect = d < .08; best1.st = 1; combo++; best = Math.max(best, combo);
-      tone(KEYS[ln] * (perfect ? 2 : 1), .18, 'sine', .14); R.gold += perfect ? 2 : 1; fx.burst(x, hitY(), LCOL[ln]);
+      tone(KEYS[ln] * (perfect ? 2 : 1), .14, 'sine', .09); R.gold += perfect ? 2 : 1; fx.burst(x, hitY(), LCOL[ln]);
       judge = { txt: perfect ? 'PERFECT' : 'GOOD', col: perfect ? '#8ff0ff' : '#ffe48a', t: 0 };
       if (combo % 4 === 0) { addGot(R, best1.w); fx.add(x, hitY() - 40, `${best1.w} +1`, '#7df0a8'); }
       if (combo % 10 === 0) { addGot(R, best1.w); R.gold += 10; fx.add(g.W / 2, hitY() - 90, `🔥 ${combo} 콤보 보너스!`, '#ff9ed8'); }
     };
     g.c.addEventListener('pointerdown', e => { e.preventDefault(); press(clamp(Math.floor(g.pt(e).x / (g.W / LANES)), 0, LANES - 1)); });
-    const finish = () => { if (!alive) return; alive = false; g.off(); R.gold += best * 2; R.note = `최고 콤보 ${best} (콤보 4마다 전치사 +1)`; done(R); };
+    const finish = () => { if (!alive) return; alive = false; g.off(); try { if (mix) { mix.gain.setTargetAtTime(0, AC.currentTime, .08); setTimeout(() => mix.disconnect(), 600); } } catch (e) {} R.gold += best * 2; R.note = `최고 콤보 ${best} (콤보 4마다 전치사 +1)`; done(R); };
     hud.stop = finish;
     const loop = now => {
-      if (!alive) return; if (!t0) t0 = now + 600; const dt = Math.min(.05, (now - (last || now)) / 1000); last = now;
+      if (!alive) return; if (!t0) { t0 = now + 600; try { tone(0, .001, 'sine', 0); mix = AC.createGain(); mix.gain.value = .8; mix.connect(AC.destination); ac0 = AC.currentTime + .6; } catch (e) {} } const dt = Math.min(.05, (now - (last || now)) / 1000); last = now;
       const tt = (now - t0) / 1000; if (tt > endT) return finish();
-      const bn = Math.floor(tt / B); if (bn !== beatN && tt >= 0) { beatN = bn; if (bn < BEATS) tone(bn % 4 ? 880 : 1320, .04, 'square', .04); }
+      if (mix) while (sch < BEATS * 2 && sch * B / 2 < tt + .25) { try { songStep(sch, ac0 + sch * B / 2, mix); } catch (e) {} sch++; }
+      const bn = Math.floor(tt / B); if (bn !== beatN && tt >= 0) beatN = bn;
       hud.set(`🎵 ${Math.max(0, BEATS - Math.max(0, bn))}박`, `🎯 ${R.n}`, combo > 1 ? `🔥 ${combo}` : '');
       const W = g.W, H = g.H, lw = W / LANES, hy = hitY(), sp = speed();
       bg(ctx, W, H, '#2a1452', '#0f0a28');
@@ -225,6 +273,6 @@ export function bubbles(host, hud, words) {
     requestAnimationFrame(loop);
   });
 }
-export const MODES = { shoot: { run: shoot, n: '🔫 전치사 사격', d: '대포를 좌우로 움직여 떨어지는 전치사만 맞혀요', help: '손가락으로 좌우로 움직여요 · 대포는 저절로 쏴요\n전치사가 아닌 방울을 맞히면 1.5초 줄어요' },
-  rhythm: { run: rhythm, n: '🎹 전치사 리듬', d: '박자에 맞춰 건반을 눌러요. 콤보 4마다 전치사 +1', help: '음표가 빛나는 선에 닿을 때 그 줄 건반을 눌러요\n빨간 테두리(전치사 아님)는 누르지 마세요' },
+export const MODES = { shoot: { run: shoot, n: '🔫 전치사 사격', d: '대포를 좌우로 옮기고, 탭할 때만 쏴서 전치사를 맞혀요', help: '아래 조종판을 끌어서 대포를 좌우로 옮겨요 · 위쪽 화면을 탭하면 한 발 발사\n전치사가 아닌 방울을 맞히면 1.5초 줄어요' },
+  rhythm: { run: rhythm, n: '🎹 전치사 리듬', d: '신나는 노래 박자에 맞춰 건반을 눌러요. 콤보 4마다 전치사 +1', help: '음표가 빛나는 선에 닿을 때 그 줄 건반을 눌러요\n빨간 테두리(전치사 아님)는 누르지 마세요' },
   bubble: { run: bubbles, n: '🫧 전치사 버블', d: '각도를 맞춰 쏘아 전치사 구슬만 터뜨려요', help: '끌어서 조준하고 손을 떼면 발사! 벽에 튕겨요\n전치사 구슬끼리 붙어 있으면 연쇄로 터지고, 매달린 구슬은 와르르 떨어져요\n전치사가 아닌 구슬을 3번 맞히면 구슬이 한 줄 내려와요' } };

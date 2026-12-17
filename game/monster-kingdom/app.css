@@ -372,3 +372,19 @@ h2{font-size:19px}
 .nodebar .btn{white-space:nowrap;padding:11px 14px}
 .window.map{height:46vh;min-height:280px}
 .stickybtns{position:sticky;bottom:calc(-16px - env(safe-area-inset-bottom));margin:8px -16px calc(-16px - env(safe-area-inset-bottom));padding:10px 16px calc(12px + env(safe-area-inset-bottom));background:#1a1440f2;border-top:1px solid #ffffff22;z-index:2}
+
+/* 실시간 전투: 대장·조이스틱 */
+#bwin{touch-action:none;cursor:grab}
+.lbl.lead b{color:#ffe27a;text-shadow:0 0 8px #ffcf4a,0 1px 3px #000}
+.joy{position:absolute;width:104px;height:104px;margin:-52px 0 0 -52px;border-radius:50%;border:2px solid #8ff0ffaa;background:radial-gradient(#8ff0ff22,#8ff0ff08);box-shadow:0 0 16px #8ff0ff55}
+.joy i{position:absolute;left:32px;top:32px;width:40px;height:40px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff,#8ff0ff);box-shadow:0 0 12px #8ff0ff}
+.bhint{position:absolute;left:50%;bottom:16%;transform:translateX(-50%);padding:8px 14px;border-radius:999px;background:#0a0620cc;border:1px solid #c9a2ff88;color:#fff;font-size:13px;font-weight:800;white-space:nowrap;transition:opacity .4s;animation:bh 1.4s ease-in-out infinite alternate}
+@keyframes bh{to{transform:translateX(-50%) translateY(-6px)}}
+.barrow{position:absolute;left:0;top:0;display:flex;flex-direction:column;align-items:center;gap:2px;pointer-events:none}
+.barrow i{font-style:normal;font-size:30px;color:#ff6a8a;text-shadow:0 0 10px #ff6a8a,0 2px 3px #000;animation:bh2 .7s ease-in-out infinite alternate}
+.barrow b{font-size:11px;padding:2px 7px;border-radius:999px;background:#0a0620cc;color:#fff;white-space:nowrap}
+@keyframes bh2{to{opacity:.55}}
+.bmini{position:absolute;width:84px;height:84px;border-radius:12px;background:#0a0620b0;border:1px solid #c9a2ff99;box-shadow:0 0 10px #c9a2ff55}
+.bmini .tl{position:absolute;left:0;right:0;bottom:-17px;text-align:center;font-size:10px;font-weight:800;color:#fff;text-shadow:0 1px 2px #000}
+.bmini i{position:absolute;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:#7df0a8}
+.bmini i.e{background:#ff5a7a}.bmini i.L{width:9px;height:9px;margin:-4.5px 0 0 -4.5px;background:#ffe27a;box-shadow:0 0 6px #ffe27a}

@@ -293,6 +293,7 @@ function sortieModal(ai, i) {
   ${compareBars(armyMons(), en)}
   <div class="dim" style="margin:6px 0">💥파워=데미지 · ❤️끈기=체력 · 🛡방어=받는 피해↓ · 💨스피드=먼저 공격·회피 · 🎯집중=치명타<br>품사 상성: 동사 → 명사 → 형용사 → 부사 → 동사 (유리하면 ×1.3)</div>
   <div class="row" style="margin-bottom:8px"><button class="btn sec sm" data-act="armyedit">군대 편성 바꾸기</button><span class="dim">(${S.army.length}/${slots()}명)</span></div>
+  ${S.army.length ? `<div class="card tip">👑 대장: <b>${armyMons().reduce((b, m) => power(m) > power(b) ? m : b).w}</b> — 전투 중 화면을 끌어서 직접 움직여요. 나머지는 스스로 싸워요.</div>` : ''}
   <div class="row stickybtns"><button class="btn sec" data-act="close">취소</button><button class="btn ${S.army.length ? '' : 'off'}" style="flex:1" data-act="go" data-a="${ai}" data-i="${i}">⚔️ 출전!</button></div>`);
 }
 async function battle(ai, i) {
@@ -300,18 +301,17 @@ async function battle(ai, i) {
   if (!S.army.length) return toast('군대를 편성하세요');
   closeModal(false);
   const me = armyMons().map((m, k) => fighter(m, 0, k)), en = enemies(a, i).map((m, k) => fighter(m, 1, k));
-  const res = simulate(me, en);
   const ov = $('#battle'); ov.hidden = false;
-  ov.innerHTML = `<div class="row sp" style="padding:4px 4px 8px"><b>${a.ic} ${t.n}</b><button class="btn sec sm" id="skip">빠르게 ⏩</button></div><div id="bwin"></div><div class="vs" id="vs">전투 시작!</div><div id="res"></div>`;
-  let B = null; try { B = stage.battle($('#bwin'), me, en); } catch (e) { console.warn(e); }
-  $('#skip').onclick = () => stage.speed(12);
-  await sleep(500);
-  for (const e of res.ev) {
-    $('#vs').textContent = e.miss ? '💨 회피!' : (e.crit ? '🎯 치명타! ' : '') + (e.a > 1 ? '상성 유리! ' + e.dmg : e.a < 1 ? '상성 불리… ' + e.dmg : e.dmg + ' 데미지');
-    if (B) await B.attack(e.f, e.t, e.dmg, e.crit, e.a, e.hp); else await sleep(80);
-    await sleep(stage ? 90 : 0);
-  }
-  if (B) B.cheer(res.win ? 0 : 1);
+  const li = me.reduce((b, f, k) => power(f.m) > power(me[b].m) ? k : b, 0);
+  ov.innerHTML = `<div class="row sp" style="padding:4px 4px 8px"><b>${a.ic} ${t.n}</b><button class="btn sec sm" id="skip">자동 ⏩</button></div><div id="bwin"></div><div class="vs" id="vs">👑 대장 <b>${me[li].m.w}</b> — 끌어서 움직여 🚩적 진지를 찾아 무찔러요!</div><div id="res"></div>`;
+  const hit = (f, t) => { const a = adv(f.pos, t.pos);
+    if (Math.random() < dodgeOf(f, t)) return { miss: true, a, dmg: 0 };
+    const crit = Math.random() < critOf(f, t);
+    return { a, crit, dmg: Math.max(1, Math.round(f.atk * 60 / (60 + t.def * 1.6) * a * rnd(.9, 1.1) * (crit ? 1.7 : 1))) }; };
+  let B = null, res;
+  try { B = stage.battle($('#bwin'), me, en, { leader: li, hit, theme: a.id, seed: a.id * 31 + i * 7 + 3 }); window.WKB = B; } catch (e) { console.warn(e); }
+  $('#skip').onclick = () => { if (B) B.auto(true); stage.speed(3); $('#skip').disabled = true; };
+  if (B) res = await B.done; else res = simulate(me, en);
   const first = !S.cleared[tid(a, i)];
   let html;
   if (res.win) {
@@ -522,7 +522,7 @@ const TUT = [
   { t: '완료를 눌러요', sel: closeSel, done: modalHidden },
   { t: '🗺️ 지도에서 첫 지점을 공격해요! 군대가 길을 따라 이동해요.', sel: () => '[data-act="sortie"]', done: () => !modalHidden() },
   { t: '출전!', sel: () => '#modal [data-act="go"]', done: () => !$('#battle').hidden },
-  { t: '몬스터들이 싸워요. 지켜봐요! 👀', sel: () => null, done: () => !!$('#bclose') },
+  { t: '👑 가장 센 몬스터가 대장! 화면을 끌어서 적에게 다가가면 무기를 휘둘러요. 위험하면 끌어서 도망쳐요!', sel: () => null, done: () => !!$('#bclose') },
   { t: '승리! 돌아가요', sel: () => '#bclose', done: () => $('#battle').hidden }
 ];
 const tutOn = () => S && S.tut != null && S.tut >= 0;
