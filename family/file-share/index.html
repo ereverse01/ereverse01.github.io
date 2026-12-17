@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QR 파일 교환</title>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<style>
+  :root { --main:#2563eb; --text:#1f2937; --sub:#6b7280; --line:#e5e7eb; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#f1f5f9; color:var(--text); font:16px/1.5 system-ui,"Malgun Gothic",sans-serif; }
+  .wrap { max-width:520px; margin:0 auto; padding:20px 16px 60px; }
+  h1 { font-size:22px; text-align:center; margin:8px 0 18px; }
+  .card { background:#fff; border-radius:16px; padding:18px; margin-bottom:14px; box-shadow:0 1px 4px rgba(0,0,0,.06); }
+  [hidden] { display:none !important; }
+  label { display:block; font-size:14px; color:var(--sub); margin:12px 0 4px; }
+  input, select { width:100%; padding:11px; border:1px solid var(--line); border-radius:10px; font-size:16px; background:#fff; }
+  button { cursor:pointer; border:0; border-radius:10px; padding:11px 14px; font-size:16px; background:#eef2f7; color:var(--text); }
+  button.primary { background:var(--main); color:#fff; width:100%; margin-top:16px; }
+  button.link { background:none; color:var(--sub); font-size:14px; display:block; margin:8px auto 0; text-decoration:underline; }
+  button:disabled { opacity:.5; cursor:default; }
+  #qr { display:flex; justify-content:center; }
+  #qr svg { width:220px; height:220px; }
+  .center { text-align:center; }
+  .sub { color:var(--sub); font-size:14px; }
+  #drop { display:block; border:2px dashed #93c5fd; border-radius:14px; padding:26px 10px; text-align:center; color:var(--main); cursor:pointer; margin:0; font-size:16px; }
+  #drop.over { background:#eff6ff; }
+  .file { display:flex; align-items:center; gap:10px; padding:10px 0; border-top:1px solid var(--line); }
+  .file:first-child { border-top:0; }
+  .file .info { flex:1; min-width:0; }
+  .file .name { overflow-wrap:anywhere; }
+  .file button { background:var(--main); color:#fff; padding:8px 14px; font-size:15px; white-space:nowrap; }
+  #msg { position:fixed; left:50%; bottom:20px; transform:translateX(-50%); background:#111827; color:#fff; padding:10px 16px; border-radius:10px; font-size:14px; width:max-content; max-width:90%; }
+  details { font-size:14px; color:var(--sub); margin-top:14px; }
+  details ol { padding-left:20px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>📲 QR 파일 교환</h1>
+
+  <div class="card" id="home" hidden>
+    <div id="setup">
+      <label for="api">Apps Script 웹 앱 주소</label>
+      <input id="api" placeholder="https://script.google.com/macros/s/.../exec">
+      <label for="pw">비밀번호</label>
+      <input id="pw" type="password" autocomplete="current-password">
+    </div>
+    <label for="ttl">보관 시간</label>
+    <select id="ttl">
+      <option value="10">10분</option>
+      <option value="60" selected>1시간</option>
+      <option value="360">6시간</option>
+      <option value="1440">24시간</option>
+    </select>
+    <button class="primary" id="create">교환방 만들기</button>
+    <button class="link" id="reset" hidden>주소·비밀번호 다시 입력</button>
+    <details>
+      <summary>처음 쓰는 경우 (한 번만, 약 5분)</summary>
+      <ol>
+        <li><a href="https://script.google.com" target="_blank" rel="noopener">script.google.com</a>에서 새 프로젝트</li>
+        <li><a href="gas/Code.gs" target="_blank">Code.gs</a> 내용을 전부 붙여넣고 저장</li>
+        <li>함수 <b>setup</b> 선택 → 실행 → 권한 허용 → 로그의 비밀번호 확인</li>
+        <li>배포 → 새 배포 → 웹 앱 (실행: 나, 액세스: 모든 사용자)</li>
+        <li>웹 앱 주소와 비밀번호를 위에 입력</li>
+      </ol>
+    </details>
+  </div>
+
+  <div id="room" hidden>
+    <div class="card center">
+      <div id="qr"></div>
+      <div class="sub">다른 기기의 카메라로 찍으면 같은 방에 들어와요</div>
+      <p><button id="copy">🔗 링크 복사</button></p>
+      <div class="sub" id="left"></div>
+    </div>
+    <div class="card">
+      <label id="drop" for="pick">⬆️ <b>파일 올리기</b><br><span class="sub">눌러서 선택하거나 여기로 끌어다 놓기 (파일당 100MB까지)</span></label>
+      <input id="pick" type="file" multiple hidden>
+      <div class="sub" id="progress"></div>
+    </div>
+    <div class="card">
+      <b>이 방의 파일</b>
+      <div id="files"><p class="sub">불러오는 중…</p></div>
+    </div>
+    <button class="link" id="close">방 닫고 파일 지우기</button>
+    <button class="link" id="back">첫 화면으로</button>
+  </div>
+</div>
+<div id="msg" hidden></div>
+
+<script>
+const CHUNK = 3 * 1024 * 1024, MAX = 100 * 1024 * 1024;
+const $ = id => document.getElementById(id);
+const store = {
+  get: k => { try { return localStorage.getItem('qrshare.' + k); } catch { return null; } },
+  set: (k, v) => { try { localStorage.setItem('qrshare.' + k, v); } catch {} },
+  del: k => { try { localStorage.removeItem('qrshare.' + k); } catch {} }
+};
+const isLocal = ['localhost', '127.0.0.1'].includes(location.hostname);
+const validApi = u => /^https:\/\/script\.google\.com\/(a\/[^/]+\/)?macros\/(s\/)?[\w-]+\/exec$/.test(u)
+  || (isLocal && u.startsWith(location.origin + '/'));
+let room = null, timers = [], shown = '';
+
+function toast(t) {
+  $('msg').textContent = t; $('msg').hidden = false;
+  clearTimeout(toast.t); toast.t = setTimeout(() => $('msg').hidden = true, 3500);
+}
+
+async function call(api, body, tries = 3) {
+  for (let i = 1; ; i++) {
+    let out;
+    try {
+      // text/plain: Apps Script가 처리하지 못하는 CORS 사전 요청을 피한다
+      const r = await fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) });
+      out = await r.json();
+    } catch {
+      if (i >= tries) throw new Error('서버에 연결하지 못했어요. 인터넷과 웹 앱 주소를 확인해 주세요.');
+      await new Promise(s => setTimeout(s, 800 * i));
+      continue;
+    }
+    if (!out.ok) throw new Error(out.error);
+    return out;
+  }
+}
+const api = (action, extra = {}) => call(room.api, { action, room: room.room, exp: room.exp, token: room.token, ...extra },
+  action === 'create' ? 1 : 3);
+
+function showHome() {
+  timers.forEach(clearInterval); timers = []; room = null;
+  history.replaceState(null, '', location.pathname);
+  $('room').hidden = true; $('home').hidden = false;
+  const saved = !!(store.get('api') && store.get('pw'));
+  $('setup').hidden = saved; $('reset').hidden = !saved;
+}
+
+function link() {
+  return location.origin + location.pathname + '#' + new URLSearchParams(room);
+}
+
+function enter(r) {
+  room = r; shown = '';
+  history.replaceState(null, '', link());
+  $('home').hidden = true; $('room').hidden = false;
+  if (window.qrcode) {
+    const q = qrcode(0, 'M'); q.addData(link()); q.make();
+    $('qr').innerHTML = q.createSvgTag({ scalable: true, margin: 2 });
+  } else $('qr').textContent = 'QR을 그리지 못했어요. 링크 복사를 써 주세요.';
+  $('files').innerHTML = '<p class="sub">불러오는 중…</p>';
+  tick(); refresh();
+  timers = [setInterval(tick, 1000), setInterval(() => document.hidden || refresh(), 5000)];
+}
+
+function tick() {
+  const s = Math.max(0, Math.floor((room.exp - Date.now()) / 1000));
+  const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
+  $('left').textContent = s ? `⏱ ${h ? h + '시간 ' : ''}${m}분 ${s % 60}초 뒤에 자동으로 지워져요` : '⏱ 시간이 지나 닫힌 방이에요';
+}
+
+const fmt = b => b < 1024 ? b + ' B' : b < 1048576 ? (b / 1024).toFixed(0) + ' KB' : (b / 1048576).toFixed(1) + ' MB';
+
+async function refresh() {
+  const mine = room;
+  try {
+    const { files } = await api('list');
+    if (room !== mine) return;
+    const key = files.map(f => f.fid).join();
+    if (key === shown && key) return;
+    shown = key;
+    $('files').textContent = '';
+    if (!files.length) { $('files').innerHTML = '<p class="sub">아직 파일이 없어요</p>'; return; }
+    for (const f of files) {
+      const row = document.createElement('div'); row.className = 'file';
+      row.innerHTML = '<div class="info"><div class="name"></div><div class="sub"></div></div><button>받기</button>';
+      row.querySelector('.name').textContent = f.name;
+      row.querySelector('.info .sub').textContent = fmt(f.size);
+      const b = row.querySelector('button');
+      b.onclick = () => download(f, b);
+      $('files').append(row);
+    }
+  } catch (e) {
+    if (room === mine) { $('files').innerHTML = '<p class="sub"></p>'; $('files').firstChild.textContent = e.message; shown = ''; }
+  }
+}
+
+const toB64 = blob => new Promise((ok, no) => {
+  const fr = new FileReader();
+  fr.onload = () => ok(fr.result.slice(fr.result.indexOf(',') + 1));
+  fr.onerror = () => no(new Error('파일을 읽지 못했어요.'));
+  fr.readAsDataURL(blob);
+});
+
+let queue = Promise.resolve();
+function upload(list) {
+  for (const file of [...list]) queue = queue.then(() => uploadOne(file));
+}
+async function uploadOne(file) {
+  if (!room) return;
+  if (file.size > MAX) return toast(`${file.name}: 100MB보다 커서 올릴 수 없어요`);
+  const fid = [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, '0')).join('');
+  const chunks = Math.ceil(file.size / CHUNK);
+  try {
+    for (let i = 0; i < chunks; i++) {
+      $('progress').textContent = `${file.name} 올리는 중… ${Math.round(i / chunks * 100)}%`;
+      await api('put', { fid, idx: i, data: await toB64(file.slice(i * CHUNK, (i + 1) * CHUNK)) });
+    }
+    await api('commit', { fid, name: file.name, type: file.type, size: file.size, chunks });
+    toast(`${file.name} 올렸어요`);
+    refresh();
+  } catch (e) { toast(`${file.name}: ${e.message}`); }
+  $('progress').textContent = '';
+}
+
+async function download(f, btn) {
+  btn.disabled = true;
+  try {
+    const parts = [];
+    for (let i = 0; i < f.chunks; i++) {
+      btn.textContent = Math.round(i / f.chunks * 100) + '%';
+      const { data } = await api('get', { fid: f.fid, idx: i });
+      const bin = atob(data), u8 = new Uint8Array(bin.length);
+      for (let j = 0; j < bin.length; j++) u8[j] = bin.charCodeAt(j);
+      parts.push(u8);
+    }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(parts, { type: f.type || 'application/octet-stream' }));
+    a.download = f.name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  } catch (e) { toast(e.message); }
+  btn.disabled = false; btn.textContent = '받기';
+}
+
+$('create').onclick = async () => {
+  const u = store.get('api') || $('api').value.trim(), pw = store.get('pw') || $('pw').value;
+  if (!validApi(u)) return toast('Apps Script 웹 앱 주소(…/exec)를 확인해 주세요');
+  if (!pw) return toast('비밀번호를 입력해 주세요');
+  $('create').disabled = true;
+  try {
+    const r = await call(u, { action: 'create', password: pw, ttl: $('ttl').value }, 1);
+    store.set('api', u); store.set('pw', pw);
+    enter({ api: u, room: r.room, exp: r.exp, token: r.token });
+  } catch (e) { toast(e.message); }
+  $('create').disabled = false;
+};
+$('reset').onclick = () => { store.del('api'); store.del('pw'); showHome(); };
+$('back').onclick = showHome;
+$('close').onclick = async () => {
+  if (!confirm('방을 닫으면 올린 파일이 모두 지워져요. 닫을까요?')) return;
+  try { await api('close'); showHome(); toast('방을 닫았어요'); } catch (e) { toast(e.message); }
+};
+$('copy').onclick = () => navigator.clipboard.writeText(link()).then(() => toast('링크를 복사했어요'), () => toast(link()));
+$('pick').onchange = e => { upload(e.target.files); e.target.value = ''; };
+const drop = $('drop');
+drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
+drop.ondragleave = () => drop.classList.remove('over');
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); upload(e.dataTransfer.files); };
+
+function route() {
+  const p = Object.fromEntries(new URLSearchParams(location.hash.slice(1)));
+  timers.forEach(clearInterval); timers = [];
+  if (p.api && p.room && p.exp && p.token && validApi(p.api)) enter({ api: p.api, room: p.room, exp: p.exp, token: p.token });
+  else showHome();
+}
+window.addEventListener('hashchange', route);
+route();
+</script>
+</body>
+</html>

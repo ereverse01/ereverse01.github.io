@@ -25,6 +25,7 @@
 | 메모장, 내 메모장 | `family/my-memo/` | index.html, sw.js, desktop/ |
 | 가계부 | `family/family-budget/` | index.html |
 | 주유카드 | `family/family-fuel/` | index.html |
+| QR 파일 교환, 파일 교환 | `family/file-share/` | index.html, gas/ |
 | 기도제목, 이음교구 | `church/ieum-prayer/` | index.html |
 | 출석부, 목원 출석부, 목장 출석 | `church/mokjang-attendance/` | index.html, apps-script.template.gs |
 | 이레버스, ereverse, 연수 발표 3D 세계 | `ereverse/` | index.html, img/ (Claude 아티팩트에서 만든 정적 사본) |
