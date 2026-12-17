@@ -93,6 +93,7 @@
     <div class="card center" id="qrCard">
       <div id="qr"></div>
       <div class="sub" id="qrNote"></div>
+      <p id="endNote" hidden>⏹ 수업이 끝나면 <b>공유 끝내기</b>를 눌러 주세요.<br><span class="sub">누르기 전까지는 QR이 계속 열려 있어요.</span></p>
       <p><button id="copy">🔗 링크 복사</button></p>
       <div class="sub" id="left"></div>
       <div id="extendBox" hidden>
@@ -344,6 +345,7 @@ function enter(r) {
   $('logout').hidden = !r.kind;
   $('boxInfo').hidden = r.kind !== 'box';
   $('qrCard').hidden = r.kind === 'box';
+  $('endNote').hidden = r.kind !== 'share';
   $('qrNote').textContent = r.kind === 'share'
     ? '학생이 찍으면 파일을 받을 수 있어요. QR이나 링크를 아는 사람은 누구나 보니까 명단, 성적 같은 파일은 올리지 마세요.'
     : '다른 기기의 카메라로 찍으면 같은 방에 들어와요';
