@@ -29,13 +29,23 @@ const EGG_COST = 50, FUSE_COST = 150, MERGE_N = 5, MAXEGG = 5;
 const TM = { v: 1, n: 1.4, a: 1.9, d: 2.5 }; // 품사가 뒤로 갈수록 강함 (동사 → 명사 → 형용사 → 부사)
 const ARENAS = [
   { id: 1, n: '속삭이는 초원', ic: '🌾', prep: ['up', 'down', 'in', 'at'], troops: [
-    { n: '초원 순찰대', cnt: 2, k: 1, rar: 0, g: 80 }, { n: '초원 기병대', cnt: 3, k: 1.1, rar: 0, g: 110 }, { n: '초원 수비군', cnt: 4, k: 1.3, rar: 1, g: 150 }] },
+    { n: '초원 순찰대', cnt: 2, k: 1, rar: 0, g: 80, pr: 'bal' }, { n: '초원 기병대', cnt: 3, k: 1.1, rar: 0, g: 110, pr: 'fast' }, { n: '초원 수비군', cnt: 4, k: 1.3, rar: 1, g: 150, pr: 'wall' }] },
   { id: 2, n: '메아리 협곡', ic: '⛰️', prep: ['on', 'off', 'away', 'back', 'for'], troops: [
-    { n: '협곡 척후병', cnt: 3, k: 1.6, rar: 1, g: 200 }, { n: '협곡 궁수대', cnt: 4, k: 1.9, rar: 1, g: 250 }, { n: '협곡 대장군', cnt: 5, k: 1.9, rar: 2, g: 320 }] },
+    { n: '협곡 척후병', cnt: 3, k: 1.6, rar: 1, g: 200, pr: 'fast' }, { n: '협곡 궁수대', cnt: 4, k: 1.9, rar: 1, g: 250, pr: 'sniper' }, { n: '협곡 대장군', cnt: 5, k: 1.9, rar: 2, g: 320, pr: 'brute' }] },
   { id: 3, n: '단어의 성채', ic: '🏰', prep: ['out', 'up', 'down', 'about', 'around', 'with', 'into'], troops: [
-    { n: '성문 경비대', cnt: 4, k: 2.2, rar: 2, g: 380 }, { n: '성채 근위대', cnt: 5, k: 2.5, rar: 2, g: 450 }, { n: '성주의 친위대', cnt: 6, k: 2.4, rar: 3, g: 600 }] }
+    { n: '성문 경비대', cnt: 4, k: 2.2, rar: 2, g: 380, pr: 'wall' }, { n: '성채 근위대', cnt: 5, k: 2.5, rar: 2, g: 450, pr: 'tank' }, { n: '성주의 친위대', cnt: 6, k: 2.4, rar: 3, g: 600, pr: 'elite' }] }
 ];
 const tid = (a, i) => a.id + '-' + i;
+/* 적 부대 성향: 능력치 배율과 공략 힌트 */
+const PROF = {
+  bal: { n: '균형형', g: { atk: 1, hp: 1, def: 1, spd: 1, foc: 1 }, tip: '골고루 강한 군대를 보내요' },
+  fast: { n: '스피드형', g: { atk: .9, hp: .85, def: .8, spd: 1.4, foc: 1 }, tip: '먼저 때리고 잘 피해요 → 스피드·집중 높은 몬스터로' },
+  wall: { n: '방어형', g: { atk: .8, hp: 1.1, def: 1.7, spd: .8, foc: .8 }, tip: '단단해요 → 파워·집중(치명타) 높은 몬스터로' },
+  sniper: { n: '저격형', g: { atk: 1.35, hp: .75, def: .8, spd: 1.1, foc: 1.6 }, tip: '치명타가 아파요 → 방어·끈기 높은 몬스터로' },
+  brute: { n: '괴력형', g: { atk: 1.5, hp: 1.15, def: .85, spd: .75, foc: .8 }, tip: '한 방이 세요 → 끈기·스피드(회피)로 버티기' },
+  tank: { n: '끈기형', g: { atk: .85, hp: 1.7, def: 1.2, spd: .8, foc: .9 }, tip: '오래 버텨요 → 파워 높은 몬스터 여럿으로' },
+  elite: { n: '정예', g: { atk: 1.15, hp: 1.15, def: 1.15, spd: 1.15, foc: 1.15 }, tip: '모든 능력이 높아요 → 가장 강한 군대로' }
+};
 const TITLES = [[0, '견습 조련사'], [1, '초원의 영주'], [3, '협곡의 영주'], [6, '성채 공략자'], [9, '워드몬 킹']];
 
 /* ---------- 상태 ---------- */
@@ -48,7 +58,8 @@ function fresh() {
   s.tut = 0;
   return s;
 }
-function load() { try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) { S = null; } if (!S || !S.mons) S = fresh(); if (S.tut === undefined) S.tut = -1; }
+function load() { try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) { S = null; } if (!S || !S.mons) S = fresh(); if (S.tut === undefined) S.tut = -1;
+  S.mons.forEach(m => { if (!m.g || m.g.foc == null) m.g = genes(); }); }
 function save() { S.last = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
 
 /* ---------- 단어·몬스터 ---------- */
@@ -58,13 +69,25 @@ const slots = () => Math.min(6, 3 + Math.floor(clearedCount() / 3));
 const monCap = () => 60 + 10 * clearedCount();
 const tierOf = m => m.k ?? (m.phrase ? 1.6 * avgTier(m.parts) : TM[m.pos] ?? 1);
 const avgTier = ps => { const t = (ps || []).map(w => TM[LOOK[w]?.pos]).filter(Boolean); return t.length ? t.reduce((a, b) => a + b, 0) / t.length : 1; };
+/* 능력치 5가지: 파워(공격) · 끈기(체력) · 방어 · 스피드(먼저 공격·회피) · 집중(치명타)
+   몬스터마다 유전자(g)가 0.65~1.4로 제각각이고, 특기 1개는 더 높고 약점 1개는 더 낮다 */
+const STATS = [['atk', '파워', '💥'], ['hp', '끈기', '❤️'], ['def', '방어', '🛡'], ['spd', '스피드', '💨'], ['foc', '집중', '🎯']];
+const SN = Object.fromEntries(STATS.map(x => [x[0], x[1]]));
 function stats(m) {
-  const P = POS[m.pos], k = tierOf(m) * RAR[m.rar].m, g = m.g || { hp: 1, atk: 1, def: 1, spd: 1 };
-  return { hp: Math.round(60 * P.hp * k * g.hp), atk: Math.round(12 * P.atk * k * g.atk), def: Math.round(8 * P.def * k * g.def), spd: Math.round(10 * P.spd * k * g.spd) };
+  const P = POS[m.pos], k = tierOf(m) * RAR[m.rar].m, g = { hp: 1, atk: 1, def: 1, spd: 1, foc: 1, ...(m.g || {}) };
+  return { hp: Math.round(60 * P.hp * k * g.hp), atk: Math.round(12 * P.atk * k * g.atk), def: Math.round(8 * P.def * k * g.def), spd: Math.round(10 * P.spd * k * g.spd), foc: Math.round(10 * k * g.foc) };
 }
-const power = m => { const s = stats(m); return Math.round(s.hp / 5 + s.atk * 2 + s.def * 1.5 + s.spd); };
-const grade = g => { const a = (g.hp + g.atk + g.def + g.spd) / 4; return a >= 1.07 ? 'S' : a >= 1.02 ? 'A' : a >= .98 ? 'B' : 'C'; };
-const genes = () => ({ hp: rnd(.92, 1.08), atk: rnd(.92, 1.08), def: rnd(.92, 1.08), spd: rnd(.92, 1.08) });
+const critOf = (f, t) => Math.min(.35, .04 + .3 * f.foc / (f.foc + t.def * .8 + 20));   // 집중이 높을수록 치명타
+const dodgeOf = (f, t) => Math.max(0, Math.min(.25, (t.spd - f.spd) / (t.spd + f.spd + 1) * .6)); // 빠를수록 잘 피함
+const power = m => { const s = stats(m); return Math.round(s.hp / 5 + s.atk * 2 + s.def * 1.5 + s.spd + s.foc); };
+const grade = g => { const a = ['hp', 'atk', 'def', 'spd', 'foc'].reduce((t, k) => t + (g[k] ?? 1), 0) / 5; return a >= 1.12 ? 'S' : a >= 1.03 ? 'A' : a >= .95 ? 'B' : 'C'; };
+function genes() {
+  const g = {}; STATS.forEach(([k]) => g[k] = +rnd(.65, 1.4).toFixed(3));
+  const ks = STATS.map(x => x[0]).sort(() => Math.random() - .5);
+  g[ks[0]] = +(g[ks[0]] * 1.25).toFixed(3); g[ks[1]] = +(g[ks[1]] * .8).toFixed(3); g.best = ks[0]; g.weak = ks[1]; return g;
+}
+const traitOf = m => { const g = m.g || {}; if (g.best) return { best: g.best, weak: g.weak };
+  const ks = STATS.map(x => x[0]).filter(k => g[k] != null); if (!ks.length) return null; ks.sort((a, b) => g[b] - g[a]); return { best: ks[0], weak: ks[ks.length - 1] }; };
 const rollRar = () => wpick([70, 22, 7, 1]);
 function mkMon(pos, w, rar) {
   const m = { id: S.seq++, pos, w, ko: LOOK[w].ko, rar, g: genes() };
@@ -77,7 +100,20 @@ const HATCH_GOLD = 20, FUSE_GOLD = 200, MG_COOL = 3 * 60 * 1000, MG_TIME = 25, C
 /* ---------- 그림 (3D 스냅샷) ---------- */
 const thumb = m => { try { return thumb3d(m); } catch (e) { console.warn(e); return ''; } };
 const th = (m, px = 72) => `<img class="th" style="width:${px}px;height:${px}px" src="${thumb(m)}" alt="">`;
-const card = (m, extra = '') => `<div class="mon r${m.rar} pos-${m.pos}${S.army.includes(m.id) ? ' army' : ''}" ${extra}><span class="tag" style="color:${POS[m.pos].c2}">${POS[m.pos].n}</span>${th(m)}<div class="w">${m.phrase ? m.w : m.w}</div><div class="k">${m.ko}</div><div class="lv">⚔️ ${power(m)}${m.phrase ? ' ✦' : ''}</div>${extra.includes('data-n=') ? `<i class="cnt">×${extra.match(/data-n="(\d+)"/)[1]}</i>` : ''}</div>`;
+const card = (m, extra = '', more = '') => `<div class="mon r${m.rar} pos-${m.pos}${S.army.includes(m.id) ? ' army' : ''}" ${extra}><span class="tag" style="color:${POS[m.pos].c2}">${POS[m.pos].n}</span>${th(m)}<div class="w">${m.phrase ? m.w : m.w}</div><div class="k">${m.ko}</div><div class="lv">⚔️ ${power(m)}${m.phrase ? ' ✦' : ''}</div>${extra.includes('data-n=') ? `<i class="cnt">×${extra.match(/data-n="(\d+)"/)[1]}</i>` : ''}${more}</div>`;
+/* 능력치 막대 (mx: 능력치별 최댓값 — 막대 길이 기준) */
+const statMax = list => Object.fromEntries(STATS.map(([k]) => [k, Math.max(1, ...list.map(m => stats(m)[k]))]));
+function statBars(m, mx, big) {
+  const s = stats(m), tr = traitOf(m) || {};
+  return `<div class="st5${big ? ' big' : ''}">${STATS.map(([k, n, ic]) => `<div class="sr ${k}${tr.best === k ? ' best' : ''}${tr.weak === k ? ' weak' : ''}"><span>${big ? ic + ' ' + n : n[0]}</span><i><b style="width:${Math.round(s[k] / mx[k] * 100)}%"></b></i><em>${s[k]}</em></div>`).join('')}</div>`;
+}
+const traitTag = m => { const t = traitOf(m); return t ? `<div class="trait"><span class="tb">특기 ${SN[t.best]}</span><span class="tw">약점 ${SN[t.weak]}</span></div>` : ''; };
+const teamSum = list => { const o = { atk: 0, hp: 0, def: 0, spd: 0, foc: 0 }; list.forEach(m => { const s = stats(m); for (const k in o) o[k] += s[k]; }); return o; };
+function compareBars(me, en) {
+  const A = teamSum(me), B = teamSum(en);
+  return `<div class="cmp"><div class="cmph"><span>내 군대</span><span>적</span></div>${STATS.map(([k, n, ic]) => { const mx = Math.max(1, A[k], B[k]), win = A[k] >= B[k];
+    return `<div class="cr"><em class="${win ? 'up' : ''}">${A[k]}</em><i class="l"><b style="width:${A[k] / mx * 100}%"></b></i><span>${ic} ${n}</span><i class="r"><b style="width:${B[k] / mx * 100}%"></b></i><em class="${win ? '' : 'up'}">${B[k]}</em></div>`; }).join('')}</div>`;
+}
 
 /* ---------- 알·부화·번식 ---------- */
 function pickLetter() {
@@ -169,7 +205,7 @@ function fuse(i) {
   [st.A, st.B].forEach(p => { if (p.item) S.items[p.sp]--; });
   S.gold -= FUSE_COST;
   const m = { id: S.seq++, pos: 'p', phrase: true, w: c[2], ko: c[3], ex: c[4], exKo: c[5], parts: [c[0], c[1]], rar: Math.max(...ms.map(x => x.rar)),
-    g: { hp: avg(ms, 'hp'), atk: avg(ms, 'atk'), def: avg(ms, 'def'), spd: avg(ms, 'spd') } };
+    g: Object.fromEntries(STATS.map(([k]) => [k, Math.max(...ms.map(x => (x.g || {})[k] ?? 1)) * .5 + avg(ms.map(x => ({ g: { [k]: 1, ...x.g } })), k) * .5])) };
   S.mons.push(m); S.phr[c[2]] = 1; S.owned['p:' + c[2]] = 1; S.best['p:' + c[2]] = Math.max(S.best['p:' + c[2]] ?? 0, m.rar);
   if (first) S.gold += FUSE_GOLD; commit(); showFuse(m, first);
 }
@@ -193,11 +229,11 @@ function mapData() {
 }
 function nodeCard(k) {
   const n = NODES[k], st = nodeState(k), en = enemies(n.a, n.i), ep = en.reduce((s, m) => s + power(m), 0), ap = armyPower(), here = (S.at ?? -1) === k;
-  const odds = ap >= ep * 1.15 ? ['유리', 'var(--ok)'] : ap >= ep * .85 ? ['비슷', 'var(--gold)'] : ['불리', 'var(--bad)'];
   return `<div class="card nodecard ${st}"><div class="row sp"><div><span class="dim">${n.a.ic} ${n.a.n} · ${k + 1}번 지점</span><div class="big"><b>${n.t.n}</b> <span style="color:var(--gold)">${'★'.repeat(n.i + 1)}</span></div></div>
     <div class="nst">${st === 'done' ? '🚩 정복' : st === 'open' ? '⚔️ 공격 가능' : '🔒 잠김'}</div></div>
     <div class="row" style="gap:6px;margin:6px 0 8px;flex-wrap:wrap">${en.map(m => `<img class="ethumb" src="${thumb3d(m)}" alt="${m.w}">`).join('')}</div>
-    <div class="dim">적 병력 ${n.t.cnt} · 전투력 <b style="color:var(--ink)">${ep}</b> · 내 군대 <b style="color:var(--ink)">${ap}</b> ${ap ? `<b style="color:${odds[1]}">(${odds[0]})</b>` : ''}</div>
+    <div class="dim">적 병력 ${n.t.cnt} · 전투력 <b style="color:var(--ink)">${ep}</b> · 내 군대 <b style="color:var(--ink)">${ap}</b></div>
+    <div class="dim" style="margin-top:3px"><span class="ptag">${PROF[n.t.pr || 'bal'].n}</span> ${PROF[n.t.pr || 'bal'].tip}</div>
     <div class="dim">${st === 'done' ? '재도전 보상 🪙' + Math.round(n.t.g * .3) : '정복 보상 🪙' + n.t.g + ' + 전치사 아이템'}</div>
     ${st === 'lock' ? '<button class="btn off" style="width:100%;margin-top:8px">🔒 앞 지점을 먼저 정복하세요</button>'
       : `<button class="btn" style="width:100%;margin-top:8px" data-act="sortie" data-a="${n.ai}" data-i="${n.i}">${here ? '' : '🚶 이동해서 '}${st === 'done' ? '재도전' : '공격!'}</button>`}</div>`;
@@ -207,13 +243,14 @@ function enemies(a, i) {
   const t = a.troops[i], r = seeded(a.id * 100 + i + 1), out = [];
   for (let j = 0; j < t.cnt; j++) {
     const pos = ['v', 'n', 'a', 'd'][Math.floor(r() * 4)], w = W[pos][Math.floor(r() * W[pos].length)];
-    out.push({ id: -(j + 1), pos, w: w[0], ko: w[1], rar: t.rar, k: t.k * TM[pos] / 1.7, g: { hp: 1, atk: 1, def: 1, spd: 1 } });
+    const pg = PROF[t.pr || 'bal'].g, g = {}; STATS.forEach(([k]) => g[k] = pg[k] * (.9 + r() * .2));
+    out.push({ id: -(j + 1), pos, w: w[0], ko: w[1], rar: t.rar, k: t.k * TM[pos] / 1.7 * .92, g });
   }
   return out;
 }
 const armyMons = () => S.army.map(monById).filter(Boolean);
 const armyPower = () => armyMons().reduce((s, m) => s + power(m), 0);
-const fighter = (m, side, idx) => { const s = stats(m); return { m, side, idx, pos: m.pos, hp: s.hp, max: s.hp, atk: s.atk, def: s.def, spd: s.spd }; };
+const fighter = (m, side, idx) => { const s = stats(m); return { m, side, idx, pos: m.pos, hp: s.hp, max: s.hp, atk: s.atk, def: s.def, spd: s.spd, foc: s.foc }; };
 function simulate(A, B) {
   const ev = [];
   for (let round = 0; round < 80 && A.some(f => f.hp > 0) && B.some(f => f.hp > 0); round++) {
@@ -221,8 +258,10 @@ function simulate(A, B) {
     for (const f of order) {
       if (f.hp <= 0) continue;
       const foes = (f.side ? A : B).filter(x => x.hp > 0); if (!foes.length) break;
-      const t = pick(foes), a = adv(f.pos, t.pos), crit = Math.random() < .1;
-      const dmg = Math.max(1, Math.round(f.atk * 100 / (100 + t.def) * a * rnd(.9, 1.1) * (crit ? 1.5 : 1)));
+      const t = pick(foes), a = adv(f.pos, t.pos);
+      if (Math.random() < dodgeOf(f, t)) { ev.push({ f: f.side + '-' + f.idx, t: t.side + '-' + t.idx, dmg: 0, a, crit: false, miss: true, hp: t.hp, max: t.max }); continue; }
+      const crit = Math.random() < critOf(f, t);
+      const dmg = Math.max(1, Math.round(f.atk * 60 / (60 + t.def * 1.6) * a * rnd(.9, 1.1) * (crit ? 1.7 : 1)));
       t.hp = Math.max(0, t.hp - dmg);
       ev.push({ f: f.side + '-' + f.idx, t: t.side + '-' + t.idx, dmg, a, crit, hp: t.hp, max: t.max });
     }
@@ -235,8 +274,10 @@ function sortieModal(ai, i) {
   openModal(`<h3>${a.ic} ${t.n} ${'★'.repeat(ai + 1)}</h3>
   <div class="dim">병력 ${t.cnt}명 · ${RAR[t.rar].n} 등급 · 보상 🪙${t.g} ${cleared ? '· ✅ 격파함 (재도전은 보상 30%)' : ''}</div>
   <div class="grid" style="margin:10px 0">${en.map(m => card(m)).join('')}</div>
-  <div class="card row sp"><div>내 군대 <b>${ap}</b> <span class="dim">(${S.army.length}/${slots()}명)</span></div><div>적 병력 <b>${ep}</b></div></div>
-  <div class="dim" style="margin:6px 0">품사 상성: 동사 → 명사 → 형용사 → 부사 → 동사 (유리하면 데미지 ×1.3)</div>
+  <div class="card tip"><span class="ptag">${PROF[t.pr || 'bal'].n}</span> ${PROF[t.pr || 'bal'].tip}</div>
+  ${compareBars(armyMons(), en)}
+  <div class="dim" style="margin:6px 0">💥파워=데미지 · ❤️끈기=체력 · 🛡방어=받는 피해↓ · 💨스피드=먼저 공격·회피 · 🎯집중=치명타<br>품사 상성: 동사 → 명사 → 형용사 → 부사 → 동사 (유리하면 ×1.3)</div>
+  <div class="row" style="margin-bottom:8px"><button class="btn sec sm" data-act="armyedit">군대 편성 바꾸기</button><span class="dim">(${S.army.length}/${slots()}명)</span></div>
   <div class="row"><button class="btn sec" data-act="close">취소</button><button class="btn ${S.army.length ? '' : 'off'}" style="flex:1" data-act="go" data-a="${ai}" data-i="${i}">⚔️ 출전!</button></div>`);
 }
 async function battle(ai, i) {
@@ -251,7 +292,7 @@ async function battle(ai, i) {
   $('#skip').onclick = () => stage.speed(12);
   await sleep(500);
   for (const e of res.ev) {
-    $('#vs').textContent = e.a > 1 ? '상성 유리! ' + e.dmg : e.a < 1 ? '상성 불리… ' + e.dmg : e.dmg + ' 데미지';
+    $('#vs').textContent = e.miss ? '💨 회피!' : (e.crit ? '🎯 치명타! ' : '') + (e.a > 1 ? '상성 유리! ' + e.dmg : e.a < 1 ? '상성 불리… ' + e.dmg : e.dmg + ' 데미지');
     if (B) await B.attack(e.f, e.t, e.dmg, e.crit, e.a, e.hp); else await sleep(80);
     await sleep(stage ? 90 : 0);
   }
@@ -289,14 +330,21 @@ function showMon(id) {
   const m = monById(id); if (!m) return; const s = stats(m), inA = S.army.includes(m.id), n = m.phrase ? 0 : groupOf(m.pos, m.w).length;
   openModal(`${monBody(m)}
   ${m.phrase ? `<div class="card"><b>${m.ex}</b><div class="dim">${m.exKo}</div></div>` : ''}
-  <div class="stats"><div><span>❤️ 체력</span><b>${s.hp}</b></div><div><span>⚔️ 공격</span><b>${s.atk}</b></div><div><span>🛡 방어</span><b>${s.def}</b></div><div><span>💨 속도</span><b>${s.spd}</b></div><div><span>전투력</span><b>${power(m)}</b></div><div>${m.phrase ? '<span>합체</span><b>×1.6</b>' : '<span>재능</span><b>' + grade(m.g) + '</b>'}</div></div>
+  ${traitTag(m)}${statBars(m, statMax(S.mons.concat([m])), true)}
+  <div class="stats"><div><span>전투력</span><b>${power(m)}</b></div><div><span>재능</span><b>${grade(m.g || {})}</b></div><div><span>🎯 치명타</span><b>${Math.round(critOf(s, { def: s.def }) * 100)}%</b></div><div><span>${m.phrase ? '합체' : '품사'}</span><b>${m.phrase ? '×1.6' : POS[m.pos].n}</b></div></div>
   ${NEXT[m.pos] && !m.phrase ? `<div class="card row sp"><div>같은 몬스터 <b>${n}</b> / ${MERGE_N}마리<div class="dim">${MERGE_N}마리를 모으면 ${POS[NEXT[m.pos]].n}몬 1마리로 합체!</div></div><button class="btn sm ${n >= MERGE_N ? '' : 'off'}" data-act="merge" data-p="${m.pos}" data-w="${m.w}">합체</button></div>` : ''}
   <div class="row" style="flex-wrap:wrap"><button class="btn sec" data-act="army" data-id="${m.id}">${inA ? '편성 해제' : '⚔️ 출전 편성'}</button></div>
   <button class="btn sec" style="width:100%;margin-top:10px" data-act="close">닫기</button>`, m);
 }
 function armyEdit() {
-  const list = [...S.mons].sort((a, b) => power(b) - power(a));
-  openModal(`<h3>군대 편성 (${S.army.length}/${slots()})</h3><div class="grid">${list.map(m => card(m, `data-act="toggle" data-id="${m.id}"`)).join('')}</div><button class="btn" style="width:100%;margin-top:10px" data-act="close">완료</button>`);
+  const so = ui.asort || 'pow', key = m => so === 'pow' ? power(m) : stats(m)[so];
+  const list = [...S.mons].sort((a, b) => key(b) - key(a)), mx = statMax(list), T = teamSum(armyMons());
+  const nk = ui.node ?? (typeof nextNode === 'function' ? nextNode() : 0), tgt = NODES[nk], pr = PROF[tgt.t.pr || 'bal'];
+  openModal(`<h3>군대 편성 (${S.army.length}/${slots()})</h3>
+  <div class="card tip">다음 상대 <b>${tgt.t.n}</b> · <span class="ptag">${pr.n}</span><div class="dim">${pr.tip}</div></div>
+  <div class="teamsum">${STATS.map(([k, n, ic]) => `<span class="${k}"><small>${ic} ${n}</small><b>${T[k]}</b></span>`).join('')}</div>
+  <div class="tabs sorts">${[['pow', '전투력'], ...STATS.map(x => [x[0], x[1]])].map(([k, n]) => `<button class="${so === k ? 'on' : ''}" data-act="asort" data-v="${k}">${n}</button>`).join('')}</div>
+  <div class="grid">${list.map(m => card(m, `data-act="toggle" data-id="${m.id}"`, statBars(m, mx))).join('')}</div><button class="btn" style="width:100%;margin-top:10px" data-act="close">완료</button>`);
 }
 
 /* ---------- 화면 ---------- */
@@ -396,6 +444,7 @@ const ACT = {
   mon: d => showMon(d.id),
   army: d => { const i = S.army.indexOf(+d.id); if (i >= 0) S.army.splice(i, 1); else if (S.army.length < slots()) S.army.push(+d.id); else return toast('편성 칸이 가득 찼어요'); commit(false); showMon(+d.id); },
   armyedit: () => armyEdit(),
+  asort: d => { ui.asort = d.v; const sc = $('#modal .sheet')?.scrollTop || 0; armyEdit(); const sh = $('#modal .sheet'); if (sh) sh.scrollTop = sc; },
   toggle: d => { const i = S.army.indexOf(+d.id); if (i >= 0) S.army.splice(i, 1); else if (S.army.length < slots()) S.army.push(+d.id); else toast('편성 칸이 가득 찼어요'); commit(false); armyEdit(); },
   buyegg: () => buyEgg(),
   mg: () => miniGame(),
@@ -573,7 +622,7 @@ async function init() {
   setInterval(save, 5000);
   document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
-  window.WK = { get S() { return S; }, ACT, ui, render, fuse, hatch, mkMon, COLLOC, simulate, power, stats, TUT };
+  window.WK = { get S() { return S; }, ACT, ui, render, fuse, hatch, mkMon, COLLOC, simulate, power, stats, TUT, fighter, enemies, ARENAS, genes };
 }
 init();
 })();

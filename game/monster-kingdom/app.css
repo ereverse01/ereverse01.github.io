@@ -264,3 +264,36 @@ h2{font-size:19px}
 .titlecard .tstats i{font-style:normal;font-size:14px;color:#d8d0ff;text-shadow:none;opacity:.8}
 .titlecard .s1{--n:#8ff0ff}.titlecard .s2{--n:#ff9ed8}.titlecard .s3{--n:#ffe48a}
 @media (prefers-reduced-motion:reduce){.titlecard{animation:none}}
+/* 능력치 5종 */
+.st5{display:flex;flex-direction:column;gap:2px;margin-top:5px;padding:0 4px}
+.st5 .sr{display:grid;grid-template-columns:14px 1fr 24px;align-items:center;gap:3px;font-size:10px;line-height:1}
+.st5 .sr span{color:var(--dim);font-family:Jua,sans-serif}
+.st5 .sr i{height:5px;border-radius:3px;background:#ffffff14;overflow:hidden}
+.st5 .sr i b{display:block;height:100%;border-radius:3px;background:var(--sc)}
+.st5 .sr em{font-style:normal;text-align:right;color:#e6e0ff;font-size:10px}
+.st5 .atk{--sc:#ff8a9a}.st5 .hp{--sc:#7df0a8}.st5 .def{--sc:#8fb8ff}.st5 .spd{--sc:#8ff0ff}.st5 .foc{--sc:#ffe48a}
+.st5 .sr.best span,.st5 .sr.best em{color:var(--sc);text-shadow:0 0 6px var(--sc)}
+.st5 .sr.weak{opacity:.6}
+.st5.big{gap:6px;margin:10px 0;padding:10px 12px;border-radius:16px;background:#ffffff0a;border:1px solid #ffffff1f}
+.st5.big .sr{grid-template-columns:78px 1fr 40px;font-size:14px}
+.st5.big .sr span{font-size:15px;color:#e6e0ff}
+.st5.big .sr i{height:9px;border-radius:5px}
+.st5.big .sr em{font-size:15px;font-family:Jua,sans-serif}
+.trait{display:flex;gap:6px;justify-content:center;margin-top:6px}
+.trait span{font:14px Jua,sans-serif;padding:3px 11px;border-radius:99px}
+.trait .tb{background:#8ff0ff22;color:#8ff0ff;border:1px solid #8ff0ff88;box-shadow:0 0 8px #8ff0ff55}
+.trait .tw{background:#ffffff0d;color:#b9b0dc;border:1px solid #ffffff2e}
+.teamsum{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin:8px 0}
+.teamsum span{display:flex;flex-direction:column;align-items:center;padding:5px 2px;border-radius:12px;background:#ffffff0a;border:1px solid #ffffff22}
+.teamsum small{font:11px Jua,sans-serif;color:var(--dim)}.teamsum b{font:17px Jua,sans-serif;font-weight:400}
+.tabs.sorts{flex-wrap:wrap}.tabs.sorts button{flex:1 0 28%;padding:5px 0;font-size:13px}
+.ptag{display:inline-block;font:13px Jua,sans-serif;padding:1px 9px;border-radius:99px;background:#ff9ed833;color:#ffc2e4;border:1px solid #ff9ed888;margin-right:4px}
+.card.tip{padding:9px 12px;font-size:13px}
+.cmp{margin:8px 0;padding:10px;border-radius:16px;background:#ffffff0a;border:1px solid #ffffff1f}
+.cmph{display:flex;justify-content:space-between;font:13px Jua,sans-serif;color:var(--dim);margin-bottom:4px}
+.cr{display:grid;grid-template-columns:38px 1fr 70px 1fr 38px;align-items:center;gap:5px;margin:4px 0;font-size:12px}
+.cr span{text-align:center;font-family:Jua,sans-serif;font-size:13px}
+.cr em{font-style:normal;color:var(--dim)}.cr em:last-child{text-align:right}.cr em.up{color:#fff;font-weight:800}
+.cr i{height:8px;border-radius:4px;background:#ffffff12;overflow:hidden;display:flex}
+.cr i.l{justify-content:flex-end}.cr i.l b{background:linear-gradient(90deg,#c9a2ff,#8ff0ff)}.cr i.r b{background:linear-gradient(90deg,#ff9ed8,#ff8a9a)}
+.cr i b{display:block;height:100%;border-radius:4px}

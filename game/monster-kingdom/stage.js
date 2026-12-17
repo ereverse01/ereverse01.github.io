@@ -164,7 +164,7 @@ export const stage = {
       const to = T.base.clone().lerp(A.base, .38); let hit = false;
       await tween(420 / speed, p => {
         const q = p < .5 ? ease(p * 2) : ease(1 - (p - .5) * 2); A.mon.group.position.lerpVectors(A.base, to, q); A.mon.group.rotation.x = -.25 * Math.sin(p * Math.PI);
-        if (p > .45 && !hit) { hit = true; T.hp = hpAfter; T.lbl.querySelector('i').style.width = (hpAfter / T.max * 100) + '%'; pop(T, '-' + dmg + (crit ? '!' : ''), crit ? 'crit' : adv > 1 ? 'good' : adv < 1 ? 'weak' : ''); burst(T, PC[T.mon.group.userData.pos || 'v']); tween(260 / speed, pp => { T.mon.group.position.x = T.base.x + Math.sin(pp * 30) * .22 * (1 - pp); }); }
+        if (p > .45 && !hit) { hit = true; T.hp = hpAfter; T.lbl.querySelector('i').style.width = (hpAfter / T.max * 100) + '%'; if (!dmg) { pop(T, '회피!', 'weak'); return; } pop(T, '-' + dmg + (crit ? '!' : ''), crit ? 'crit' : adv > 1 ? 'good' : adv < 1 ? 'weak' : ''); burst(T, PC[T.mon.group.userData.pos || 'v']); tween(260 / speed, pp => { T.mon.group.position.x = T.base.x + Math.sin(pp * 30) * .22 * (1 - pp); }); }
       });
       A.mon.group.position.copy(A.base); A.mon.group.rotation.x = 0;
       if (hpAfter <= 0 && !T.dead) { T.dead = true; T.lbl.style.opacity = .25; await tween(420 / speed, p => { T.mon.group.rotation.z = 1.35 * p; T.mon.group.position.y = -.35 * p; T.mon.group.scale.setScalar(T.mon.s * (1 - .35 * p)); }); }
