@@ -1,6 +1,8 @@
 'use strict';
 /* 워드몬 킹덤 — 영어 단어 몬스터 육성 전략 게임 (시험판, 3D) */
 import { loadAssets, thumb as thumb3d, stage } from './stage.js';
+import { MODES } from './minigames.js';
+import { pickKind } from './mon.js';
 (() => {
 const $ = (s, r = document) => r.querySelector(s);
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -118,7 +120,7 @@ function compareBars(me, en) {
 /* ---------- 알·부화·번식 ---------- */
 function pickLetter() {
   const ls = [], ws = [];
-  for (const l in LETTER_W) if (W.v.some(w => w[0][0] === l)) { ls.push(l); ws.push(LETTER_W[l] * (S.mons.some(m => m.pos === 'v' && m.w[0] === l) ? 3 : 1)); }
+  for (const l in LETTER_W) if (W.v.some(w => w[0][0] === l)) { ls.push(l); ws.push(LETTER_W[l] * (W.v.some(w => w[0][0] === l && !S.owned['v:' + w[0]]) ? 1.3 : .6)); } // 새 단어가 남은 글자를 조금 더
   return ls.length ? ls[wpick(ws)] : null;
 }
 function buyEgg() {
@@ -179,8 +181,13 @@ function hatch(id) {
   S.eggs = S.eggs.filter(x => x.id != id);
   const isNew = w => !S.owned[pos + ':' + w[0]];
   const own = pool.filter(x => !isNew(x)), nw = pool.filter(isNew);
-  // 60%는 이미 가진 몬스터(많이 가진 것일수록 잘 나옴), 40%는 새 단어 → 같은 몬스터를 모을 수 있게
-  const w = own.length && (Math.random() < .6 || !nw.length) ? own[wpick(own.map(x => groupOf(pos, x[0]).length + 1))] : pick(nw.length ? nw : pool), fresh1 = isNew(w), m = mkMon(pos, w[0], e.rar ?? rollRar());
+  // 30%는 이미 가진 몬스터(5마리 합체용), 70%는 새 단어.
+  // 새 단어는 아직 적게 가진 동물 모양일수록 잘 나와서 여러 동물이 골고루 나온다
+  const kindCnt = {}; S.mons.forEach(m => { if (m.pos === pos) { const k = pickKind(m.w, pos); kindCnt[k] = (kindCnt[k] || 0) + 1; } });
+  const recent = S.mons.slice(-3).map(m => m.w);
+  const ownPick = () => { const o = own.filter(x => !recent.includes(x[0])); const L = o.length ? o : own; return L[wpick(L.map(x => Math.min(4, groupOf(pos, x[0]).length) + 1))]; };
+  const newPick = () => { const L = nw.length ? nw : pool; return L[wpick(L.map(x => 1 / (1 + (kindCnt[pickKind(x[0], pos)] || 0)) ** 1.5))]; };
+  const w = e.force ? pool[0] : own.length && (Math.random() < .3 || !nw.length) ? ownPick() : newPick(), fresh1 = isNew(w), m = mkMon(pos, w[0], e.rar ?? rollRar());
   if (fresh1) S.gold += HATCH_GOLD; commit(); showHatch(m, null, fresh1);
 }
 
@@ -240,7 +247,13 @@ function nodeCard(k) {
       <button class="btn" style="width:100%;margin-top:8px" data-act="gonode" data-k="${nextNode()}">⚔️ 지금 공격할 곳(${NODES[nextNode()].t.n})으로</button>`
       : `<button class="btn" style="width:100%;margin-top:8px" data-act="sortie" data-a="${n.ai}" data-i="${n.i}">${here ? '' : '🚶 이동해서 '}${st === 'done' ? '재도전' : '공격!'}</button>`}</div>`;
 }
-function pickNode(k) { ui.node = k; stage.mapSelect(k); const c = $('#nodecard'); if (c) c.innerHTML = nodeCard(k); if (nodeState(k) === 'lock') toast(`🔒 ${NODES[nextNode()].t.n}부터 차례로 이기면 열려요`); }
+/* 지도 위에 늘 보이는 짧은 공격 막대 */
+function nodeBar(k) {
+  const n = NODES[k], st = nodeState(k), here = (S.at ?? -1) === k;
+  return `<div class="nodebar ${st}"><div class="nbtxt"><small>${k + 1}번 지점 · ${st === 'done' ? '🚩 정복함' : st === 'open' ? '⚔️ 공격 가능' : '🔒 잠김'}</small><b>${n.t.n} <span>${'★'.repeat(n.i + 1)}</span></b></div>
+    ${st === 'lock' ? `<button class="btn sm sec" data-act="gonode" data-k="${nextNode()}">공격할 곳으로</button>` : `<button class="btn" data-act="sortie" data-a="${n.ai}" data-i="${n.i}">${here ? '⚔️ ' : '🚶 이동해서 '}${st === 'done' ? '재도전' : '공격!'}</button>`}</div>`;
+}
+function pickNode(k) { ui.node = k; stage.mapSelect(k); const c = $('#nodecard'); if (c) c.innerHTML = nodeCard(k); const nb = $('#nodebar'); if (nb) nb.innerHTML = nodeBar(k); if (nodeState(k) === 'lock') toast(`🔒 ${NODES[nextNode()].t.n}부터 차례로 이기면 열려요`); }
 function enemies(a, i) {
   const t = a.troops[i], r = seeded(a.id * 100 + i + 1), out = [];
   for (let j = 0; j < t.cnt; j++) {
@@ -280,7 +293,7 @@ function sortieModal(ai, i) {
   ${compareBars(armyMons(), en)}
   <div class="dim" style="margin:6px 0">💥파워=데미지 · ❤️끈기=체력 · 🛡방어=받는 피해↓ · 💨스피드=먼저 공격·회피 · 🎯집중=치명타<br>품사 상성: 동사 → 명사 → 형용사 → 부사 → 동사 (유리하면 ×1.3)</div>
   <div class="row" style="margin-bottom:8px"><button class="btn sec sm" data-act="armyedit">군대 편성 바꾸기</button><span class="dim">(${S.army.length}/${slots()}명)</span></div>
-  <div class="row"><button class="btn sec" data-act="close">취소</button><button class="btn ${S.army.length ? '' : 'off'}" style="flex:1" data-act="go" data-a="${ai}" data-i="${i}">⚔️ 출전!</button></div>`);
+  <div class="row stickybtns"><button class="btn sec" data-act="close">취소</button><button class="btn ${S.army.length ? '' : 'off'}" style="flex:1" data-act="go" data-a="${ai}" data-i="${i}">⚔️ 출전!</button></div>`);
 }
 async function battle(ai, i) {
   const a = ARENAS[ai], t = a.troops[i];
@@ -445,6 +458,7 @@ const VIEWS = {
     const am = armyMons(), done = NODES.filter(n => nodeDone(n.k)).length;
     return `<div class="card row sp warbar"><div><b>⚔️ ${armyPower()}</b> <span class="dim">내 군대 ${am.length}/${slots()}</span><div class="armyrow">${am.map(m => `<img src="${thumb3d(m)}" alt="${m.w}" data-act="mon" data-id="${m.id}">`).join('') || '<span class="dim">편성 버튼으로 몬스터를 골라요</span>'}</div></div><button class="btn sm" data-act="armyedit">편성</button></div>
     <div class="maprule"><b>🗺️ 정복 ${done}/${NODES.length}</b><span>⚔️ 빨간 깃발만 공격 · 🔒 앞 지점을 이기면 다음이 열려요</span><small>지도를 위아래로 밀어 보고, 지점을 눌러 정보를 봐요</small></div>
+    <div id="nodebar">${nodeBar(ui.node ?? nextNode())}</div>
     <div class="window map" id="map"></div>
     <div id="nodecard">${nodeCard(ui.node ?? nextNode())}</div>
     <div style="margin-top:10px">${mgBtn()}${cgBtn()}</div>`;
@@ -464,6 +478,7 @@ const ACT = {
   toggle: d => { const i = S.army.indexOf(+d.id); if (i >= 0) S.army.splice(i, 1); else if (S.army.length < slots()) S.army.push(+d.id); else toast('편성 칸이 가득 찼어요'); commit(false); armyEdit(); },
   buyegg: () => buyEgg(),
   mg: () => miniGame(),
+  mgplay: d => playMini(d.m),
   cg: () => collocGame(),
   hatch: d => hatch(d.id),
   merge: d => merge(d.p, d.w),
@@ -546,41 +561,33 @@ $('#tutskip').addEventListener('click', () => { S.tut = -1; save(); $('#tut').hi
 /* ---------- 미니게임: 전치사 줍기 ---------- */
 function mgBtn() {
   const left = (S.mgNext || 0) - Date.now();
-  return `<button class="btn mgbtn${left > 0 ? ' off' : ''}" data-act="mg">🫧 전치사 줍기 <small>${left > 0 ? `<span data-left="${S.mgNext}">${fmt(left / 1000)}</span> 뒤에 다시` : '전치사만 톡톡! 아이템 + 골드'}</small></button>`;
+  return `<button class="btn mgbtn${left > 0 ? ' off' : ''}" data-act="mg">🫧 전치사 줍기 <small>${left > 0 ? `<span data-left="${S.mgNext}">${fmt(left / 1000)}</span> 뒤에 다시` : '사격 · 리듬 · 버블 중 골라서! 아이템 + 골드'}</small></button>`;
 }
 function miniGame() {
   if ((S.mgNext || 0) > Date.now()) return toast('조금 쉬었다가 다시 할 수 있어요');
+  openModal(`<h3>🫧 전치사 미니게임</h3><div class="dim" style="margin-bottom:10px">하나를 골라요. 주운 전치사는 연구실 합체에 쓰여요.</div>
+    ${Object.entries(MODES).map(([k, m]) => `<button class="card mgpick" data-act="mgplay" data-m="${k}"><b>${m.n}</b><span>${m.d}</span></button>`).join('')}
+    <button class="btn sec" style="width:100%" data-act="close">닫기</button>`);
+}
+async function playMini(mode) {
+  const M = MODES[mode]; if (!M || (S.mgNext || 0) > Date.now()) return; closeModal();
   const box = document.createElement('div'); box.id = 'mg';
-  box.innerHTML = `<div class="mgtop"><b>🫧 전치사 줍기</b><span>⏱ <b id="mgt">${MG_TIME}</b></span><span>🎯 <b id="mgs">0</b></span><button class="btn sm sec" id="mgx">그만</button></div>
-    <div id="mgf"><div class="mghelp"><div>떨어지는 단어 중 <b>전치사</b>만 눌러요!</div><small>틀리면 3초 줄어요</small></div></div>`;
+  box.innerHTML = `<div class="mgtop"><b>${M.n}</b><span id="mga"></span><span id="mgb"></span><span id="mgc" class="mgcombo"></span><button class="btn sm sec" id="mgx">그만</button></div>
+    <div id="mgf"><div class="mghelp"><div>${M.help.replace(/\n/g, '<br><small>').replace(/<small>/g, '</small><small>')}</div><button class="btn" id="mggo">시작!</button></div></div>`;
   document.body.appendChild(box);
-  const f = box.querySelector('#mgf'), preps = PREPS.map(p => p[0]), others = ['v', 'n', 'a', 'd'].flatMap(p => W[p].map(w => w[0])).filter(w => w.length <= 6);
-  let t = MG_TIME, got = {}, n = 0, combo = 0, gold = 0, alive = true, last = performance.now(), spawnT = 0, fall = [];
-  const end = () => { if (!alive) return; alive = false; box.remove(); S.mgNext = Date.now() + MG_COOL;
-    for (const k in got) S.items[k] = (S.items[k] || 0) + got[k]; gold += n >= 10 ? 50 : 0; S.gold += gold; commit();
-    openModal(`<h3 class="big">🫧 전치사 줍기 끝!</h3><div class="card" style="text-align:center"><div style="font-size:30px;font-weight:900">${n}개</div>
-      ${n ? `<div style="margin:8px 0">${Object.keys(got).map(k => `<span class="chip" style="--c:var(--p)">${k} ×${got[k]}</span>`).join(' ')}</div>` : '<div class="dim">다음엔 더 많이 주워 봐요!</div>'}
-      <div>🪙 +${gold}${n >= 10 ? ' <small class="dim">(10개 이상 보너스 50 포함)</small>' : ''}</div><div class="dim" style="margin-top:6px">주운 전치사는 연구실에서 합체에 써요</div></div>
-      <button class="btn" style="width:100%" data-act="close">좋아요</button>`); };
-  box.querySelector('#mgx').onclick = end;
-  const spawn = () => {
-    const isP = Math.random() < .45, w = isP ? preps[Math.floor(Math.random() * preps.length)] : others[Math.floor(Math.random() * others.length)];
-    const b = document.createElement('button'); b.className = 'mgb'; b.textContent = w; b.style.setProperty('--h', Math.floor(Math.random() * 360));
-    const fw = f.clientWidth; b.style.left = (10 + Math.random() * (fw - 110)) + 'px';
-    const o = { b, y: -60, v: 70 + (MG_TIME - t) * 4 + Math.random() * 40, isP, w };
-    b.onpointerdown = e => { e.preventDefault(); if (!alive || o.hit) return; o.hit = 1;
-      if (isP) { n++; combo++; got[w] = (got[w] || 0) + 1; gold += 2 + Math.min(combo, 3); b.classList.add('ok'); pop(b, '+' + (2 + Math.min(combo, 3))); }
-      else { t = Math.max(0, t - 3); combo = 0; b.classList.add('no'); pop(b, '-3초'); }
-      box.querySelector('#mgs').textContent = n; setTimeout(() => b.remove(), 300); };
-    f.appendChild(b); fall.push(o);
-  };
-  const pop = (b, txt) => { const s = document.createElement('span'); s.className = 'mgpop'; s.textContent = txt; s.style.left = b.style.left; s.style.top = b.style.top; f.appendChild(s); setTimeout(() => s.remove(), 700); };
-  const loop = now => { if (!alive) return; const dt = Math.min(.05, (now - last) / 1000); last = now; t -= dt; spawnT -= dt;
-    if (t <= 0) return end(); box.querySelector('#mgt').textContent = Math.ceil(t);
-    if (spawnT <= 0) { spawn(); spawnT = Math.max(.38, .75 - (MG_TIME - t) * .015); }
-    const H = f.clientHeight; fall = fall.filter(o => { if (o.hit) return false; o.y += o.v * dt; o.b.style.top = o.y + 'px'; if (o.y > H) { o.b.remove(); if (o.isP) combo = 0; return false; } return true; });
-    requestAnimationFrame(loop); };
-  setTimeout(() => { const h = f.querySelector('.mghelp'); if (h) h.remove(); requestAnimationFrame(t0 => { last = t0; loop(t0); }); }, 1600);
+  const words = { preps: PREPS.map(p => p[0]), others: ['v', 'n', 'a', 'd'].flatMap(p => W[p].map(w => w[0])).filter(w => w.length <= 7 && !PREPS.some(p => p[0] === w)) };
+  const hud = { set: (a, b, c) => { box.querySelector('#mga').textContent = a; box.querySelector('#mgb').textContent = b; box.querySelector('#mgc').textContent = c; }, stop: null };
+  let quit = false; box.querySelector('#mgx').onclick = () => { if (hud.stop) hud.stop(); else { quit = true; box.remove(); } };
+  await new Promise(res => box.querySelector('#mggo').onclick = res); if (quit) return;
+  box.querySelector('.mghelp').remove();
+  const R = await M.run(box.querySelector('#mgf'), hud, words);
+  box.remove(); S.mgNext = Date.now() + MG_COOL;
+  for (const k in R.got) S.items[k] = (S.items[k] || 0) + R.got[k];
+  const gold = Math.round(R.gold) + (R.n >= 10 ? 50 : 0); S.gold += gold; commit();
+  openModal(`<h3 class="big">${M.n} 끝!</h3><div class="card" style="text-align:center"><div style="font-size:30px;font-weight:900">전치사 ${R.n}개</div>
+    ${R.n ? `<div style="margin:8px 0">${Object.keys(R.got).map(k => `<span class="chip" style="--c:var(--p)">${k} ×${R.got[k]}</span>`).join(' ')}</div>` : '<div class="dim">다음엔 더 많이 모아 봐요!</div>'}
+    <div>🪙 +${gold}${R.n >= 10 ? ' <small class="dim">(10개 이상 보너스 50 포함)</small>' : ''}</div>${R.note ? `<div class="dim" style="margin-top:4px">${R.note}</div>` : ''}<div class="dim" style="margin-top:6px">주운 전치사는 연구실에서 합체에 써요</div></div>
+    <button class="btn" style="width:100%" data-act="close">좋아요</button>`);
 }
 
 /* ---------- 미니게임: 콜로케이션 찾기 ---------- */

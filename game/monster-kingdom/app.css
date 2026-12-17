@@ -355,3 +355,20 @@ h2{font-size:19px}
 .lockbox ol{margin:2px 0 0;padding-left:20px}
 .maprule{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;margin:0 2px 8px;font:13px Jua,sans-serif;color:#fff}.maprule b{font-weight:400;color:#8ff0ff;text-shadow:0 0 6px #8ff0ff}.maprule small{flex-basis:100%;font-size:11px;color:var(--dim)}
 .ml small{display:block;font-size:10px;font-weight:700;color:#7a7396;margin-top:1px}
+/* 전치사 미니게임 고르기 */
+.mgpick{display:flex;flex-direction:column;align-items:flex-start;gap:3px;width:100%;text-align:left;color:var(--ink);border:2px solid transparent;background:linear-gradient(#1b1640,#1b1640) padding-box,var(--holo2) border-box}
+.mgpick b{font:19px Jua,sans-serif;font-weight:400}.mgpick span{font-size:13px;color:var(--dim)}
+#mgf{position:relative}
+.mghelp{gap:14px;padding:0 24px;font-family:Jua,sans-serif;font-weight:400}
+.mghelp small{display:block;font-size:14px;opacity:.75;margin-top:6px}
+.mghelp .btn{font-size:20px;padding:12px 40px}
+.mgtop{font-family:Jua,sans-serif}.mgcombo{color:#ff9ed8;min-width:44px}
+/* 공격 막대 · 출전 버튼 고정 */
+.nodebar{display:flex;align-items:center;gap:10px;margin-bottom:8px;padding:8px 8px 8px 14px;border-radius:18px;border:2px solid transparent;background:linear-gradient(#1b1640,#1b1640) padding-box,linear-gradient(135deg,#8ff0ff,#c9a2ff) border-box}
+.nodebar.open{background:linear-gradient(#1b1640,#1b1640) padding-box,linear-gradient(135deg,#ff9ed8,#ffe48a) border-box;box-shadow:0 0 14px #ff9ed855}
+.nodebar.lock{background:#ffffff0a;border:2px dashed #ffffff33}
+.nbtxt{flex:1;min-width:0;display:flex;flex-direction:column}
+.nbtxt small{font-size:12px;color:var(--dim)}.nbtxt b{font:18px Jua,sans-serif;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.nbtxt b span{color:var(--gold);font-size:14px}
+.nodebar .btn{white-space:nowrap;padding:11px 14px}
+.window.map{height:46vh;min-height:280px}
+.stickybtns{position:sticky;bottom:calc(-16px - env(safe-area-inset-bottom));margin:8px -16px calc(-16px - env(safe-area-inset-bottom));padding:10px 16px calc(12px + env(safe-area-inset-bottom));background:#1a1440f2;border-top:1px solid #ffffff22;z-index:2}
