@@ -17,10 +17,10 @@
 | work/personal-timetable | 개인시간표 |
 | work/teacher-slot | 학력평가 시간표 교체 |
 | work/exam-maker | 시험문제 편집 |
+| work/file-share | QR 파일 교환 |
 | family/my-memo | 내 메모장 |
 | family/family-budget | 우리집 가계부 |
 | family/family-fuel | 우리집 주유카드 |
-| family/file-share | QR 파일 교환 |
 | church/ieum-prayer | 이음교구 기도제목 |
 | church/mokjang-attendance | 목원 출석부 |
 
