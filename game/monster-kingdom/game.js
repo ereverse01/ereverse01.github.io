@@ -398,7 +398,7 @@ const VIEWS = {
     <div class="card dim">🪙 골드는 새 몬스터 부화·합체·전투 승리·전치사 줍기로 얻어요</div>
     ${mgBtn()}${cgBtn()}
     <button class="btn" style="width:100%" data-act="buyegg">🥚 알파벳 알 뽑기 (🪙${EGG_COST})</button>
-    <div style="margin-top:24px;text-align:center"><button class="btn sec sm" data-act="reset">처음부터 다시</button></div>`;
+    <div style="margin-top:24px;text-align:center"><button class="btn sec sm" data-act="reset">🔄 튜토리얼부터 다시 하기</button><div class="dim" style="font-size:12px;margin-top:4px">저장된 몬스터·골드가 모두 지워지고 처음부터 배워요</div></div>`;
   },
   mons() {
     const grp = {}; for (const m of S.mons) { const k = keyOf(m); (grp[k] = grp[k] || []).push(m); }
@@ -491,7 +491,7 @@ const ACT = {
   },
   go: d => battle(+d.a, +d.i),
   claim: () => { const own = ['v', 'n', 'a', 'd'].reduce((s, p) => s + W[p].filter(w => S.owned[p + ':' + w[0]]).length, 0); const av = Math.floor(own / 15) - S.claimed; if (av <= 0) return; S.claimed += av; S.gold += 500 * av; commit(); toast(`🪙 ${500 * av} 획득!`); },
-  reset: () => { if (confirm('저장된 게임을 모두 지우고 처음부터 시작할까요?')) { try { localStorage.removeItem(KEY); } catch (e) {} S = fresh(); ui.tab = 'home'; commit(); } }
+  reset: () => { if (confirm('저장된 몬스터·골드를 모두 지우고 튜토리얼부터 다시 시작할까요?')) { try { localStorage.removeItem(KEY); } catch (e) {} S = fresh(); ui.tab = 'home'; ui.node = null; closeModal(); const b = $('#battle'); if (b) b.hidden = true; commit(); scrollTo(0, 0); } }
 };
 document.addEventListener('click', e => {
   if (e.target.id === 'modal') return ACT.close();
