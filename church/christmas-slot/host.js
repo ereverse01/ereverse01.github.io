@@ -31,6 +31,7 @@ function fresh(prev) {
   };
 }
 let S = (() => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } })() || fresh();
+if (!S.db && !LOCAL) S.db = defaultDb(); // 저장된 주소가 비어 있으면 기본 주소 사용
 const save = () => localStorage.setItem(KEY, JSON.stringify(S));
 
 const pid = i => 'p' + i;
