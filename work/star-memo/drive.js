@@ -1,54 +1,45 @@
 'use strict';
 /* ============================================================
-   별메모장 — 드롭박스 로그인 + 내 드롭박스(앱 전용 폴더) 동기화
+   별메모장 — 구글 로그인 + 내 구글 드라이브('별메모장' 폴더) 동기화
    파일: n.{페이지 id}.json = 페이지 한 장, img.{번호} = 사진 한 장
+   drive.file 권한: 이 앱이 만든 파일만 볼 수 있어요 (다른 드라이브 파일은 못 봐요).
    index.html 의 S, cfg, DB 등을 함께 씁니다 (실행할 때만 참조).
    ============================================================ */
 const CONF = window.STAR_CONFIG || {};
 const SESSION_KEY = 'smemo.session';
-const SCOPE = 'account_info.read files.metadata.read files.content.read files.content.write';
+const SCOPE = 'https://www.googleapis.com/auth/drive.file';
 const POLL_MS = 10000;
-const API = 'https://api.dropboxapi.com/';
-const CONTENT = 'https://content.dropboxapi.com/2/files/';
-const configured = () => !!CONF.appKey;
+const GAPI = 'https://www.googleapis.com/';
+const FOLDER_NAME = '별메모장';
+const configured = () => !!CONF.clientId;
 const syncOn = () => !!(S.user && !cfg.localOnly);
 const loadSession = () => { try { return JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); } catch (e) { return null; } };
 const saveSession = s => { try { s ? localStorage.setItem(SESSION_KEY, JSON.stringify(s)) : localStorage.removeItem(SESSION_KEY); } catch (e) {} };
 const failure = (code, message) => Object.assign(new Error(message || code), { code });
 const timed = (url, opt = {}, ms = 45000) => fetch(url, Object.assign({ signal: AbortSignal.timeout(ms) }, opt));
 
-/* ---------- 로그인 (PKCE: 비밀번호도 로그인 서버도 필요 없음) ---------- */
-let access = null;   // { token, until }
-async function tokenCall(params) {
-  const r = await timed(API + 'oauth2/token', { method: 'POST', body: new URLSearchParams(Object.assign({ client_id: CONF.appKey }, params)) });
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw j.error === 'invalid_grant' ? failure('relogin', '드롭박스 연결이 끊겼어요') : failure('auth', '드롭박스 로그인 오류 ' + (j.error || r.status));
-  access = { token: j.access_token, until: Date.now() + (j.expires_in - 120) * 1000 };
-  return j;
-}
+/* ---------- 구글 로그인 (토큰 1시간짜리 · 서버 필요 없음) ---------- */
 async function accessToken() {
-  if (access && Date.now() < access.until) return access.token;
-  const s = loadSession(); if (!s) throw failure('relogin', '로그인이 필요해요');
-  await tokenCall({ grant_type: 'refresh_token', refresh_token: s.refresh });
-  return access.token;
+  const s = loadSession();
+  if (!s || !s.t || s.exp - Date.now() < 60000) throw failure('relogin', '구글에 다시 로그인해 주세요 (1시간마다 필요해요)');
+  return s.t;
 }
-const b64url = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-const random = n => b64url(crypto.getRandomValues(new Uint8Array(n)));
 const redirectUri = () => new URL('oauth.html', location.origin + location.pathname).href;
 const PENDING_KEY = 'smemo.login';
+const rand = n => [...crypto.getRandomValues(new Uint8Array(n))].map(x => x.toString(16).padStart(2, '0')).join('');
 async function startLogin() {
-  if (!configured()) { toast('드롭박스 연결 설정이 아직 안 되어 있어요'); return; }
-  const verifier = random(48), nonce = random(18);
-  const challenge = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
-  // PC 프로그램: 구글 계정 로그인은 프로그램 속 화면에서 막히므로 기본 브라우저에서 로그인하고, 결과만 이 컴퓨터 안에서 돌려받음
+  if (!configured()) { toast('구글 연결 설정이 아직 안 되어 있어요'); return; }
+  if (/KAKAOTALK|NAVER\(inapp|Instagram|FBAN|FBAV|Line\//i.test(navigator.userAgent)) { alert('카톡 같은 앱 안에서는 구글 로그인이 막혀요. 크롬이나 사파리에서 열어 주세요.'); return; }
+  const nonce = rand(12);
+  // PC 프로그램: 구글 로그인은 프로그램 속 화면에서 막히므로 기본 브라우저에서 로그인하고, 결과만 이 컴퓨터 안에서 돌려받음
   const port = host ? await askHost('loginstart', 'loginport:') : '';
   const state = port ? `pc.${port}.${nonce}` : `web.${nonce}`;
-  localStorage.setItem(PENDING_KEY, JSON.stringify({ verifier, state }));
-  const url = 'https://www.dropbox.com/oauth2/authorize?' + new URLSearchParams({
-    client_id: CONF.appKey, redirect_uri: redirectUri(), response_type: 'code', scope: SCOPE,
-    token_access_type: 'offline', state, code_challenge: challenge, code_challenge_method: 'S256',
-  });
-  if (port) { host.postMessage('openlogin:' + url); toast('열린 인터넷 창에서 드롭박스 로그인을 마쳐 주세요'); }
+  localStorage.setItem(PENDING_KEY, JSON.stringify({ state }));
+  const prev = loadSession();
+  const q = { client_id: CONF.clientId, redirect_uri: redirectUri(), response_type: 'token', scope: SCOPE, state };
+  if (prev && prev.email) q.login_hint = prev.email;
+  const url = 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams(q);
+  if (port) { host.postMessage('openlogin:' + url); toast('열린 인터넷 창에서 구글 로그인을 마쳐 주세요'); }
   else location.assign(url);
 }
 function askHost(message, prefix) {
@@ -59,65 +50,92 @@ function askHost(message, prefix) {
     host.addEventListener('message', on); host.postMessage(message);
   });
 }
-// 로그인 뒤 돌아온 값(code, state) 처리
+// 로그인 뒤 돌아온 값(access_token, state) 처리
 async function finishLogin(query) {
   const p = new URLSearchParams(query);
   let pend = null; try { pend = JSON.parse(localStorage.getItem(PENDING_KEY) || 'null'); } catch (e) {}
   if (!pend || p.get('state') !== pend.state) return;
   localStorage.removeItem(PENDING_KEY);
-  if (!p.get('code')) { toast('로그인을 취소했어요'); return; }
+  if (p.get('error') || !p.get('access_token')) { toast('로그인을 취소했어요'); return; }
+  if (!(p.get('scope') || '').split(' ').includes(SCOPE)) { toast('드라이브 사용에 체크해야 쓸 수 있어요. 다시 눌러서 체크해 주세요.'); return; }
   setStatus('syncing');
   try {
-    const t = await tokenCall({ grant_type: 'authorization_code', code: p.get('code'), code_verifier: pend.verifier, redirect_uri: redirectUri() });
-    const email = (await rpc('users/get_current_account', null, t.access_token)).email;
-    saveSession({ refresh: t.refresh_token, email });
+    const token = p.get('access_token');
+    const r = await timed(GAPI + 'drive/v3/about?fields=user(emailAddress)', { headers: { Authorization: 'Bearer ' + token } });
+    if (!r.ok) throw failure('auth', '계정 확인 오류 ' + r.status);
+    const email = (await r.json()).user.emailAddress;
+    saveSession({ t: token, exp: Date.now() + (Number(p.get('expires_in')) || 3600) * 1000, email });
     await onUser({ email });
   } catch (e) { console.warn(e); setStatus('auth', e.message); toast('로그인하지 못했어요: ' + e.message); }
 }
 
-/* ---------- 드롭박스 ---------- */
-async function api(url, opt = {}, tries = 0) {
+/* ---------- 구글 드라이브 ---------- */
+let FOLDER_ID = '';
+const FILE_ID = new Map();   // 파일 이름 → 드라이브 파일 id
+async function api(path, opt = {}, tries = 0) {
   const headers = Object.assign({}, opt.headers, { Authorization: 'Bearer ' + await accessToken() });
-  const r = await timed(url, Object.assign({ method: 'POST' }, opt, { headers }));
-  if (r.status === 401 && !tries) { access = null; return api(url, opt, 1); }
+  const r = await timed(path.startsWith('http') ? path : GAPI + path, Object.assign({}, opt, { headers }));
+  if (r.status === 401) { const s = loadSession(); if (s) saveSession(Object.assign({}, s, { exp: 0 })); throw failure('relogin', '구글에 다시 로그인해 주세요'); }
   if (r.status === 429 && tries < 3) {   // 너무 자주 요청함 → 잠깐 쉬었다가
     await new Promise(ok => setTimeout(ok, (Number(r.headers.get('Retry-After')) || 2) * 1000));
-    return api(url, opt, tries + 1);
+    return api(path, opt, tries + 1);
   }
   if (!r.ok) {
     const text = await r.text().catch(() => '');
-    if (text.includes('insufficient_space')) throw failure('quota', '드롭박스 저장 공간이 가득 찼어요');
-    if (r.status === 401 || text.includes('missing_scope')) throw failure('relogin', '드롭박스에 다시 로그인해 주세요');
-    if (r.status === 409 && text.includes('conflict')) throw failure('conflict', '다른 기기에서 먼저 바꿨어요');
-    throw failure('http', `드롭박스 오류 ${r.status}`);
+    if (text.includes('storageQuotaExceeded')) throw failure('quota', '구글 드라이브 저장 공간이 가득 찼어요');
+    if (r.status === 403 && /rateLimit/i.test(text) && tries < 3) { await new Promise(ok => setTimeout(ok, 2000 * (tries + 1))); return api(path, opt, tries + 1); }
+    if (r.status === 403 && /insufficient|scope/i.test(text)) throw failure('relogin', '구글에 다시 로그인해 주세요');
+    if (r.status === 404) throw failure('missing', '드라이브에서 파일을 찾지 못했어요');
+    throw failure('http', `구글 드라이브 오류 ${r.status}`);
   }
   return r;
 }
-// token 을 주면 로그인 직후(아직 저장하기 전) 그 값으로 부름
-async function rpc(path, body, token) {
-  const opt = { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
-  if (!token) return (await api(API + '2/' + path, opt)).json();
-  opt.headers.Authorization = 'Bearer ' + token;
-  const r = await timed(API + '2/' + path, Object.assign({ method: 'POST' }, opt));
-  if (!r.ok) throw failure('auth', `계정 확인 오류 ${r.status}`);
-  return r.json();
+const enc = encodeURIComponent;
+// '별메모장' 폴더 찾기 (없으면 만들기). 폴더가 둘이면 먼저 만든 것을 씀
+async function folderId() {
+  if (FOLDER_ID) return FOLDER_ID;
+  const q = "appProperties has { key='starmemo' and value='root' } and trashed=false";
+  const r = await (await api(`drive/v3/files?q=${enc(q)}&orderBy=createdTime&fields=files(id)&pageSize=10`)).json();
+  if (r.files.length) return (FOLDER_ID = r.files[0].id);
+  const made = await (await api('drive/v3/files?fields=id', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: FOLDER_NAME, mimeType: 'application/vnd.google-apps.folder', appProperties: { starmemo: 'root' } }) })).json();
+  return (FOLDER_ID = made.id);
 }
 async function listFiles() {
-  let r = await rpc('files/list_folder', { path: '' });
-  const out = [...r.entries];
-  while (r.has_more) { r = await rpc('files/list_folder/continue', { cursor: r.cursor }); out.push(...r.entries); }
-  return out.filter(f => f['.tag'] === 'file');
+  const dir = await folderId(), out = []; let page = '';
+  do {
+    const q = `'${dir}' in parents and trashed=false`;
+    const r = await (await api(`drive/v3/files?q=${enc(q)}&orderBy=createdTime&fields=nextPageToken,files(id,name,version)&pageSize=1000${page ? '&pageToken=' + enc(page) : ''}`)).json();
+    out.push(...r.files); page = r.nextPageToken || '';
+  } while (page);
+  FILE_ID.clear();
+  const seen = new Set();
+  return out.filter(f => { if (seen.has(f.name)) return false; seen.add(f.name); FILE_ID.set(f.name, f.id); return true; }).map(f => ({ name: f.name, rev: String(f.version) }));
 }
 // rev 를 주면 그 판일 때만 덮어씀. 안 주면 새 파일로만 만듦 → 그사이 다른 기기가 바꿨으면 conflict
 async function writeFile(name, body, rev) {
-  const arg = { path: '/' + name, mode: rev ? { '.tag': 'update', update: rev } : 'add', autorename: false, mute: true };
-  return (await api(CONTENT + 'upload', { headers: { 'Dropbox-API-Arg': JSON.stringify(arg), 'Content-Type': 'application/octet-stream' }, body: new Blob([body]) })).json();
+  const id = FILE_ID.get(name);
+  if (id && !rev) throw failure('conflict', '다른 기기에서 먼저 만들었어요');
+  if (id) {
+    const cur = await (await api(`drive/v3/files/${id}?fields=version`)).json();
+    if (String(cur.version) !== String(rev)) throw failure('conflict', '다른 기기에서 먼저 바꿨어요');
+  }
+  const meta = id ? {} : { name, parents: [await folderId()] };
+  const b = 'smemo' + rand(8);
+  const payload = new Blob([`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${b}\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n`, body, `\r\n--${b}--`]);
+  const url = id ? `upload/drive/v3/files/${id}?uploadType=multipart&fields=id,version` : 'upload/drive/v3/files?uploadType=multipart&fields=id,version';
+  const res = await (await api(url, { method: id ? 'PATCH' : 'POST', headers: { 'Content-Type': `multipart/related; boundary=${b}` }, body: payload })).json();
+  FILE_ID.set(name, res.id);
+  return { rev: String(res.version) };
 }
-const readFile = async name => (await api(CONTENT + 'download', { headers: { 'Dropbox-API-Arg': JSON.stringify({ path: '/' + name }) } })).text();
+const readFile = async name => {
+  const id = FILE_ID.get(name); if (!id) throw failure('missing', '파일을 찾지 못했어요');
+  return (await api(`drive/v3/files/${id}?alt=media`)).text();
+};
 
 /* ---------- 사진 따로 저장 ----------
-   드롭박스의 페이지에는 사진 대신 작은 그림 주소(번호)만 넣고, 사진은 img.{번호} 로 한 번만 올림 → 글자만 고치면 글자만 오감 */
-const IMG_BY_H = new Map(), H_BY_IMG = new Map(), REMOTE_IMG = new Set();   // REMOTE_IMG = 드롭박스에 이미 있는 사진 번호
+   드라이브의 페이지에는 사진 대신 작은 그림 주소(번호)만 넣고, 사진은 img.{번호} 로 한 번만 올림 → 글자만 고치면 글자만 오감 */
+const IMG_BY_H = new Map(), H_BY_IMG = new Map(), REMOTE_IMG = new Set();   // REMOTE_IMG = 드라이브에 이미 있는 사진 번호
 const IMG_SRC_RE = /src="(data:image\/[^"]+)"/g, CM_SRC_RE = /src="data:image\/svg\+xml;cmimg=([a-z0-9]+)\.\d+,[^"]*"/g;
 const CM_PH = encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="320" height="80"><rect width="100%" height="100%" fill="#eee"/><text x="50%" y="55%" text-anchor="middle" font-size="15" fill="#888">사진을 아직 못 받았어요</text></svg>');
 const isCm = d => d.startsWith('data:image/svg+xml;cmimg=');
@@ -156,7 +174,7 @@ async function unpackImgs(html) {
 
 /* ---------- 동기화 ---------- */
 const wire = n => ({ id: n.id, parentId: n.parentId || '', title: n.title || '', icon: n.icon || '', content: n.content || '', created: n.created || 0, updated: n.updated || 0, order: n.order || 0, pinned: !!n.pinned, deleted: n.deleted || 0 });
-// _base = 마지막으로 드롭박스와 맞춘 판 번호(rev). 드롭박스 것이 이것과 다르면 다른 기기에서 바꾼 것
+// _base = 마지막으로 드라이브와 맞춘 판 번호(rev). 드라이브 것이 이것과 다르면 다른 기기에서 바꾼 것
 let syncT;
 function scheduleSync(ms = 1500) { if (!syncOn()) return; clearTimeout(syncT); syncT = setTimeout(sync, ms); }
 const typingNow = () => Date.now() - (S.lastInput || 0) < 1800;
@@ -270,14 +288,14 @@ function cloudInit() {
 function askLogin() {
   if (S.modal && $('#loginBox', S.modal)) return;
   const back = modal('별메모장 시작하기', `<div class="modal-b" id="loginBox">
-    <p>내 <b>드롭박스</b>에 저장해서 PC·휴대폰에서 같은 메모를 써요.</p>
+    <p>내 <b>구글 드라이브</b>에 저장해서 PC·휴대폰에서 같은 메모를 써요.</p>
     <ol style="padding-left:20px;line-height:1.8">
-      <li>아래 <b>드롭박스 연결</b>을 눌러요</li>
-      <li>드롭박스 화면에서 <b>Google로 계속하기</b>를 누르면 구글 계정으로 바로 가입·로그인돼요 (학교 계정이 막히면 개인 Gmail)</li>
-      <li>별메모장이 드롭박스를 쓰도록 <b>허용</b>해요</li>
+      <li>아래 <b>구글로 로그인</b>을 눌러요</li>
+      <li>쓰는 구글 계정을 골라요 (학교 계정이 막히면 개인 Gmail)</li>
+      <li>'Google Drive 파일 사용' 항목에 <b>체크하고 계속</b>을 눌러요</li>
     </ol>
-    <p style="font-size:13px;color:var(--muted)">별메모장은 드롭박스의 앱 전용 폴더만 쓰고, 다른 파일은 볼 수 없어요.</p>
-    <div class="btns"><button class="btn primary" id="lgDropbox" style="width:100%">드롭박스 연결</button></div>
+    <p style="font-size:13px;color:var(--muted)">별메모장은 자기가 만든 '별메모장' 폴더만 쓰고, 드라이브의 다른 파일은 볼 수 없어요. 로그인은 1시간마다 한 번 눌러 주세요.</p>
+    <div class="btns"><button class="btn primary" id="lgDropbox" style="width:100%">구글로 로그인</button></div>
     <div class="btns" style="margin-top:14px"><button class="btn" id="lgLocal" style="border:0;color:var(--muted)">로그인 없이 이 기기에서만 쓰기</button></div></div>`);
   $('#lgDropbox', back).onclick = () => startLogin().catch(e => toast(e.message));
   $('#lgLocal', back).onclick = () => { cfg.localOnly = true; saveCfg(); closeModal(); setStatus('local'); afterFirstSync(true); };
@@ -286,12 +304,12 @@ async function logout() {
   if (!S.user) return;
   flushEditor(); flushPersist();
   if (anyDirty()) await sync(true);
-  if (!confirm(anyDirty() ? '아직 올라가지 않은 메모가 있어요. 로그아웃하면 이 기기에서 지워져요. 그래도 로그아웃할까요?' : '로그아웃하면 이 기기에 있던 메모가 화면에서 사라져요 (드롭박스에는 그대로 있어요). 로그아웃할까요?')) return;
+  if (!confirm(anyDirty() ? '아직 올라가지 않은 메모가 있어요. 로그아웃하면 이 기기에서 지워져요. 그래도 로그아웃할까요?' : '로그아웃하면 이 기기에 있던 메모가 화면에서 사라져요 (드라이브에는 그대로 있어요). 로그아웃할까요?')) return;
   const token = await accessToken().catch(() => '');
-  saveSession(null); access = null; S.user = null; S.notes.clear(); S.cur = null; REMOTE_IMG.clear();
+  saveSession(null); FOLDER_ID = ''; FILE_ID.clear(); S.user = null; S.notes.clear(); S.cur = null; REMOTE_IMG.clear();
   await DB.clearNotes(); await DB.set('owner', ''); await DB.verClear(); verPrev.clear(); verT.clear();
   closeModal(); renderSide(); showEmpty(''); setStatus('auth');
-  if (token) timed(API + '2/auth/token/revoke', { method: 'POST', headers: { Authorization: 'Bearer ' + token } }).catch(() => {});
+  if (token) timed('https://oauth2.googleapis.com/revoke?token=' + enc(token), { method: 'POST' }).catch(() => {});
 }
 // 동기화 버튼: 바로 맞추고 상황을 보여 줌
 function openSync() {
