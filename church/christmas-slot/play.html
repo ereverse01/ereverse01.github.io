@@ -50,7 +50,7 @@ button{font:inherit;border:0;border-radius:18px;cursor:pointer;color:#fff}
 <main id="main"><p>연결 중…</p></main>
 <div class="me" id="me"></div>
 <script type="module">
-import { connect, parseDb } from './net.js?v=20261219d';
+import { connect, parseDb } from './net.js?v=20261219e';
 
 const qs = new URLSearchParams(location.search);
 const room = (qs.get('r') || '').toUpperCase();
@@ -201,7 +201,7 @@ function drawReveal() {
   const r = quiz.results?.[me];
   let head;
   if (!r || r.none || r.c === -1) head = '<div class="big">😴</div><div class="res">제출하지 못했어요</div>';
-  else if (r.ok) head = `<div class="big">${r.rank === 1 ? '🥇' : r.rank === 2 ? '🥈' : r.rank === 3 ? '🥉' : '⭕'}</div><div class="res">정답! +${r.pts}점</div><p>${r.ms != null ? (r.ms / 1000).toFixed(2) + '초 · ' : ''}정답자 중 ${r.rank}등</p>`;
+  else if (r.ok) head = `<div class="big">${r.rank === 1 ? '🥇' : r.rank === 2 ? '🥈' : r.rank === 3 ? '🥉' : '⭕'}</div><div class="res">정답! +${r.pts}점</div>${r.rank === 1 ? '<div class="res" style="color:#ffe680">🎁 1등! 작은 선물을 받으세요</div>' : ''}<p>${r.ms != null ? (r.ms / 1000).toFixed(2) + '초 · ' : ''}정답자 중 ${r.rank}등</p>`;
   else head = '<div class="big">❌</div><div class="res">아쉬워요!</div>';
   main.dataset.view = '';
   main.innerHTML = `${head}<div class="q">${esc(quiz.q)}</div>${quiz.type === 'text' ? `<div class="q" style="color:#ffe680">정답: ${esc(quiz.answerText || '')}</div>${r && !r.none ? `<p>내 답: ${esc(r.c)}</p>` : ''}` : choicesHtml(i => i === quiz.answer ? 'mine' : 'dim')}${quiz.note ? `<p>${esc(quiz.note)}</p>` : ''}`;

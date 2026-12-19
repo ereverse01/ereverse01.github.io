@@ -1,7 +1,7 @@
 // 산타의 질문 슬롯머신 — TV(아이패드) 진행 화면
-import { DEFAULT_NAMES, LIGHT, HEAVY, HEAVY_PLAN, QUIZZES, SCORE, DEFAULT_SCHEDULE } from './data.js?v=20261219d';
-import { ICONS, PRAISE_ICONS, injectIcons, icon } from './icons.js?v=20261219d';
-import { connect, parseDb, defaultDb } from './net.js?v=20261219d';
+import { DEFAULT_NAMES, LIGHT, HEAVY, HEAVY_PLAN, QUIZZES, SCORE, DEFAULT_SCHEDULE } from './data.js?v=20261219e';
+import { ICONS, PRAISE_ICONS, injectIcons, icon } from './icons.js?v=20261219e';
+import { connect, parseDb, defaultDb } from './net.js?v=20261219e';
 
 const KEY = 'xmas-slot-host-v1';
 const $ = s => document.querySelector(s);
@@ -32,7 +32,28 @@ function fresh(prev, keepRoom) {
 }
 const norm = t => String(t ?? '').replace(/\s+/g, '');
 const isText = q => q.type === 'text';
-const quizReady = q => !isText(q) || q.fields.every(f => f.answers.length && f.answers.every(a => norm(a)));
+// ---- 서술형 정답: 이 아이패드에만 저장 (공개 저장소에 이름을 올리지 않기 위해)
+const ANS_KEY = 'xmas-slot-answers';
+let ANS = (() => { try { return JSON.parse(localStorage.getItem(ANS_KEY)) || {}; } catch { return {}; } })();
+let ansFromLink = false;
+(() => { // 주소 뒤 #answers=… 링크로 한 번에 넣기 (# 뒤는 서버로 보내지지 않음)
+  const m = location.hash.match(/answers=([^&]+)/); if (!m) return;
+  try {
+    const b = atob(m[1].replace(/-/g, '+').replace(/_/g, '/'));
+    ANS = JSON.parse(new TextDecoder().decode(Uint8Array.from(b, c => c.charCodeAt(0))));
+    localStorage.setItem(ANS_KEY, JSON.stringify(ANS)); ansFromLink = true;
+  } catch (e) { console.warn(e); }
+  history.replaceState(null, '', location.pathname + location.search);
+})();
+// 이미 열린 화면에서 링크를 눌러 # 뒤만 바뀐 경우에도 반영
+addEventListener('hashchange', () => { if (/answers=/.test(location.hash)) location.reload(); });
+const fieldAnswers = f => {
+  if (f.key === 'absent' && ANS.absent?.length) return ANS.absent;
+  if ((f.key === 'pastor' || f.key === 'wife') && ANS[f.key]) return [ANS[f.key]];
+  return f.answers;
+};
+const resolveQuiz = q => (isText(q) && q.fields.some(f => f.key) ? { ...q, fields: q.fields.map(f => ({ ...f, answers: fieldAnswers(f) })) } : q);
+const quizReady = q0 => { const q = resolveQuiz(q0); return !isText(q) || q.gen || q.fields.every(f => f.answers.length && f.answers.every(a => norm(a))); };
 const readyIdx = () => QUIZZES.map((q, i) => (quizReady(q) ? i : -1)).filter(i => i >= 0);
 function shuffledQuizzes(schedule) {
   const sh = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -45,13 +66,21 @@ let S = (() => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { r
 // 저장된 이름이 예전 기본값 그대로면 지금 정해 둔 이름으로 바꾼다
 const OLD_NAMES = [Array.from({ length: 8 }, (_, i) => `${i + 1}번`), ['성찬', '민영', '희원', '원빈', '진원', '이레', '상희', '석우']];
 if (OLD_NAMES.some(o => S.names.every((n, i) => n === o[i]))) S.names = [...DEFAULT_NAMES];
-if (!Array.isArray(S.quizOrder) || S.quizOrder.length !== readyIdx().length || S.quizOrder.some(i => !QUIZZES[i] || !quizReady(QUIZZES[i]))) S.quizOrder = shuffledQuizzes(S.schedule);
+// 쓸 수 있는 문제가 바뀌면(정답 입력 등) 이미 낸 문제는 그대로 두고 남은 순서만 다시 짠다
+function refreshQuizOrder() {
+  const ok = Array.isArray(S.quizOrder) && S.quizOrder.length === readyIdx().length && !S.quizOrder.some(i => !QUIZZES[i] || !quizReady(QUIZZES[i]));
+  if (ok) return;
+  const used = (S.quizOrder || []).slice(0, S.quizIdx || 0);
+  const next = shuffledQuizzes(S.schedule).filter(i => !used.includes(i));
+  S.quizOrder = [...used, ...next];
+}
+refreshQuizOrder();
 const newMath = () => Array.from({ length: 3 }, () => 51 + Math.floor(Math.random() * 49)); // 51~99
 if (!Array.isArray(S.math)) S.math = newMath();
 const quizAt = n => {
   const qz = QUIZZES[S.quizOrder[n % S.quizOrder.length]];
   if (qz.gen === 'sum3') { const [a, b, c] = S.math; return { ...qz, q: `${a} + ${b} + ${c} = ?`, fields: [{ label: '답', answers: [String(a + b + c)] }] }; }
-  return qz;
+  return resolveQuiz(qz);
 };
 const quizSec = qz => qz.sec || S.quizSec;
 if (!S.db && !LOCAL) S.db = defaultDb(); // 저장된 주소가 비어 있으면 기본 주소 사용
@@ -297,6 +326,12 @@ function renderSetup() {
       <div class="row" style="margin-top:10px"><label class="ghost" style="cursor:pointer">📂 MP3 파일 고르기 (여러 곡 가능)<input id="mfile" type="file" accept="audio/*,.mp3,.m4a" multiple style="display:none"></label>
         <button class="ghost" id="mtest">▶ 미리 듣기</button><button class="ghost" id="mclear">오르골로 되돌리기</button></div>
       <p class="help">아이패드의 '파일' 앱에 받아 둔 캐럴 MP3를 고르면 이 아이패드에 저장돼서 다음에도 그대로 나와요. 여러 곡을 고르면 차례로 이어서 틀어요.</p></div>
+    <div class="box"><h2>✍️ 서술형 퀴즈 정답 <small style="font-weight:400;color:#c9d3f2">(이 아이패드에만 저장)</small></h2>
+      <details><summary style="cursor:pointer">정답 보기 · 고치기 <span id="ansSum"></span></summary>
+      <div style="margin-top:10px">오늘 참석하지 않은 목원 (띄어쓰기나 쉼표로 구분)</div>
+      <textarea id="ansAbsent" rows="3">${esc((ANS.absent || []).join(' '))}</textarea>
+      <div class="row" style="margin-top:8px"><span>담임 목사님</span><input id="ansPastor" style="width:140px" value="${esc(ANS.pastor || '')}"><span>사모님</span><input id="ansWife" style="width:140px" value="${esc(ANS.wife || '')}"></div></details>
+      <p class="help">비어 있는 문제는 게임에 나오지 않아요. 채점은 띄어쓰기를 무시하고 글자가 정확히 같아야 정답이에요.</p></div>
     <div class="box"><h2>🎄 퀴즈</h2>
       <div class="row">제한 시간 <input id="sec" type="number" min="5" max="60" value="${S.quizSec}" style="width:90px"> 초</div>
       <p class="help">점수: 맞히면 ${SCORE.correct}점, 맞힌 사람 중 가장 빠른 1·2·3등은 +${SCORE.bonus.join(', +')}점. 부부 두 사람 점수를 합쳐 부부 점수가 돼요.</p></div>
@@ -331,6 +366,13 @@ function renderSetup() {
   };
   $('#mtest').onclick = () => { audio(); if ($('#mtest').dataset.on) { bgm.stop(); delete $('#mtest').dataset.on; $('#mtest').textContent = '▶ 미리 듣기'; } else { musicOn = true; bgm.start(); $('#mtest').dataset.on = 1; $('#mtest').textContent = '■ 멈추기'; } };
   $('#mclear').onclick = async () => { await musicStore.clear(); await loadMusic(); toast('내장 오르골로 되돌렸어요'); };
+  const ansSum = () => { $('#ansSum').textContent = `· 목원 ${(ANS.absent || []).length}명, 목사님 ${ANS.pastor ? '✓' : '✗'}, 사모님 ${ANS.wife ? '✓' : '✗'}`; };
+  ansSum();
+  const saveAns = () => {
+    ANS = { absent: $('#ansAbsent').value.split(/[\s,]+/).map(x => x.trim()).filter(Boolean), pastor: $('#ansPastor').value.trim(), wife: $('#ansWife').value.trim() };
+    localStorage.setItem(ANS_KEY, JSON.stringify(ANS)); refreshQuizOrder(); save(); ansSum();
+  };
+  ['#ansAbsent', '#ansPastor', '#ansWife'].forEach(k => $(k).onchange = saveAns);
   $('#sec').onchange = () => { S.quizSec = Math.min(60, Math.max(5, +$('#sec').value || 15)); save(); };
   $('#resetSched').onclick = () => { if (confirm('순서표를 처음 정한 기본값으로 되돌릴까요?')) { S.schedule = clone(DEFAULT_SCHEDULE); save(); renderSetup(); } };
   $('#go').onclick = () => { bgm.stop(); $('#db').onchange(); S.phase = 'lobby'; save(); render(); };
@@ -660,6 +702,7 @@ async function closeQuiz() {
   const results = {};
   rows.forEach(r => results[r.p] = { ok: !!r.ok, ms: r.ms ?? null, rank: r.rank || 0, pts: r.pts || 0, none: !!r.none, c: r.none ? -1 : r.c });
   S.quiz.results = results; S.quiz.rows = rows;
+  const w1 = rows.find(r => r.rank === 1); (S.quizWinners ||= []).push(w1 ? w1.i : -1);
   S.quizIdx++; S.step = 'quiz-reveal'; save();
   if (net) {
     try {
@@ -681,7 +724,9 @@ function showReveal() {
   const sec = r => r.ms != null ? (r.ms / 1000).toFixed(2) + '초' : '';
   const counts = isText(qz) ? [] : qz.choices.map((_, i) => rows.filter(r => !r.none && r.c === i).length);
   const any = rows.some(r => !r.none);
+  const win = rows.find(r => r.rank === 1);
   overlay(`<div class="quiz rv"><div class="qhead"><span>🎄 퀴즈 ${n + 1} 정답!</span></div>
+    ${win ? `<div class="winner">🥇 ${esc(name(win.i))} 님 1등! <b>🎁 작은 선물을 받으세요</b></div>` : any ? '<div class="winner none">이번 문제는 정답자가 없어요 😅</div>' : ''}
     <div class="qtxt">${esc(qz.q)}</div>
     ${isText(qz) ? `<div class="answer-box">정답: ${esc(answerText(qz))}</div>` : `<div class="choices ${qz.choices.length === 2 ? 'ox' : ''}">${qz.choices.map((c, i) => `<div class="choice c${i} ${i === qz.answer ? 'right' : 'dim'}">${qz.choices.length === 2 ? esc(c) : `<span class="no">${i + 1}</span>${esc(c)}`}${any ? `<span style="margin-left:auto;font-size:.6em">${counts[i]}명</span>` : ''}</div>`).join('')}</div>`}
     ${qz.note ? `<div class="note">${esc(qz.note)}</div>` : ''}
@@ -693,18 +738,35 @@ function showReveal() {
 
 // ---- 마무리
 function showEnd() {
-  const order = [0, 1, 2, 3].sort((a, b) => coupleScore(b) - coupleScore(a));
-  const best = coupleScore(order[0]);
-  const kings = order.filter(c => coupleScore(c) === best && best > 0);
-  sfx.jingle(); snow.burst();
-  overlay(`<div class="ev"><div class="icons">${icon('tree')}${icon('gift')}${icon('bell')}</div>
-    <h1>Merry Christmas!</h1>
-    ${kings.length ? `<p>👑 퀴즈왕 부부<br>${kings.map(c => esc(coupleName(c))).join(' / ')}</p>` : '<p>함께해서 행복했어요</p>'}
-    <div class="rank one">${order.map((c, k) => `<div style="grid-template-columns:3em 1fr 6em"><span>${['🥇', '🥈', '🥉', '4등'][k]}</span><span style="text-align:left">${esc(coupleName(c))}</span><span class="pts">⭐ ${coupleScore(c)}</span></div>`).join('')}</div>
-    <p style="font-size:clamp(16px,3.4vmin,36px)">"오늘 다윗의 동네에 너희를 위하여 구주가 나셨으니 곧 그리스도 주시니라" (눅 2:11)</p>
-    <button class="ghost" id="toSetup">⚙️ 설정 화면</button></div>`);
-  $('#toSetup').onclick = () => { S.phase = 'setup'; save(); render(); };
   if (net) net.update(roomPath('quiz'), { state: 'end' }).catch(() => {});
+  const cs = [0, 1, 2, 3].map(c => ({ c, s: coupleScore(c) }));
+  cs.forEach(x => (x.rank = 1 + cs.filter(y => y.s > x.s).length));
+  // 낮은 순위부터 한 단계씩 공개 (같은 점수는 함께)
+  const ranks = [...new Set(cs.map(x => x.rank))].sort((a, b) => b - a);
+  const step = S.award || 0;
+  const medal = r => ['', '🥇 1등', '🥈 2등', '🥉 3등', '4등'][r] || r + '등';
+  const btn = label => `<button class="big" id="next">${label}</button>`;
+  if (step === 0) {
+    const wins = (S.quizWinners || []).filter(i => i >= 0);
+    const cnt = {}; wins.forEach(i => (cnt[i] = (cnt[i] || 0) + 1));
+    overlay(`<div class="ev award"><div class="icons">${icon('tree')}${icon('gift')}${icon('bell')}</div>
+      <h1>🏆 시상식</h1><p>오늘 함께해 주셔서 감사합니다!</p>
+      ${wins.length ? `<div class="mini">🎁 퀴즈 1등 작은 선물: ${Object.entries(cnt).map(([i, k]) => `${esc(name(+i))}${k > 1 ? ` ×${k}` : ''}`).join(', ')}</div>` : ''}
+      ${btn('부부 순위 발표 ▶')}</div>`);
+    sfx.bell();
+  } else if (step <= ranks.length) {
+    const shown = ranks.slice(0, step), r = ranks[step - 1], top = r === 1;
+    const now = cs.filter(x => x.rank === r);
+    overlay(`<div class="ev award">
+      <h1>${top ? '👑 퀴즈왕 부부' : medal(r)}</h1>
+      <div class="podium ${top ? 'top' : ''}">${now.map(x => `<div><span>${esc(coupleName(x.c))}</span><b>⭐ ${x.s}</b></div>`).join('')}</div>
+      <div class="rank one">${cs.filter(x => shown.includes(x.rank) && x.rank !== r).sort((a, b) => a.rank - b.rank).map(x => `<div style="grid-template-columns:4em 1fr 6em"><span>${medal(x.rank)}</span><span style="text-align:left">${esc(coupleName(x.c))}</span><span class="pts">⭐ ${x.s}</span></div>`).join('')}</div>
+      ${top ? `<p style="font-size:clamp(16px,3.4vmin,36px)">Merry Christmas! 🎄<br>"오늘 다윗의 동네에 너희를 위하여 구주가 나셨으니 곧 그리스도 주시니라" (눅 2:11)</p><button class="ghost" id="toSetup">⚙️ 설정 화면</button>`
+        : btn(ranks[step] === 1 ? '두구두구… 1등 발표 ▶' : '다음 발표 ▶')}</div>`);
+    if (top) { sfx.jingle(); snow.burst(); setTimeout(() => snow.burst(), 900); } else sfx.reveal();
+  }
+  const nx = $('#next'); if (nx) nx.onclick = () => { S.award = step + 1; save(); showEnd(); };
+  const ts = $('#toSetup'); if (ts) ts.onclick = () => { S.phase = 'setup'; save(); render(); };
 }
 
 // ---- 진행자 메뉴
@@ -724,7 +786,7 @@ function menu() {
   $('#m-set').onclick = () => { S.phase = 'setup'; save(); render(); };
   $('#m-reset').onclick = async () => {
     if (!confirm('점수와 진행을 지우고 1번째 판부터 다시 시작할까요?\n휴대폰 입장과 미리 적은 한마디는 그대로 남아요.')) return;
-    S = fresh(S, true); S.phase = 'play'; save();
+    S = fresh(S, true); S.phase = 'play'; S.award = 0; save();
     if (net) { try { await net.update(roomPath(), { scores: null, quiz: null, answers: null }); } catch {} }
     closeOverlay(); render(); toast('처음부터 다시 시작해요');
   };
@@ -744,6 +806,7 @@ document.addEventListener('keydown', e => {
 });
 
 // ------------------------------------------------------------ 시작
+if (ansFromLink) setTimeout(() => toast(`서술형 정답을 저장했어요 (목원 ${(ANS.absent || []).length}명, 목사님·사모님)`, 4000), 600);
 function render() {
   clearInterval(quizTimer);
   if (S.phase === 'setup') renderSetup();
