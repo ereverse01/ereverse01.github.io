@@ -1,5 +1,5 @@
 // 산타의 질문 슬롯머신 — TV(아이패드) 진행 화면
-import { LIGHT, HEAVY, HEAVY_PLAN, QUIZZES, SCORE, DEFAULT_SCHEDULE } from './data.js';
+import { DEFAULT_NAMES, LIGHT, HEAVY, HEAVY_PLAN, QUIZZES, SCORE, DEFAULT_SCHEDULE } from './data.js';
 import { ICONS, PRAISE_ICONS, injectIcons, icon } from './icons.js';
 import { connect, parseDb, defaultDb } from './net.js';
 
@@ -19,7 +19,7 @@ injectIcons();
 function fresh(prev) {
   return {
     phase: 'setup',
-    names: prev?.names || Array.from({ length: 8 }, (_, i) => `${i + 1}번`),
+    names: prev?.names || [...DEFAULT_NAMES],
     db: prev?.db ?? defaultDb(),
     quizSec: prev?.quizSec || 15,
     schedule: prev?.schedule || clone(DEFAULT_SCHEDULE),
@@ -31,6 +31,7 @@ function fresh(prev) {
   };
 }
 let S = (() => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } })() || fresh();
+if (S.names.every((n, i) => n === `${i + 1}번`)) S.names = [...DEFAULT_NAMES]; // 기본 이름 그대로면 정해 둔 이름으로
 if (!S.db && !LOCAL) S.db = defaultDb(); // 저장된 주소가 비어 있으면 기본 주소 사용
 const save = () => localStorage.setItem(KEY, JSON.stringify(S));
 
