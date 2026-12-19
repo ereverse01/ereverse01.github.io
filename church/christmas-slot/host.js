@@ -1,7 +1,7 @@
 // 은혜 잭팟 대잔치 (질문 슬롯머신) — TV(아이패드) 진행 화면
-import { DEFAULT_NAMES, ABSENT_SEATS, LIGHT, HEAVY, HEAVY_PLAN, QUIZZES, SCORE, DEFAULT_SCHEDULE } from './data.js?v=20261219k';
-import { ICONS, PRAISE_ICONS, injectIcons, icon } from './icons.js?v=20261219k';
-import { connect, parseDb, defaultDb } from './net.js?v=20261219k';
+import { DEFAULT_NAMES, ABSENT_SEATS, LIGHT, HEAVY, HEAVY_PLAN, QUIZZES, SCORE, DEFAULT_SCHEDULE } from './data.js?v=20261219l';
+import { ICONS, PRAISE_ICONS, injectIcons, icon } from './icons.js?v=20261219l';
+import { connect, parseDb, defaultDb } from './net.js?v=20261219l';
 
 const KEY = 'xmas-slot-host-v1';
 const $ = s => document.querySelector(s);
@@ -620,7 +620,7 @@ function showEvent() {
   if (S.event === 'gift') {
     const c = coupleOf(p);
     overlay(`<div class="ev"><div class="icons">${icon('gift')}${icon('gift')}${icon('gift')}</div>
-      <h1>🎁 선물 타임!</h1><p>${esc(coupleName(c))} 부부<br>선물을 고르세요!</p>
+      <h1>🎁 선물 타임!</h1><p>${esc(coupleName(c))}${coupleName(c).includes("·") ? " 부부" : " 님"}<br>선물을 고르세요!</p>
       <button class="big" id="ok">선물 골랐어요! ${esc(name(p))} 님 한 번 더 ▶</button></div>`);
     $('#ok').onclick = afterEvent;
   } else if (S.event === 'quiz') {
