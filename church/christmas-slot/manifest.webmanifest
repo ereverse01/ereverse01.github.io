@@ -1,6 +1,6 @@
 {
-  "name": "산타의 질문 슬롯머신",
-  "short_name": "질문 슬롯머신",
+  "name": "은혜 잭팟 대잔치",
+  "short_name": "은혜 잭팟 대잔치",
   "start_url": "./index.html",
   "scope": "./",
   "display": "fullscreen",

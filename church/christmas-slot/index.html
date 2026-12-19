@@ -6,10 +6,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="질문 슬롯머신">
+<meta name="apple-mobile-web-app-title" content="은혜 잭팟 대잔치">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>산타의 질문 슬롯머신</title>
+<title>은혜 잭팟 대잔치</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8E%84%3C/text%3E%3C/svg%3E">
 <style>
 :root{--red:#d63c3c;--red2:#a82424;--green:#2f9e5b;--gold:#f2c14e;--cream:#fffaf0;--ink:#3b2a26;--navy:#0d1430}
@@ -29,6 +29,8 @@ button{font:inherit;cursor:pointer;border:0;border-radius:14px}
 .page{overflow:auto;height:100%;padding:24px 18px 60px;-webkit-user-select:text;user-select:text}
 .page h1{text-align:center;margin:6px 0 4px;font-size:clamp(24px,4vmin,38px)}
 .page .sub{text-align:center;color:#c9d3f2;margin:0 0 20px}
+.page h1.gname{font-size:clamp(30px,6vmin,60px);color:#ffe680;text-shadow:0 0 2vmin #f2c14e88,0 3px 0 #b3261e;margin:0 0 4px}
+.gname+h1{font-size:clamp(18px,3vmin,30px)}
 .box{max-width:860px;margin:0 auto 16px;background:#ffffff14;border:1px solid #ffffff26;border-radius:18px;padding:16px}
 .box h2{margin:0 0 10px;font-size:18px}
 .box p.help{margin:6px 0 0;color:#c9d3f2;font-size:14px;line-height:1.5}
@@ -51,6 +53,8 @@ table.sched select{font-size:13px;padding:3px;margin:1px 0}
 /* 가로로 눕힌 휴대폰(미러링)처럼 세로가 낮은 화면 */
 @media (max-height:520px){
   .page h1{font-size:22px;margin:4px 0}
+  .page h1.gname{font-size:26px;margin:0}
+  .gname+h1{font-size:16px;margin:0}
   .page .sub{font-size:13px;margin:2px 0}
   .lobby{flex-wrap:nowrap;gap:20px}
   .qr{width:min(62vh,300px);padding:8px;border-radius:12px}
@@ -189,6 +193,6 @@ table.sched select{font-size:13px;padding:3px;margin:1px 0}
 <canvas id="snowfall"></canvas>
 <div id="app"></div>
 <script src="qrcode.js"></script>
-<script type="module" src="host.js?v=20261219i"></script>
+<script type="module" src="host.js?v=20261219j"></script>
 </body>
 </html>

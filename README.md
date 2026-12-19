@@ -24,7 +24,7 @@
 | family/family-fuel | 우리집 주유카드 |
 | church/ieum-prayer | 이음교구 기도제목 |
 | church/mokjang-attendance | 목원 출석부 |
-| church/christmas-slot | 산타의 질문 슬롯머신 (크리스마스 목장 나눔) |
+| church/christmas-slot | 은혜 잭팟 대잔치 — 질문 슬롯머신 (크리스마스 목장 나눔) |
 
 - 앱 주소 = `https://ereverse01.github.io/폴더/` (예: `.../church/ieum-prayer/`)
 - `404.html`: 예전 주소(`/앱이름/`)로 들어오면 분류 폴더 주소로 넘겨줌. 앱을 옮기면 이 파일의 표도 고칠 것.

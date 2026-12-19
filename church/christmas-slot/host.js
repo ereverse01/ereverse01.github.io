@@ -1,7 +1,7 @@
-// 산타의 질문 슬롯머신 — TV(아이패드) 진행 화면
-import { DEFAULT_NAMES, ABSENT_SEATS, LIGHT, HEAVY, HEAVY_PLAN, QUIZZES, SCORE, DEFAULT_SCHEDULE } from './data.js?v=20261219i';
-import { ICONS, PRAISE_ICONS, injectIcons, icon } from './icons.js?v=20261219i';
-import { connect, parseDb, defaultDb } from './net.js?v=20261219i';
+// 은혜 잭팟 대잔치 (질문 슬롯머신) — TV(아이패드) 진행 화면
+import { DEFAULT_NAMES, ABSENT_SEATS, LIGHT, HEAVY, HEAVY_PLAN, QUIZZES, SCORE, DEFAULT_SCHEDULE } from './data.js?v=20261219j';
+import { ICONS, PRAISE_ICONS, injectIcons, icon } from './icons.js?v=20261219j';
+import { connect, parseDb, defaultDb } from './net.js?v=20261219j';
 
 const KEY = 'xmas-slot-host-v1';
 const $ = s => document.querySelector(s);
@@ -327,7 +327,7 @@ function renderSetup() {
       <select data-i="${i}" data-k="e"><option value="">—</option>${Object.entries(EV).map(([k, v]) => `<option value="${k}"${s.e === k ? ' selected' : ''}>${v}</option>`).join('')}</select></td>`;
   const rounds = Math.ceil(TOTAL() / PER);
   app.innerHTML = `<div class="page">
-    <h1>🎰 산타의 질문 슬롯머신</h1>
+    <h1>🎰 은혜 잭팟 대잔치</h1>
     <p class="sub">목장 크리스마스 나눔 · 진행자 설정</p>
     <div class="box"><h2>🎅 참가자 (앉은 순서대로, 두 사람씩 부부)</h2>
       <div class="couples">${[0, 1, 2, 3].map(c => `<div class="couple"><b>${c + 1}번째 부부</b>
@@ -413,7 +413,7 @@ function renderSetup() {
 
 // ------------------------------------------------------------ 2. 입장 화면 (QR)
 async function renderLobby() {
-  app.innerHTML = `<div class="page"><h1>📱 휴대폰으로 QR을 찍어 들어오세요</h1><p class="sub" id="lnote">연결 중…</p>
+  app.innerHTML = `<div class="page"><h1 class="gname">🎰 은혜 잭팟 대잔치</h1><h1>📱 휴대폰으로 QR을 찍어 들어오세요</h1><p class="sub" id="lnote">연결 중…</p>
     <div class="lobby"><div><div class="qr" id="qr"></div><div class="url" id="url"></div></div>
     <div><div class="joined" id="joined"></div>
     <div class="actions"><button class="big green" id="start">${S.turn || S.again ? '게임으로 돌아가기 ▶' : '🎄 게임 시작'}</button></div>
@@ -456,7 +456,7 @@ function renderPlay() {
     <main class="center">
       <div class="machine" id="machine"><div class="lights">${dots}</div>
         <div class="hat">${icon('hat')}</div>
-        <div class="title">★ 산타의 질문 슬롯머신 ★</div>
+        <div class="title">★ 은혜 잭팟 대잔치 ★</div>
         <div class="reels">${S.reels.map(r => `<div class="reel"><div class="strip"><div class="cell">${icon(r)}</div></div></div>`).join('')}</div>
         <div class="lever" id="lever"><div class="ball"></div><div class="stick"></div></div>
       </div>
