@@ -1,7 +1,7 @@
 // 은혜 잭팟 대잔치 (질문 슬롯머신) — TV(아이패드) 진행 화면
-import { DEFAULT_NAMES, ABSENT_SEATS, LIGHT, HEAVY, HEAVY_PLAN, QUIZZES, SCORE, DEFAULT_SCHEDULE } from './data.js?v=20261219m';
-import { ICONS, PRAISE_ICONS, injectIcons, icon } from './icons.js?v=20261219m';
-import { connect, parseDb, defaultDb } from './net.js?v=20261219m';
+import { DEFAULT_NAMES, ABSENT_SEATS, LIGHT, HEAVY, HEAVY_PLAN, QUIZZES, SCORE, DEFAULT_SCHEDULE } from './data.js?v=20261219n';
+import { ICONS, PRAISE_ICONS, injectIcons, icon } from './icons.js?v=20261219n';
+import { connect, parseDb, defaultDb } from './net.js?v=20261219n';
 
 const KEY = 'xmas-slot-host-v1';
 const $ = s => document.querySelector(s);
@@ -67,12 +67,22 @@ let S = (() => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { r
 const OLD_NAMES = [Array.from({ length: 8 }, (_, i) => `${i + 1}번`), ['성찬', '민영', '희원', '원빈', '진원', '이레', '상희', '석우']];
 if (OLD_NAMES.some(o => S.names.every((n, i) => n === o[i]))) S.names = [...DEFAULT_NAMES];
 // 쓸 수 있는 문제가 바뀌면(정답 입력 등) 이미 낸 문제는 그대로 두고 남은 순서만 다시 짠다
+const quizSlots = () => (S.schedule || DEFAULT_SCHEDULE).filter(x => x.e === 'quiz').length || 10;
+// 꼭 나와야 하는 문제(must)가 이번 게임 퀴즈 칸 안에 다 들어 있는지
+const mustInPlace = () => {
+  const head = S.quizOrder.slice(0, quizSlots());
+  return readyIdx().filter(i => QUIZZES[i].must).every(i => head.includes(i));
+};
 function refreshQuizOrder() {
-  const ok = Array.isArray(S.quizOrder) && S.quizOrder.length === readyIdx().length && !S.quizOrder.some(i => !QUIZZES[i] || !quizReady(QUIZZES[i]));
+  const ok = Array.isArray(S.quizOrder) && S.quizOrder.length === readyIdx().length && !S.quizOrder.some(i => !QUIZZES[i] || !quizReady(QUIZZES[i])) && mustInPlace();
   if (ok) return;
-  const used = (S.quizOrder || []).slice(0, S.quizIdx || 0);
-  const next = shuffledQuizzes(S.schedule).filter(i => !used.includes(i));
-  S.quizOrder = [...used, ...next];
+  const used = (S.quizOrder || []).slice(0, S.quizIdx || 0).filter(i => QUIZZES[i]);
+  // 남은 퀴즈 칸에 아직 안 낸 must 문제를 먼저 넣고, 남는 칸만 랜덤 객관식으로 채운다
+  const sh = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const left = readyIdx().filter(i => !used.includes(i));
+  const must = sh(left.filter(i => QUIZZES[i].must)), rest = sh(left.filter(i => !QUIZZES[i].must));
+  const k = Math.max(0, quizSlots() - used.length - must.length);
+  S.quizOrder = [...used, ...sh([...must, ...rest.slice(0, k)]), ...rest.slice(k)];
 }
 // 참석 인원이 바뀐 새 순서표로 갈아 끼우기 (예전 8명 순서표가 저장돼 있으면)
 if (S.schedVer !== 2) { S.schedule = clone(DEFAULT_SCHEDULE); S.schedVer = 2; if (S.turn >= S.schedule.length) { S.turn = 0; S.again = false; S.step = 'ready'; } }
@@ -344,6 +354,7 @@ function renderSetup() {
         <button class="ghost" id="mtest">▶ 미리 듣기</button><button class="ghost" id="mclear">오르골로 되돌리기</button></div>
       <p class="help">아이패드의 '파일' 앱에 받아 둔 캐럴 MP3를 고르면 이 아이패드에 저장돼서 다음에도 그대로 나와요. 여러 곡을 고르면 차례로 이어서 틀어요.</p></div>
     <div class="box"><h2>✍️ 서술형 퀴즈 정답 <small style="font-weight:400;color:#c9d3f2">(이 아이패드에만 저장)</small></h2>
+      <p class="help" id="quizMix" style="font-size:15px;color:#ffe9a8"></p>
       <details><summary style="cursor:pointer">정답 보기 · 고치기 <span id="ansSum"></span></summary>
       <div style="margin-top:10px">오늘 참석하지 않은 목원 (띄어쓰기나 쉼표로 구분)</div>
       <div class="row" style="margin:6px 0 10px"><span>정답 링크 붙여넣기</span><input id="ansLink" type="password" autocomplete="off" placeholder="받은 링크를 여기에 붙여넣기" style="flex:1;min-width:200px"></div>
@@ -385,7 +396,12 @@ function renderSetup() {
   };
   $('#mtest').onclick = () => { audio(); if ($('#mtest').dataset.on) { bgm.stop(); delete $('#mtest').dataset.on; $('#mtest').textContent = '▶ 미리 듣기'; } else { musicOn = true; bgm.start(); $('#mtest').dataset.on = 1; $('#mtest').textContent = '■ 멈추기'; } };
   $('#mclear').onclick = async () => { await musicStore.clear(); await loadMusic(); toast('내장 오르골로 되돌렸어요'); };
-  const ansSum = () => { $('#ansSum').textContent = `· 목원 ${(ANS.absent || []).length}명, 목사님 ${ANS.pastor ? '✓' : '✗'}, 사모님 ${ANS.wife ? '✓' : '✗'}`; };
+  const ansSum = () => {
+    $('#ansSum').textContent = `· 목원 ${(ANS.absent || []).length}명, 목사님 ${ANS.pastor ? '✓' : '✗'}, 사모님 ${ANS.wife ? '✓' : '✗'}`;
+    const mine = QUIZZES.filter(q => q.must).length, ready = readyIdx().filter(i => QUIZZES[i].must).length, slots = quizSlots();
+    const el = $('#quizMix'); if (el) el.innerHTML = `이번 게임 퀴즈 ${slots}번 = 직접 낸 문제 ${Math.min(ready, slots)}개 + 랜덤 객관식 ${Math.max(0, slots - ready)}개`
+      + (ready < mine ? ` <b style="color:#ff9b9b">· 정답이 비어 있는 서술형 ${mine - ready}개는 빠져요 (위 정답 링크를 붙여넣어 주세요)</b>` : '');
+  };
   ansSum();
   const saveAns = () => {
     ANS = { absent: $('#ansAbsent').value.split(/[\s,]+/).map(x => x.trim()).filter(Boolean), pastor: $('#ansPastor').value.trim(), wife: $('#ansWife').value.trim() };
