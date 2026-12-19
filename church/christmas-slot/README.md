@@ -20,3 +20,9 @@
 ```json
 { "rules": { "rooms": { ".read": true, ".write": true } } }
 ```
+
+## 배경음악
+
+- 기본은 내장 오르골(고요한 밤). TV 설정 화면 → 배경음악 → MP3 파일 고르기로 바꾸면 그 아이패드에 저장된다.
+- 모든 기기에서 같은 곡을 쓰려면 `music/` 폴더에 파일을 넣고 `music/list.json`에 파일 이름을 적는다. 예: `["silent-night.mp3", "joy.mp3"]`
+- 저작권 걱정 없는 곡만 넣을 것 (예: Pixabay Music, YouTube 오디오 보관함의 무료 곡).

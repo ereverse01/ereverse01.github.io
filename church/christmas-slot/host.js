@@ -27,13 +27,16 @@ function fresh(prev) {
     turn: 0, again: false, step: 'ready', override: '',
     reels: ['tree', 'gift', 'bell'],
     usedLight: [], usedHeavy: [], heavyGot: {}, heavyIdx: {},
-    quizIdx: 0, scores: {}, card: null, quiz: null, praiseIdx: 0, history: [],
+    quizIdx: 0, quizOrder: shuffledQuizzes(), scores: {}, card: null, quiz: null, praiseIdx: 0, history: [],
   };
 }
+function shuffledQuizzes() { const a = QUIZZES.map((_, i) => i); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 let S = (() => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } })() || fresh();
 // 저장된 이름이 예전 기본값 그대로면 지금 정해 둔 이름으로 바꾼다
 const OLD_NAMES = [Array.from({ length: 8 }, (_, i) => `${i + 1}번`), ['성찬', '민영', '희원', '원빈', '진원', '이레', '상희', '석우']];
 if (OLD_NAMES.some(o => S.names.every((n, i) => n === o[i]))) S.names = [...DEFAULT_NAMES];
+if (!Array.isArray(S.quizOrder) || S.quizOrder.length !== QUIZZES.length) S.quizOrder = shuffledQuizzes();
+const quizAt = n => QUIZZES[S.quizOrder[n % S.quizOrder.length]];
 if (!S.db && !LOCAL) S.db = defaultDb(); // 저장된 주소가 비어 있으면 기본 주소 사용
 const save = () => localStorage.setItem(KEY, JSON.stringify(S));
 
@@ -143,17 +146,68 @@ const bgm = (() => {
       idx++;
     }
   }
+  // ---- MP3 파일 모드: 설정 화면에서 고른 파일(아이패드에 저장) 또는 music/ 폴더의 파일
+  let el = null, srcNode = null, tracks = [], ti = 0, url = null, playing = false;
+  const LEVEL = { box: .8, file: .55 };
+  const level = () => (tracks.length ? LEVEL.file : LEVEL.box);
+  function playTrack() {
+    if (!tracks.length) return;
+    const t = tracks[ti % tracks.length];
+    if (url) URL.revokeObjectURL(url);
+    url = t.blob ? URL.createObjectURL(t.blob) : null;
+    el.src = url || t.src;
+    el.play().catch(e => console.warn('music', e));
+  }
+  function startFile() {
+    if (!el) {
+      el = new Audio(); el.preload = 'auto'; el.setAttribute('playsinline', '');
+      el.addEventListener('ended', () => { ti = (ti + 1) % tracks.length; playTrack(); });
+      try { srcNode = ac.createMediaElementSource(el); srcNode.connect(bgmOut); } catch (e) { console.warn(e); }
+    }
+    ti = Math.floor(Math.random() * tracks.length);
+    playTrack();
+  }
   return {
+    setTracks(list) { const was = playing; this.stop(); tracks = list || []; if (was) this.start(); },
+    get mode() { return tracks.length ? 'file' : 'box'; },
     start() {
-      if (!musicOn || timer || !audio()) return;
-      loopStart = ac.currentTime + .3; idx = 0; round = 0;
-      bgmOut.gain.cancelScheduledValues(ac.currentTime); bgmOut.gain.setTargetAtTime(.8, ac.currentTime, .5);
-      timer = setInterval(schedule, 250); schedule();
+      if (!musicOn || playing || !audio()) return;
+      playing = true;
+      bgmOut.gain.cancelScheduledValues(ac.currentTime); bgmOut.gain.setTargetAtTime(level(), ac.currentTime, .5);
+      if (tracks.length) startFile();
+      else { loopStart = ac.currentTime + .3; idx = 0; round = 0; timer = setInterval(schedule, 250); schedule(); }
     },
-    stop() { if (!timer) return; clearInterval(timer); timer = null; if (bgmOut) bgmOut.gain.setTargetAtTime(0, ac.currentTime, .2); },
-    duck(on) { if (bgmOut && timer) bgmOut.gain.setTargetAtTime(on ? .15 : .8, ac.currentTime, on ? .08 : .8); },
+    stop() {
+      if (!playing) return; playing = false;
+      clearInterval(timer); timer = null; if (el) el.pause();
+      if (bgmOut) bgmOut.gain.setTargetAtTime(0, ac.currentTime, .2);
+    },
+    duck(on) { if (bgmOut && playing) bgmOut.gain.setTargetAtTime(on ? level() * .2 : level(), ac.currentTime, on ? .08 : .8); },
   };
 })();
+
+// ---- 배경음악 파일 저장 (아이패드 브라우저 안의 IndexedDB)
+const musicStore = (() => {
+  const open = () => new Promise((res, rej) => { const r = indexedDB.open('xmas-slot', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  const tx = async (mode, fn) => { const db = await open(); return new Promise((res, rej) => { const t = db.transaction('kv', mode); const st = t.objectStore('kv'); const out = fn(st); t.oncomplete = () => res(out.result); t.onerror = () => rej(t.error); }); };
+  return {
+    get: () => tx('readonly', st => st.get('music')).catch(() => null),
+    set: list => tx('readwrite', st => st.put(list, 'music')),
+    clear: () => tx('readwrite', st => st.delete('music')),
+  };
+})();
+let musicInfo = '내장 오르골 (고요한 밤)';
+async function loadMusic() {
+  let list = (await musicStore.get()) || [];
+  if (!list.length) {
+    // 저장소 music/ 폴더에 넣어 둔 파일 (music/list.json에 파일 이름 목록)
+    try { const r = await fetch('music/list.json', { cache: 'no-cache' }); if (r.ok) list = (await r.json()).map(n => ({ name: n, src: 'music/' + encodeURIComponent(n) })); } catch {}
+  }
+  bgm.setTracks(list);
+  musicInfo = list.length ? `MP3 ${list.length}곡: ${list.map(t => t.name.replace(/\.[^.]+$/, '')).join(', ')}` : '내장 오르골 (고요한 밤)';
+  const el = document.getElementById('musicInfo'); if (el) el.textContent = musicInfo;
+}
+loadMusic();
 
 // 슬롯이 도는 동안 '띠리리리리' 소리
 const spinSound = (() => {
@@ -221,6 +275,11 @@ function renderSetup() {
       <textarea id="db" rows="2" placeholder="https://프로젝트이름-default-rtdb.firebaseio.com">${esc(S.db)}</textarea>
       <div class="status" id="dbst"></div>
       <p class="help">Firebase 콘솔 → Realtime Database 화면 맨 위에 있는 주소를 붙여 넣으세요. 설정 코드 덩어리를 통째로 붙여 넣어도 주소만 찾아 써요. 비워 두면 퀴즈를 TV에서만 보고 휴대폰 제출 없이 진행해요.</p></div>
+    <div class="box"><h2>🎵 배경음악</h2>
+      <div class="status">지금: <b id="musicInfo">${esc(musicInfo)}</b></div>
+      <div class="row" style="margin-top:10px"><label class="ghost" style="cursor:pointer">📂 MP3 파일 고르기 (여러 곡 가능)<input id="mfile" type="file" accept="audio/*,.mp3,.m4a" multiple style="display:none"></label>
+        <button class="ghost" id="mtest">▶ 미리 듣기</button><button class="ghost" id="mclear">오르골로 되돌리기</button></div>
+      <p class="help">아이패드의 '파일' 앱에 받아 둔 캐럴 MP3를 고르면 이 아이패드에 저장돼서 다음에도 그대로 나와요. 여러 곡을 고르면 차례로 이어서 틀어요.</p></div>
     <div class="box"><h2>🎄 퀴즈</h2>
       <div class="row">제한 시간 <input id="sec" type="number" min="5" max="60" value="${S.quizSec}" style="width:90px"> 초</div>
       <p class="help">점수: 맞히면 ${SCORE.correct}점, 맞힌 사람 중 가장 빠른 1·2·3등은 +${SCORE.bonus.join(', +')}점. 부부 두 사람 점수를 합쳐 부부 점수가 돼요.</p></div>
@@ -247,10 +306,18 @@ function renderSetup() {
   app.querySelectorAll('select[data-i]').forEach(el => el.onchange = () => { S.schedule[+el.dataset.i][el.dataset.k] = el.value; save(); count(); });
   $('#db').oninput = () => { dbst(); };
   $('#db').onchange = () => { const u = parseDb($('#db').value); if (u !== S.db) { S.db = u; net = null; save(); } };
+  $('#mfile').onchange = async e => {
+    const files = [...e.target.files]; if (!files.length) return;
+    $('#musicInfo').textContent = '저장 중…';
+    try { await musicStore.set(files.map(f => ({ name: f.name, blob: f }))); } catch (err) { alert('파일을 저장하지 못했어요: ' + err); }
+    await loadMusic(); toast('배경음악을 바꿨어요');
+  };
+  $('#mtest').onclick = () => { audio(); if ($('#mtest').dataset.on) { bgm.stop(); delete $('#mtest').dataset.on; $('#mtest').textContent = '▶ 미리 듣기'; } else { musicOn = true; bgm.start(); $('#mtest').dataset.on = 1; $('#mtest').textContent = '■ 멈추기'; } };
+  $('#mclear').onclick = async () => { await musicStore.clear(); await loadMusic(); toast('내장 오르골로 되돌렸어요'); };
   $('#sec').onchange = () => { S.quizSec = Math.min(60, Math.max(5, +$('#sec').value || 15)); save(); };
   $('#resetSched').onclick = () => { if (confirm('순서표를 처음 정한 기본값으로 되돌릴까요?')) { S.schedule = clone(DEFAULT_SCHEDULE); save(); renderSetup(); } };
-  $('#go').onclick = () => { $('#db').onchange(); S.phase = 'lobby'; save(); render(); };
-  if ($('#resume')) $('#resume').onclick = () => { $('#db').onchange(); S.phase = 'play'; save(); render(); };
+  $('#go').onclick = () => { bgm.stop(); $('#db').onchange(); S.phase = 'lobby'; save(); render(); };
+  if ($('#resume')) $('#resume').onclick = () => { bgm.stop(); $('#db').onchange(); S.phase = 'play'; save(); render(); };
   if ($('#restart')) $('#restart').onclick = () => { if (confirm('점수와 진행 상황을 모두 지우고 처음부터 시작할까요?\n(이름·순서표·연결 주소는 그대로예요)')) { S = fresh(S); net = null; save(); render(); } };
 }
 
@@ -465,7 +532,7 @@ function showEvent() {
       <button class="big" id="ok">선물 골랐어요! ${esc(name(p))} 님 한 번 더 ▶</button></div>`);
     $('#ok').onclick = afterEvent;
   } else if (S.event === 'quiz') {
-    const qz = QUIZZES[S.quizIdx % QUIZZES.length];
+    const qz = quizAt(S.quizIdx);
     overlay(`<div class="ev"><div class="icons">${icon('tree')}${icon('tree')}${icon('tree')}</div>
       <h1>QUIZ TIME</h1><p>${S.quizIdx + 1}번째 퀴즈 · 모두 휴대폰을 준비하세요!<br><span style="font-size:.6em;color:#ffe9a8">${qz.choices.length === 2 ? 'O / X 문제' : '4지선다'} · 제한 시간 ${S.quizSec}초</span></p>
       <button class="big" id="open">문제 열기 ▶</button></div>`);
@@ -504,7 +571,7 @@ function showPraise() {
 // ---- 퀴즈
 let quizTimer = null, quizAnswers = {}, unsubAns = null;
 async function openQuiz() {
-  const n = S.quizIdx, qz = QUIZZES[n % QUIZZES.length];
+  const n = S.quizIdx, qz = quizAt(n);
   const id = `q${n}-${Date.now().toString(36)}`;
   S.quiz = { id, n, startedAt: null };
   S.step = 'quiz-open'; save();
@@ -550,7 +617,7 @@ async function closeQuiz() {
   if (S.step !== 'quiz-open' || closing) return;
   closing = true;
   clearInterval(quizTimer);
-  const n = S.quiz.n, qz = QUIZZES[n % QUIZZES.length];
+  const n = S.quiz.n, qz = quizAt(n);
   if (net) {
     try {
       await net.update(roomPath('quiz'), { state: 'closed' });
@@ -584,7 +651,7 @@ async function closeQuiz() {
   showReveal();
 }
 function showReveal() {
-  const n = S.quiz.n, qz = QUIZZES[n % QUIZZES.length];
+  const n = S.quiz.n, qz = quizAt(n);
   const rows = S.quiz.rows || [];
   const sorted = [...rows.filter(r => r.ok).sort((a, b) => a.rank - b.rank), ...rows.filter(r => !r.ok && !r.none), ...rows.filter(r => r.none)];
   const medal = r => r.rank === 1 ? '🥇' : r.rank === 2 ? '🥈' : r.rank === 3 ? '🥉' : r.ok ? r.rank + '등' : '';
