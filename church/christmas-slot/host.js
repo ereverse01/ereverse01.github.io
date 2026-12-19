@@ -1,7 +1,7 @@
 // 산타의 질문 슬롯머신 — TV(아이패드) 진행 화면
-import { DEFAULT_NAMES, LIGHT, HEAVY, HEAVY_PLAN, QUIZZES, SCORE, DEFAULT_SCHEDULE } from './data.js';
-import { ICONS, PRAISE_ICONS, injectIcons, icon } from './icons.js';
-import { connect, parseDb, defaultDb } from './net.js';
+import { DEFAULT_NAMES, LIGHT, HEAVY, HEAVY_PLAN, QUIZZES, SCORE, DEFAULT_SCHEDULE } from './data.js?v=20261219b';
+import { ICONS, PRAISE_ICONS, injectIcons, icon } from './icons.js?v=20261219b';
+import { connect, parseDb, defaultDb } from './net.js?v=20261219b';
 
 const KEY = 'xmas-slot-host-v1';
 const $ = s => document.querySelector(s);
@@ -16,14 +16,14 @@ const TOTAL = () => S.schedule.length;
 injectIcons();
 
 // ------------------------------------------------------------ 상태
-function fresh(prev) {
+function fresh(prev, keepRoom) {
   return {
     phase: 'setup',
     names: prev?.names || [...DEFAULT_NAMES],
     db: prev?.db ?? defaultDb(),
     quizSec: prev?.quizSec || 15,
     schedule: prev?.schedule || clone(DEFAULT_SCHEDULE),
-    room: Math.random().toString(36).slice(2, 6).toUpperCase(),
+    room: keepRoom && prev?.room ? prev.room : Math.random().toString(36).slice(2, 6).toUpperCase(),
     turn: 0, again: false, step: 'ready', override: '',
     reels: ['tree', 'gift', 'bell'],
     usedLight: [], usedHeavy: [], heavyGot: {}, heavyIdx: {},
@@ -690,7 +690,8 @@ function menu() {
     <button id="m-back">◀ 이전 차례로 돌아가기</button>
     <button id="m-skip">▶ 이 차례 건너뛰기</button>
     <button id="m-qr">📱 휴대폰 입장 QR 다시 보기</button>
-    <button id="m-set">📋 설정 · 순서표 보기</button>
+    <button id="m-set">📋 설정 · 순서표 · 배경음악</button>
+    <button id="m-reset">🔄 처음부터 다시 (점수 지우기)</button>
     <button id="m-close" style="background:#2f9e5b">닫기</button>
     <div class="tip">키보드 단축키 (블루투스 키보드가 있을 때): 스페이스 = 돌리기·다음, Q = 이번 판 퀴즈 예약, C = 칭찬 예약, S = 선물 예약, X = 예약 취소</div></div>`);
   $('#m-close').onclick = () => { closeOverlay(); render(); };
@@ -698,6 +699,12 @@ function menu() {
   $('#m-skip').onclick = () => { if (S.turn < TOTAL() - 1) { S.turn++; S.again = false; S.step = 'ready'; S.card = null; S.event = null; save(); } closeOverlay(); render(); };
   $('#m-qr').onclick = () => { S.phase = 'lobby'; save(); render(); };
   $('#m-set').onclick = () => { S.phase = 'setup'; save(); render(); };
+  $('#m-reset').onclick = async () => {
+    if (!confirm('점수와 진행을 지우고 1번째 판부터 다시 시작할까요?\n휴대폰 입장과 미리 적은 한마디는 그대로 남아요.')) return;
+    S = fresh(S, true); S.phase = 'play'; save();
+    if (net) { try { await net.update(roomPath(), { scores: null, quiz: null, answers: null }); } catch {} }
+    closeOverlay(); render(); toast('처음부터 다시 시작해요');
+  };
 }
 
 // ---- 키보드
