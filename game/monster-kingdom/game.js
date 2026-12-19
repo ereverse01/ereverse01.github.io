@@ -30,12 +30,12 @@ const TOTAL = ['v', 'n', 'a', 'd'].reduce((s, p) => s + W[p].length, 0);
 const EGG_COST = 50, FUSE_COST = 150, MERGE_N = 5, MAXEGG = 5;
 const TM = { v: 1, n: 1.4, a: 1.9, d: 2.5 }; // 품사가 뒤로 갈수록 강함 (동사 → 명사 → 형용사 → 부사)
 const ARENAS = [
-  { id: 1, n: '속삭이는 초원', ic: '🌾', prep: ['up', 'down', 'in', 'at'], troops: [
-    { n: '초원 순찰대', cnt: 2, k: 1, rar: 0, g: 80, pr: 'bal' }, { n: '초원 기병대', cnt: 3, k: 1.1, rar: 0, g: 110, pr: 'fast' }, { n: '초원 수비군', cnt: 4, k: 1.3, rar: 1, g: 150, pr: 'wall' }] },
-  { id: 2, n: '메아리 협곡', ic: '⛰️', prep: ['on', 'off', 'away', 'back', 'for'], troops: [
-    { n: '협곡 척후병', cnt: 3, k: 1.6, rar: 1, g: 200, pr: 'fast' }, { n: '협곡 궁수대', cnt: 4, k: 1.9, rar: 1, g: 250, pr: 'sniper' }, { n: '협곡 대장군', cnt: 5, k: 1.9, rar: 2, g: 320, pr: 'brute' }] },
-  { id: 3, n: '단어의 성채', ic: '🏰', prep: ['out', 'up', 'down', 'about', 'around', 'with', 'into'], troops: [
-    { n: '성문 경비대', cnt: 4, k: 2.2, rar: 2, g: 380, pr: 'wall' }, { n: '성채 근위대', cnt: 5, k: 2.5, rar: 2, g: 450, pr: 'tank' }, { n: '성주의 친위대', cnt: 6, k: 2.4, rar: 3, g: 600, pr: 'elite' }] }
+  { id: 1, n: '1층 분홍 홀', ic: '🚪', prep: ['up', 'down', 'in', 'at'], troops: [
+    { n: '현관 경비대', cnt: 2, k: 1, rar: 0, g: 80, pr: 'bal' }, { n: '민트 계단방', cnt: 3, k: 1.1, rar: 0, g: 110, pr: 'fast' }, { n: '분홍 응접실', cnt: 4, k: 1.3, rar: 1, g: 150, pr: 'wall' }] },
+  { id: 2, n: '2층 파란 회랑', ic: '🪞', prep: ['on', 'off', 'away', 'back', 'for'], troops: [
+    { n: '파란 회랑', cnt: 3, k: 1.6, rar: 1, g: 200, pr: 'fast' }, { n: '창가 서재', cnt: 4, k: 1.9, rar: 1, g: 250, pr: 'sniper' }, { n: '달빛 무기고', cnt: 5, k: 1.9, rar: 2, g: 320, pr: 'brute' }] },
+  { id: 3, n: '3층 왕좌의 탑', ic: '👑', prep: ['out', 'up', 'down', 'about', 'around', 'with', 'into'], troops: [
+    { n: '수정 갤러리', cnt: 4, k: 2.2, rar: 2, g: 380, pr: 'wall' }, { n: '근위대 대기실', cnt: 5, k: 2.5, rar: 2, g: 450, pr: 'tank' }, { n: '왕좌의 방', cnt: 6, k: 2.4, rar: 3, g: 600, pr: 'elite' }] }
 ];
 const tid = (a, i) => a.id + '-' + i;
 /* 적 부대 성향: 능력치 배율과 공략 힌트 */
@@ -48,7 +48,7 @@ const PROF = {
   tank: { n: '끈기형', g: { atk: .85, hp: 1.7, def: 1.2, spd: .8, foc: .9 }, tip: '오래 버텨요 → 파워 높은 몬스터 여럿으로' },
   elite: { n: '정예', g: { atk: 1.15, hp: 1.15, def: 1.15, spd: 1.15, foc: 1.15 }, tip: '모든 능력이 높아요 → 가장 강한 군대로' }
 };
-const TITLES = [[0, '견습 조련사'], [1, '초원의 영주'], [3, '협곡의 영주'], [6, '성채 공략자'], [9, '워드몬 킹']];
+const TITLES = [[0, '견습 조련사'], [1, '1층 정복자'], [3, '회랑의 영주'], [6, '탑 공략자'], [9, '워드몬 킹']];
 
 /* ---------- 상태 ---------- */
 const KEY = 'wordmon-kingdom-v3'; // 먹이·레벨을 없앤 새 규칙 (예전 저장은 초기화)
@@ -223,7 +223,7 @@ const ADV = { v: 'n', n: 'a', a: 'd', d: 'v' };
 const adv = (a, b) => ADV[a] === b ? 1.3 : ADV[b] === a ? .8 : 1;
 const arenaDone = a => a.troops.every((_, i) => S.cleared[tid(a, i)]);
 const arenaOpen = a => a.id === 1 || arenaDone(ARENAS[a.id - 2]);
-/* 지도 지점: 0..8 (지역 3 × 부대 3), 앞 지점을 정복해야 다음 지점이 열린다 */
+/* 성의 방: 0..8 (층 3 × 방 3), 앞 방을 정복해야 다음 방이 열린다 */
 const NODES = ARENAS.flatMap((a, ai) => a.troops.map((t, i) => ({ a, ai, t, i, k: ai * 3 + i })));
 const nodeDone = k => !!S.cleared[tid(NODES[k].a, NODES[k].i)];
 const nodeOpen = k => k === 0 || nodeDone(k - 1) || nodeDone(k);
@@ -236,21 +236,21 @@ function mapData() {
 }
 function nodeCard(k) {
   const n = NODES[k], st = nodeState(k), en = enemies(n.a, n.i), ep = en.reduce((s, m) => s + power(m), 0), ap = armyPower(), here = (S.at ?? -1) === k;
-  return `<div class="card nodecard ${st}"><div class="row sp"><div><span class="dim">${n.a.ic} ${n.a.n} · ${k + 1}번 지점</span><div class="big"><b>${n.t.n}</b> <span style="color:var(--gold)">${'★'.repeat(n.i + 1)}</span></div></div>
+  return `<div class="card nodecard ${st}"><div class="row sp"><div><span class="dim">${n.a.ic} ${n.a.n} · ${k + 1}번 방</span><div class="big"><b>${n.t.n}</b> <span style="color:var(--gold)">${'★'.repeat(n.i + 1)}</span></div></div>
     <div class="nst">${st === 'done' ? '🚩 정복' : st === 'open' ? '⚔️ 공격 가능' : '🔒 잠김'}</div></div>
     <div class="row" style="gap:6px;margin:6px 0 8px;flex-wrap:wrap">${en.map(m => `<img class="ethumb" src="${thumb3d(m)}" alt="${m.w}">`).join('')}</div>
     <div class="dim">적 병력 ${n.t.cnt} · 전투력 <b style="color:var(--ink)">${ep}</b> · 내 군대 <b style="color:var(--ink)">${ap}</b></div>
     <div class="dim" style="margin-top:3px"><span class="ptag">${PROF[n.t.pr || 'bal'].n}</span> ${PROF[n.t.pr || 'bal'].tip}</div>
     <div class="dim">${st === 'done' ? '재도전 보상 🪙' + Math.round(n.t.g * .3) : '정복 보상 🪙' + n.t.g + ' + 전치사 아이템'}</div>
-    ${st === 'lock' ? `<div class="lockbox"><b>🔒 왜 잠겨 있나요?</b><div>지점은 길을 따라 <b>순서대로</b> 정복해요. 바로 앞의 <b>${NODES[k - 1].t.n}</b>를 아직 이기지 못했어요.</div>
-      <b>🔓 여는 방법</b><ol><li>지금 공격할 수 있는 <b>${NODES[nextNode()].t.n}</b>(${nextNode() + 1}번)부터 이겨요.</li><li>이길 때마다 다음 지점이 하나씩 열려요. ${k + 1}번까지 <b>${k - nextNode()}번</b> 더 이기면 열려요.</li><li>지면 알을 더 뽑고 합체해서 능력치를 키운 뒤 다시 도전해요.</li></ol></div>
+    ${st === 'lock' ? `<div class="lockbox"><b>🔒 왜 잠겨 있나요?</b><div>성은 방을 <b>하나씩 순서대로</b> 함락해요. 층 끝 계단을 올라 윗층으로 가요. 바로 앞의 <b>${NODES[k - 1].t.n}</b>를 아직 이기지 못했어요.</div>
+      <b>🔓 여는 방법</b><ol><li>지금 공격할 수 있는 <b>${NODES[nextNode()].t.n}</b>(${nextNode() + 1}번)부터 이겨요.</li><li>이길 때마다 다음 방이 하나씩 열려요. ${k + 1}번까지 <b>${k - nextNode()}번</b> 더 이기면 열려요.</li><li>지면 알을 더 뽑고 합체해서 능력치를 키운 뒤 다시 도전해요.</li></ol></div>
       <button class="btn" style="width:100%;margin-top:8px" data-act="gonode" data-k="${nextNode()}">⚔️ 지금 공격할 곳(${NODES[nextNode()].t.n})으로</button>`
       : `<button class="btn" style="width:100%;margin-top:8px" data-act="sortie" data-a="${n.ai}" data-i="${n.i}">${here ? '' : '🚶 이동해서 '}${st === 'done' ? '재도전' : '공격!'}</button>`}</div>`;
 }
 /* 지도 위에 늘 보이는 짧은 공격 막대 */
 function nodeBar(k) {
   const n = NODES[k], st = nodeState(k), here = (S.at ?? -1) === k;
-  return `<div class="nodebar ${st}"><div class="nbtxt"><small>${k + 1}번 지점 · ${st === 'done' ? '🚩 정복함' : st === 'open' ? '⚔️ 공격 가능' : '🔒 잠김'}</small><b>${n.t.n} <span>${'★'.repeat(n.i + 1)}</span></b></div>
+  return `<div class="nodebar ${st}"><div class="nbtxt"><small>${k + 1}번 방 · ${st === 'done' ? '🚩 정복함' : st === 'open' ? '⚔️ 공격 가능' : '🔒 잠김'}</small><b>${n.t.n} <span>${'★'.repeat(n.i + 1)}</span></b></div>
     ${st === 'lock' ? `<button class="btn sm sec" data-act="gonode" data-k="${nextNode()}">공격할 곳으로</button>` : `<button class="btn" data-act="sortie" data-a="${n.ai}" data-i="${n.i}">${here ? '⚔️ ' : '🚶 이동해서 '}${st === 'done' ? '재도전' : '공격!'}</button>`}</div>`;
 }
 function pickNode(k) { ui.node = k; stage.mapSelect(k); const c = $('#nodecard'); if (c) c.innerHTML = nodeCard(k); const nb = $('#nodebar'); if (nb) nb.innerHTML = nodeBar(k); if (nodeState(k) === 'lock') toast(`🔒 ${NODES[nextNode()].t.n}부터 차례로 이기면 열려요`); }
@@ -457,7 +457,7 @@ const VIEWS = {
   war() {
     const am = armyMons(), done = NODES.filter(n => nodeDone(n.k)).length;
     return `<div class="card row sp warbar"><div><b>⚔️ ${armyPower()}</b> <span class="dim">내 군대 ${am.length}/${slots()}</span><div class="armyrow">${am.map(m => `<img src="${thumb3d(m)}" alt="${m.w}" data-act="mon" data-id="${m.id}">`).join('') || '<span class="dim">편성 버튼으로 몬스터를 골라요</span>'}</div></div><button class="btn sm" data-act="armyedit">편성</button></div>
-    <div class="maprule"><b>🗺️ 정복 ${done}/${NODES.length}</b><span>⚔️ 빨간 깃발만 공격 · 🔒 앞 지점을 이기면 다음이 열려요</span><small>지도를 위아래로 밀어 보고, 지점을 눌러 정보를 봐요</small></div>
+    <div class="maprule"><b>🏰 함락 ${done}/${NODES.length}방</b><span>⚔️ 빨간 방만 공격 · 🔒 앞 방을 이기면 다음 방이 열려요 · 층 끝 계단으로 윗층!</span><small>성을 끌어서 돌려 보고, 방을 눌러 정보를 봐요</small></div>
     <div id="nodebar">${nodeBar(ui.node ?? nextNode())}</div>
     <div class="window map" id="map"></div>
     <div id="nodecard">${nodeCard(ui.node ?? nextNode())}</div>
@@ -520,7 +520,7 @@ const TUT = [
   { t: '군대를 편성해요', sel: () => '[data-act="armyedit"]', done: () => !modalHidden() },
   { t: '방금 합체한 몬스터를 골라요', sel: () => `#modal [data-act="toggle"][data-id="${phraseId()}"]`, done: () => S.army.length > 0 },
   { t: '완료를 눌러요', sel: closeSel, done: modalHidden },
-  { t: '🗺️ 지도에서 첫 지점을 공격해요! 군대가 길을 따라 이동해요.', sel: () => '[data-act="sortie"]', done: () => !modalHidden() },
+  { t: '🏰 성의 첫 방을 공격해요! 군대가 성 안으로 이동해요.', sel: () => '[data-act="sortie"]', done: () => !modalHidden() },
   { t: '출전!', sel: () => '#modal [data-act="go"]', done: () => !$('#battle').hidden },
   { t: '👑 가장 센 몬스터가 대장! 화면을 끌어서 적에게 다가가면 무기를 휘둘러요. 위험하면 끌어서 도망쳐요!', sel: () => null, done: () => !!$('#bclose') },
   { t: '승리! 돌아가요', sel: () => '#bclose', done: () => $('#battle').hidden }

@@ -388,3 +388,4 @@ h2{font-size:19px}
 .bmini .tl{position:absolute;left:0;right:0;bottom:-17px;text-align:center;font-size:10px;font-weight:800;color:#fff;text-shadow:0 1px 2px #000}
 .bmini i{position:absolute;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:#7df0a8}
 .bmini i.e{background:#ff5a7a}.bmini i.L{width:9px;height:9px;margin:-4.5px 0 0 -4.5px;background:#ffe27a;box-shadow:0 0 6px #ffe27a}
+.barrow[hidden],.joy[hidden]{display:none}
