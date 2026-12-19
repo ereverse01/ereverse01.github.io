@@ -1,7 +1,7 @@
 // 산타의 질문 슬롯머신 — TV(아이패드) 진행 화면
-import { DEFAULT_NAMES, ABSENT_SEATS, LIGHT, HEAVY, HEAVY_PLAN, QUIZZES, SCORE, DEFAULT_SCHEDULE } from './data.js?v=20261219f';
-import { ICONS, PRAISE_ICONS, injectIcons, icon } from './icons.js?v=20261219f';
-import { connect, parseDb, defaultDb } from './net.js?v=20261219f';
+import { DEFAULT_NAMES, ABSENT_SEATS, LIGHT, HEAVY, HEAVY_PLAN, QUIZZES, SCORE, DEFAULT_SCHEDULE } from './data.js?v=20261219g';
+import { ICONS, PRAISE_ICONS, injectIcons, icon } from './icons.js?v=20261219g';
+import { connect, parseDb, defaultDb } from './net.js?v=20261219g';
 
 const KEY = 'xmas-slot-host-v1';
 const $ = s => document.querySelector(s);
@@ -95,7 +95,8 @@ const isAbsent = i => ABSENT_SEATS.includes(i);
 const ACTIVE = [0, 1, 2, 3, 4, 5, 6, 7].filter(i => !isAbsent(i));
 const PER = ACTIVE.length; // 한 바퀴 판 수
 const mateOf = i => i ^ 1;
-const PROXIED = ABSENT_SEATS.filter(i => !isAbsent(mateOf(i))); // 서술형을 배우자가 대신 답하는 자리
+// 퀴즈는 개인전이라 못 온 사람 몫을 대신 답하지 않는다 (대신 답하게 하려면 아래 [] 를 ABSENT_SEATS.filter(i => !isAbsent(mateOf(i))) 로)
+const PROXIED = [];
 const rowName = i => (isAbsent(i) ? `${name(i)} (${name(mateOf(i))} 대신)` : name(i));
 const coupleName = c => [c * 2, c * 2 + 1].filter(i => !isAbsent(i)).map(name).join(' · ');
 const coupleScore = c => (S.scores[pid(c * 2)] || 0) + (S.scores[pid(c * 2 + 1)] || 0);
@@ -324,7 +325,7 @@ function renderSetup() {
       <div class="couples">${[0, 1, 2, 3].map(c => `<div class="couple"><b>${c + 1}번째 부부</b>
         <input data-n="${c * 2}" value="${esc(S.names[c * 2])}" placeholder="${c * 2 + 1}번">
         <input data-n="${c * 2 + 1}" value="${esc(S.names[c * 2 + 1])}" placeholder="${c * 2 + 2}번"></div>`).join('')}</div>
-      <p class="help">순서표의 1번~8번이 이 순서예요. 퀴즈 점수는 부부 두 사람 점수를 합쳐서 매겨요. 오늘 못 오는 사람(1번)은 순서에서 빠지고, 서술형 퀴즈만 배우자가 대신 한 번 더 답해요.</p></div>
+      <p class="help">순서표의 1번~8번이 이 순서예요. 퀴즈는 개인전이고, 맨 마지막 시상식에서만 부부 점수를 합쳐 1위를 발표해요. 오늘 못 오는 사람(1번)은 순서에서 빠지고, 그 배우자는 혼자 점수로 계산해요.</p></div>
     <div class="box"><h2>📱 휴대폰 연결 (Firebase)</h2>
       <textarea id="db" rows="2" placeholder="https://프로젝트이름-default-rtdb.firebaseio.com">${esc(S.db)}</textarea>
       <div class="status" id="dbst"></div>
@@ -474,8 +475,10 @@ function drawTop() {
 }
 function drawBoard() {
   const el = $('#board'); if (!el) return;
-  const best = Math.max(...[0, 1, 2, 3].map(coupleScore));
-  el.innerHTML = [0, 1, 2, 3].map(c => `<div class="team ${best > 0 && coupleScore(c) === best ? 'lead' : ''}"><div class="n">${esc(coupleName(c))}</div><div class="s">⭐ ${coupleScore(c)}</div></div>`).join('');
+  // 게임 중에는 개인 점수만 (부부 합산은 마지막 시상식에서 공개)
+  const sc = i => S.scores[pid(i)] || 0;
+  const best = Math.max(...ACTIVE.map(sc));
+  el.innerHTML = ACTIVE.map(i => `<div class="team ${best > 0 && sc(i) === best ? 'lead' : ''}"><div class="n">${esc(name(i))}</div><div class="s">⭐ ${sc(i)}</div></div>`).join('');
 }
 function overlay(html) { const o = $('#overlay'); o.innerHTML = html; o.classList.remove('hidden'); return o; }
 function closeOverlay() { const o = $('#overlay'); if (o) { o.classList.add('hidden'); o.innerHTML = ''; } }
@@ -749,31 +752,31 @@ function showReveal() {
 // ---- 마무리
 function showEnd() {
   if (net) net.update(roomPath('quiz'), { state: 'end' }).catch(() => {});
-  const cs = [0, 1, 2, 3].map(c => ({ c, s: coupleScore(c) }));
-  cs.forEach(x => (x.rank = 1 + cs.filter(y => y.s > x.s).length));
-  // 낮은 순위부터 한 단계씩 공개 (같은 점수는 함께)
-  const ranks = [...new Set(cs.map(x => x.rank))].sort((a, b) => b - a);
+  // 퀴즈는 개인전, 시상은 마지막에 부부 합산 1위만 (혼자 온 사람은 혼자 점수로)
+  const cs = [0, 1, 2, 3].map(c => ({ c, s: coupleScore(c) })).filter(x => coupleName(x.c));
+  const bestC = Math.max(...cs.map(x => x.s));
+  const tops = cs.filter(x => x.s === bestC);
+  const people = ACTIVE.map(i => ({ i, s: S.scores[pid(i)] || 0 }));
+  people.forEach(x => (x.rank = 1 + people.filter(y => y.s > x.s).length));
   const step = S.award || 0;
-  const medal = r => ['', '🥇 1등', '🥈 2등', '🥉 3등', '4등'][r] || r + '등';
   const btn = label => `<button class="big" id="next">${label}</button>`;
   if (step === 0) {
     const wins = (S.quizWinners || []).filter(i => i >= 0);
     const cnt = {}; wins.forEach(i => (cnt[i] = (cnt[i] || 0) + 1));
-    overlay(`<div class="ev award"><div class="icons">${icon('tree')}${icon('gift')}${icon('bell')}</div>
+    overlay(`<div class="ev award"><div class="icons small">${icon('tree')}${icon('gift')}${icon('bell')}</div>
       <h1>🏆 시상식</h1><p>오늘 함께해 주셔서 감사합니다!</p>
       ${wins.length ? `<div class="mini">🎁 퀴즈 1등 작은 선물: ${Object.entries(cnt).map(([i, k]) => `${esc(name(+i))}${k > 1 ? ` ×${k}` : ''}`).join(', ')}</div>` : ''}
-      ${btn('부부 순위 발표 ▶')}</div>`);
+      <div class="rank">${people.sort((a, b) => a.rank - b.rank).map(x => `<div style="grid-template-columns:3.5em 1fr 5em"><span>${x.rank}등</span><span style="text-align:left">${esc(name(x.i))}</span><span class="pts">⭐ ${x.s}</span></div>`).join('')}</div>
+      ${btn('두구두구… 부부 합산 1위 발표 ▶')}</div>`);
     sfx.bell();
-  } else if (step <= ranks.length) {
-    const shown = ranks.slice(0, step), r = ranks[step - 1], top = r === 1;
-    const now = cs.filter(x => x.rank === r);
+  } else {
+    const solo = c => [c * 2, c * 2 + 1].filter(i => !isAbsent(i)).length === 1;
     overlay(`<div class="ev award">
-      <h1>${top ? '👑 퀴즈왕 부부' : medal(r)}</h1>
-      <div class="podium ${top ? 'top' : ''}">${now.map(x => `<div><span>${esc(coupleName(x.c))}</span><b>⭐ ${x.s}</b></div>`).join('')}</div>
-      <div class="rank one">${cs.filter(x => shown.includes(x.rank) && x.rank !== r).sort((a, b) => a.rank - b.rank).map(x => `<div style="grid-template-columns:4em 1fr 6em"><span>${medal(x.rank)}</span><span style="text-align:left">${esc(coupleName(x.c))}</span><span class="pts">⭐ ${x.s}</span></div>`).join('')}</div>
-      ${top ? `<p style="font-size:clamp(16px,3.4vmin,36px)">Merry Christmas! 🎄<br>"오늘 다윗의 동네에 너희를 위하여 구주가 나셨으니 곧 그리스도 주시니라" (눅 2:11)</p><button class="ghost" id="toSetup">⚙️ 설정 화면</button>`
-        : btn(ranks[step] === 1 ? '두구두구… 1등 발표 ▶' : '다음 발표 ▶')}</div>`);
-    if (top) { sfx.jingle(); snow.burst(); setTimeout(() => snow.burst(), 900); } else sfx.reveal();
+      <h1>👑 퀴즈왕 ${tops.every(x => solo(x.c)) ? '' : '부부'}</h1>
+      <p>개인 점수를 부부끼리 합쳐서 1위!</p>
+      <div class="podium top">${tops.map(x => `<div><span>${esc(coupleName(x.c))}</span><b>⭐ ${x.s}</b></div>`).join('')}</div>
+      <p style="font-size:clamp(16px,3.4vmin,36px)">Merry Christmas! 🎄<br>"오늘 다윗의 동네에 너희를 위하여 구주가 나셨으니 곧 그리스도 주시니라" (눅 2:11)</p><button class="ghost" id="toSetup">⚙️ 설정 화면</button></div>`);
+    sfx.jingle(); snow.burst(); setTimeout(() => snow.burst(), 900);
   }
   const nx = $('#next'); if (nx) nx.onclick = () => { S.award = step + 1; save(); showEnd(); };
   const ts = $('#toSetup'); if (ts) ts.onclick = () => { S.phase = 'setup'; save(); render(); };

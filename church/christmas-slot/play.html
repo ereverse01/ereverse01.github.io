@@ -50,7 +50,7 @@ button{font:inherit;border:0;border-radius:18px;cursor:pointer;color:#fff}
 <main id="main"><p>연결 중…</p></main>
 <div class="me" id="me"></div>
 <script type="module">
-import { connect, parseDb } from './net.js?v=20261219f';
+import { connect, parseDb } from './net.js?v=20261219g';
 
 const qs = new URLSearchParams(location.search);
 const room = (qs.get('r') || '').toUpperCase();
@@ -88,10 +88,7 @@ async function start() {
 function drawMe() {
   const el = $('#me');
   if (!me || !players[me]) { el.innerHTML = ''; return; }
-  const c = players[me].couple;
-  const mate = Object.keys(players).find(p => p !== me && players[p].couple === c);
-  const cs = (scores[me] || 0) + (mate ? scores[mate] || 0 : 0);
-  el.innerHTML = `<div>나 (${esc(nameOf(me))})<b>⭐ ${scores[me] || 0}</b></div><div>우리 부부${mate ? ' (+' + esc(nameOf(mate)) + ')' : ''}<b>⭐ ${cs}</b></div>`;
+  el.innerHTML = `<div>나 (${esc(nameOf(me))})<b>⭐ ${scores[me] || 0}</b></div>`; // 부부 합산은 마지막 시상식에서만 공개
 }
 
 function draw() {
