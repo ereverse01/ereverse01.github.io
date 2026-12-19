@@ -1,7 +1,7 @@
 // 은혜 잭팟 대잔치 (질문 슬롯머신) — TV(아이패드) 진행 화면
-import { DEFAULT_NAMES, ABSENT_SEATS, LIGHT, HEAVY, HEAVY_PLAN, QUIZZES, SCORE, DEFAULT_SCHEDULE } from './data.js?v=20261219j';
-import { ICONS, PRAISE_ICONS, injectIcons, icon } from './icons.js?v=20261219j';
-import { connect, parseDb, defaultDb } from './net.js?v=20261219j';
+import { DEFAULT_NAMES, ABSENT_SEATS, LIGHT, HEAVY, HEAVY_PLAN, QUIZZES, SCORE, DEFAULT_SCHEDULE } from './data.js?v=20261219k';
+import { ICONS, PRAISE_ICONS, injectIcons, icon } from './icons.js?v=20261219k';
+import { connect, parseDb, defaultDb } from './net.js?v=20261219k';
 
 const KEY = 'xmas-slot-host-v1';
 const $ = s => document.querySelector(s);
@@ -820,8 +820,8 @@ function menu() {
   $('#m-qr').onclick = () => { S.phase = 'lobby'; save(); render(); };
   $('#m-set').onclick = () => { S.phase = 'setup'; save(); render(); };
   $('#m-reset').onclick = async () => {
-    if (!confirm('점수와 진행을 지우고 1번째 판부터 다시 시작할까요?\n휴대폰 입장과 미리 적은 한마디는 그대로 남아요.')) return;
-    S = fresh(S, true); S.phase = 'play'; S.award = 0; save();
+    if (!confirm('점수와 진행을 지우고 맨 첫 화면(QR 입장 화면)으로 돌아갈까요?\n휴대폰 입장과 미리 적은 한마디는 그대로 남아요.')) return;
+    S = fresh(S, true); S.phase = 'lobby'; S.award = 0; save(); // 처음부터 다시 → 맨 첫 화면(QR 입장 화면)으로
     if (net) { try { await net.update(roomPath(), { scores: null, quiz: null, answers: null }); } catch {} }
     closeOverlay(); render(); toast('처음부터 다시 시작해요');
   };
