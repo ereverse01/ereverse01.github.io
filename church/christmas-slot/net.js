@@ -1,7 +1,7 @@
 // TV(아이패드)와 휴대폰을 잇는 실시간 연결.
 // Firebase Realtime Database 주소가 있으면 Firebase를, 없거나 ?local=1 이면
 // 같은 브라우저 안에서만 통하는 연습용 저장소를 쓴다.
-import { DEFAULT_DB } from './firebase-config.js?v=20261219h';
+import { DEFAULT_DB } from './firebase-config.js?v=20261219i';
 
 const FB = '10.12.2';
 

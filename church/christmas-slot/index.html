@@ -48,6 +48,15 @@ table.sched select{font-size:13px;padding:3px;margin:1px 0}
 .qr{background:#fff;padding:14px;border-radius:18px;width:min(52vmin,380px)}
 .qr svg{display:block;width:100%;height:auto}
 .url{font-size:13px;color:#c9d3f2;word-break:break-all;max-width:380px;margin-top:8px;text-align:center}
+/* 가로로 눕힌 휴대폰(미러링)처럼 세로가 낮은 화면 */
+@media (max-height:520px){
+  .page h1{font-size:22px;margin:4px 0}
+  .page .sub{font-size:13px;margin:2px 0}
+  .lobby{flex-wrap:nowrap;gap:20px}
+  .qr{width:min(62vh,300px);padding:8px;border-radius:12px}
+  .url{display:none}
+  .lobby .actions{margin:10px auto}
+}
 .joined{display:grid;grid-template-columns:repeat(2,minmax(150px,1fr));gap:10px}
 .chip{padding:8px 12px;border-radius:999px;background:#ffffff1a;color:#ffffff80;font-weight:700;text-align:center}
 .chip.on{background:var(--green);color:#fff}
@@ -180,6 +189,6 @@ table.sched select{font-size:13px;padding:3px;margin:1px 0}
 <canvas id="snowfall"></canvas>
 <div id="app"></div>
 <script src="qrcode.js"></script>
-<script type="module" src="host.js?v=20261219h"></script>
+<script type="module" src="host.js?v=20261219i"></script>
 </body>
 </html>

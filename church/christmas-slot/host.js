@@ -1,7 +1,7 @@
 // 산타의 질문 슬롯머신 — TV(아이패드) 진행 화면
-import { DEFAULT_NAMES, ABSENT_SEATS, LIGHT, HEAVY, HEAVY_PLAN, QUIZZES, SCORE, DEFAULT_SCHEDULE } from './data.js?v=20261219h';
-import { ICONS, PRAISE_ICONS, injectIcons, icon } from './icons.js?v=20261219h';
-import { connect, parseDb, defaultDb } from './net.js?v=20261219h';
+import { DEFAULT_NAMES, ABSENT_SEATS, LIGHT, HEAVY, HEAVY_PLAN, QUIZZES, SCORE, DEFAULT_SCHEDULE } from './data.js?v=20261219i';
+import { ICONS, PRAISE_ICONS, injectIcons, icon } from './icons.js?v=20261219i';
+import { connect, parseDb, defaultDb } from './net.js?v=20261219i';
 
 const KEY = 'xmas-slot-host-v1';
 const $ = s => document.querySelector(s);
@@ -415,9 +415,9 @@ function renderSetup() {
 async function renderLobby() {
   app.innerHTML = `<div class="page"><h1>📱 휴대폰으로 QR을 찍어 들어오세요</h1><p class="sub" id="lnote">연결 중…</p>
     <div class="lobby"><div><div class="qr" id="qr"></div><div class="url" id="url"></div></div>
-    <div><div class="joined" id="joined"></div></div></div>
+    <div><div class="joined" id="joined"></div>
     <div class="actions"><button class="big green" id="start">${S.turn || S.again ? '게임으로 돌아가기 ▶' : '🎄 게임 시작'}</button></div>
-    <div class="actions"><button class="ghost" id="back">← 설정</button><button class="ghost" id="fs2">⛶ 전체화면</button></div></div>`;
+    <div class="actions"><button class="ghost" id="back">← 설정</button><button class="ghost" id="fs2">⛶ 전체화면</button></div></div></div></div>`;
   $('#back').onclick = () => { S.phase = 'setup'; save(); render(); };
   $('#fs2').onclick = fullscreen;
   $('#start').onclick = () => { enterFS(); audio(); keepAwake(); S.phase = 'play'; save(); render(); sfx.jingle(); setTimeout(() => bgm.start(), 2500); };
