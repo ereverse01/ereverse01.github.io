@@ -1,7 +1,7 @@
 // 은혜 잭팟 대잔치 (질문 슬롯머신) — TV(아이패드) 진행 화면
-import { DEFAULT_NAMES, ABSENT_SEATS, LIGHT, HEAVY, HEAVY_PLAN, QUIZZES, SCORE, DEFAULT_SCHEDULE } from './data.js?v=20261219l';
-import { ICONS, PRAISE_ICONS, injectIcons, icon } from './icons.js?v=20261219l';
-import { connect, parseDb, defaultDb } from './net.js?v=20261219l';
+import { DEFAULT_NAMES, ABSENT_SEATS, LIGHT, HEAVY, HEAVY_PLAN, QUIZZES, SCORE, DEFAULT_SCHEDULE } from './data.js?v=20261219m';
+import { ICONS, PRAISE_ICONS, injectIcons, icon } from './icons.js?v=20261219m';
+import { connect, parseDb, defaultDb } from './net.js?v=20261219m';
 
 const KEY = 'xmas-slot-host-v1';
 const $ = s => document.querySelector(s);
@@ -749,7 +749,7 @@ async function closeQuiz() {
   showReveal();
 }
 function answerText(qz) {
-  return qz.fields.map(f => `${qz.fields.length > 1 ? f.label + ' ' : ''}${f.answers.join(', ')}`).join(' / ');
+  return qz.fields.map(f => `${qz.fields.length > 1 ? f.label + ' ' : ''}${f.show || f.answers.join(', ')}`).join(' / ');
 }
 function showReveal() {
   const n = S.quiz.n, qz = quizAt(n);
