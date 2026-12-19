@@ -22,6 +22,7 @@
 | family/my-memo | 내 메모장 |
 | family/family-budget | 우리집 가계부 |
 | family/family-fuel | 우리집 주유카드 |
+| family/idea-recorder | 아이디어 녹음기 |
 | church/ieum-prayer | 이음교구 기도제목 |
 | church/mokjang-attendance | 목원 출석부 |
 | church/christmas-slot | 산타의 질문 슬롯머신 (크리스마스 목장 나눔) |

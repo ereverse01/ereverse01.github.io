@@ -27,6 +27,7 @@
 | 메모장, 내 메모장 | `family/my-memo/` | index.html, sw.js, desktop/ |
 | 가계부 | `family/family-budget/` | index.html |
 | 주유카드 | `family/family-fuel/` | index.html |
+| 아이디어 녹음기, 아이디어 녹취, 녹음 메모 | `family/idea-recorder/` | index.html |
 | 기도제목, 이음교구 | `church/ieum-prayer/` | index.html |
 | 출석부, 목원 출석부, 목장 출석 | `church/mokjang-attendance/` | index.html, apps-script.template.gs |
 | 질문 슬롯머신, 크리스마스 슬롯머신, 산타 슬롯 | `church/christmas-slot/` | index.html(TV), play.html(휴대폰), host.js, data.js, firebase-config.js |

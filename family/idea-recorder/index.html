@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2457c5">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>아이디어 녹음기</title>
+<style>
+:root{--bg:#f6f6f3;--card:#fff;--ink:#1f2328;--muted:#6b6f76;--line:#e3e3de;--accent:#2457c5;--rec:#d93636;--soft:#eef2fb}
+@media (prefers-color-scheme:dark){:root{--bg:#16181c;--card:#1f2228;--ink:#e8e9eb;--muted:#9aa0a8;--line:#30343b;--accent:#8fb0ff;--rec:#ff6b6b;--soft:#252b38}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;line-height:1.55}
+main{max-width:720px;margin:0 auto;padding:20px 16px calc(48px + env(safe-area-inset-bottom))}
+h1{font-size:1.25rem;margin:0}
+header{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:14px}
+button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:8px 12px;cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.small{padding:5px 10px;font-size:.85rem}
+button.ghost{background:transparent}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.recbox{text-align:center;padding:22px 16px}
+#recBtn{width:120px;height:120px;border-radius:50%;border:none;background:var(--rec);color:#fff;font-size:2.6rem;box-shadow:0 6px 20px color-mix(in srgb,var(--rec) 35%,transparent)}
+#recBtn.on{animation:pulse 1.4s infinite;font-size:2rem}
+@keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--rec) 55%,transparent)}70%{box-shadow:0 0 0 22px transparent}100%{box-shadow:0 0 0 0 transparent}}
+#recState{margin:12px 0 0;color:var(--muted);font-size:.95rem;min-height:1.5em}
+#live{margin-top:12px;text-align:left;min-height:3em;white-space:pre-wrap;padding:10px 12px;border-radius:10px;background:var(--soft);display:none}
+#live .interim{color:var(--muted)}
+.opts{margin-top:12px;font-size:.85rem;color:var(--muted);display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
+.opts label{display:flex;align-items:center;gap:5px}
+.typebtn{margin-top:10px}
+.toolbar{display:flex;gap:8px;margin:18px 0 10px;flex-wrap:wrap;align-items:center}
+.toolbar input{flex:1;min-width:140px;font:inherit;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
+.list{display:flex;flex-direction:column;gap:10px}
+.idea{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.idea.sel{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.idea .top{display:flex;align-items:center;gap:8px}
+.idea .top input[type=checkbox]{width:18px;height:18px;flex:none;display:none}
+body.selecting .idea .top input[type=checkbox]{display:block}
+.idea .ttl{font-weight:600;flex:1;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.idea .date{color:var(--muted);font-size:.78rem;white-space:nowrap}
+.idea .sum{margin-top:6px;font-size:.92rem;white-space:pre-wrap;cursor:pointer}
+.idea .sum.raw{color:var(--muted)}
+.idea .sum.clip{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.badge{font-size:.7rem;padding:1px 7px;border-radius:999px;background:var(--soft);color:var(--accent);white-space:nowrap}
+.tags{margin-top:6px;display:flex;gap:5px;flex-wrap:wrap}
+.tag{font-size:.75rem;color:var(--muted)}
+.empty{color:var(--muted);text-align:center;padding:30px 0}
+dialog{border:none;border-radius:16px;padding:0;width:min(680px,94vw);max-height:92vh;background:var(--card);color:var(--ink)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+.dlg{padding:16px;display:flex;flex-direction:column;gap:10px}
+.dlg h3{margin:0;font-size:1.05rem}
+.dlg label.f{font-size:.8rem;color:var(--muted);font-weight:600}
+.dlg input,.dlg textarea{font:inherit;width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+.dlg textarea{min-height:110px;resize:vertical}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row.end{justify-content:flex-end}
+.spacer{flex:1}
+.ai{background:var(--soft);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.ai p{margin:0;font-size:.85rem;color:var(--muted)}
+audio{width:100%}
+#toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#222;color:#fff;padding:9px 16px;border-radius:999px;font-size:.9rem;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9;max-width:90vw;text-align:center}
+#toast.show{opacity:1}
+.warn{font-size:.85rem;color:var(--rec);margin-top:8px}
+#selBar{display:none;position:sticky;bottom:12px;margin-top:14px;padding:10px;gap:8px;align-items:center;background:var(--card);border:1px solid var(--accent);border-radius:14px;box-shadow:0 6px 20px rgba(0,0,0,.15)}
+body.selecting #selBar{display:flex}
+.help{font-size:.85rem;color:var(--muted)}
+.help ol{padding-left:20px;margin:6px 0}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>💡 아이디어 녹음기</h1>
+  <div class="row">
+    <button class="small ghost" id="helpBtn" title="사용법">❓</button>
+    <button class="small ghost" id="menuBtn" title="백업">⋯</button>
+  </div>
+</header>
+
+<section class="card recbox">
+  <button id="recBtn" aria-label="녹음 시작">🎙️</button>
+  <p id="recState">버튼을 누르고 떠오른 생각을 말하세요</p>
+  <div id="live"></div>
+  <div class="opts">
+    <label><input type="checkbox" id="optAudio"> 음성 파일도 저장</label>
+  </div>
+  <div id="sttWarn" class="warn" hidden></div>
+  <button class="small typebtn ghost" id="typeBtn">⌨️ 글로 적기</button>
+</section>
+
+<div class="toolbar">
+  <input id="q" type="search" placeholder="🔍 검색 (내용·태그)">
+  <button class="small" id="selModeBtn">여러 개 묶어 정리</button>
+</div>
+
+<div class="list" id="list"></div>
+
+<div id="selBar">
+  <span id="selCount" class="spacer">0개 선택</span>
+  <button class="small" id="selCancel">취소</button>
+  <button class="small primary" id="selGo">✨ 묶어서 AI 정리</button>
+</div>
+</main>
+
+<!-- 아이디어 보기/편집 -->
+<dialog id="dlg">
+  <div class="dlg">
+    <div class="row"><h3 id="dlgDate" class="spacer"></h3><button class="small ghost" id="dlgClose">✕</button></div>
+    <label class="f" for="fTitle">제목</label>
+    <input id="fTitle" placeholder="(비워 두면 첫 문장)">
+    <label class="f" for="fText">받아쓴 내용</label>
+    <textarea id="fText"></textarea>
+    <div id="audioWrap"></div>
+    <div class="ai">
+      <div class="row">
+        <button class="small primary" id="aiGemini">📋 복사하고 Gemini 열기</button>
+        <button class="small" id="aiGpt">📋 복사하고 ChatGPT 열기</button>
+        <button class="small ghost" id="aiCopy">프롬프트만 복사</button>
+      </div>
+      <p>AI 입력창을 <b>길게 눌러 붙여넣기</b>(컴퓨터는 Ctrl+V) 해서 보내고, 나온 답을 복사해 아래 칸에 붙여넣으세요.</p>
+      <label class="f" for="fSum">AI 요약</label>
+      <textarea id="fSum" placeholder="AI가 정리한 내용을 여기에 붙여넣기"></textarea>
+      <div class="row"><button class="small" id="pasteSum">📥 클립보드에서 붙여넣기</button></div>
+    </div>
+    <label class="f" for="fTags">태그 (띄어쓰기로 구분)</label>
+    <input id="fTags" placeholder="예: 수업 가족 글감">
+    <div class="row">
+      <button class="small ghost" id="dlgDel" style="color:var(--rec)">🗑 삭제</button>
+      <span class="spacer"></span>
+      <button class="primary" id="dlgSave">저장</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- 묶어서 정리 -->
+<dialog id="dlgMulti">
+  <div class="dlg">
+    <div class="row"><h3 class="spacer">✨ 묶어서 AI 정리</h3><button class="small ghost" data-close>✕</button></div>
+    <p class="help" id="multiInfo"></p>
+    <div class="ai">
+      <div class="row">
+        <button class="small primary" id="mGemini">📋 복사하고 Gemini 열기</button>
+        <button class="small" id="mGpt">📋 복사하고 ChatGPT 열기</button>
+        <button class="small ghost" id="mCopy">프롬프트만 복사</button>
+      </div>
+      <p>AI의 답을 아래에 붙여넣고 저장하면 새 아이디어 카드(묶음 정리)로 남아요.</p>
+      <textarea id="mSum" placeholder="AI가 정리한 내용을 여기에 붙여넣기"></textarea>
+      <div class="row"><button class="small" id="mPaste">📥 클립보드에서 붙여넣기</button><span class="spacer"></span><button class="primary" id="mSave">정리 카드로 저장</button></div>
+    </div>
+  </div>
+</dialog>
+
+<!-- 백업 -->
+<dialog id="dlgMenu">
+  <div class="dlg">
+    <div class="row"><h3 class="spacer">백업</h3><button class="small ghost" data-close>✕</button></div>
+    <p class="help">아이디어는 <b>이 기기의 이 브라우저</b>에만 저장돼요. 브라우저 기록을 지우면 사라질 수 있으니 가끔 백업해 두세요. (음성 파일은 백업에 들어가지 않아요)</p>
+    <div class="row">
+      <button id="exportJson">💾 백업 파일 받기</button>
+      <button id="exportTxt">📝 글(txt)로 받기</button>
+      <label class="row" style="align-items:center"><button id="importBtn">📂 백업 불러오기</button></label>
+      <input type="file" id="importFile" accept=".json,application/json" hidden>
+    </div>
+  </div>
+</dialog>
+
+<!-- 사용법 -->
+<dialog id="dlgHelp">
+  <div class="dlg">
+    <div class="row"><h3 class="spacer">사용법</h3><button class="small ghost" data-close>✕</button></div>
+    <div class="help">
+      <ol>
+        <li>🎙️ 버튼을 누르고 말하면 바로 글자로 받아써요. 다 말했으면 한 번 더 누르세요.</li>
+        <li>카드를 누르면 내용을 고칠 수 있어요. <b>복사하고 Gemini 열기</b>를 누르면 요약을 부탁하는 글이 복사돼요.</li>
+        <li>Gemini(또는 ChatGPT) 입력창에 붙여넣어 보내고, 나온 답을 복사해 <b>AI 요약</b> 칸에 붙여넣고 저장하세요.</li>
+        <li>여러 아이디어를 한꺼번에 정리하려면 <b>여러 개 묶어 정리</b>를 누르세요.</li>
+      </ol>
+      <p>받아쓰기는 <b>크롬, 삼성 인터넷, 엣지, 사파리</b>에서 돼요. 받아쓰기가 안 되는 브라우저라면 <b>음성 파일도 저장</b>을 켜 두거나 휴대폰 키보드의 🎤 버튼으로 받아쓰세요.</p>
+      <p>휴대폰 홈 화면에 추가해 두면 앱처럼 바로 열 수 있어요. (크롬: ⋮ → 홈 화면에 추가 / 사파리: 공유 → 홈 화면에 추가)</p>
+    </div>
+  </div>
+</dialog>
+
+<div id="toast"></div>
+
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(toast.t); toast.t=setTimeout(()=>t.classList.remove('show'),2200); }
+
+/* ---------- 저장소 (IndexedDB) ---------- */
+const DB_NAME='idea-recorder', DB_VER=1;
+let db;
+function openDB(){
+  return new Promise((res,rej)=>{
+    const r=indexedDB.open(DB_NAME,DB_VER);
+    r.onupgradeneeded=()=>{ const d=r.result;
+      if(!d.objectStoreNames.contains('ideas')) d.createObjectStore('ideas',{keyPath:'id'});
+      if(!d.objectStoreNames.contains('audio')) d.createObjectStore('audio');
+    };
+    r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error);
+  });
+}
+function tx(store,mode,fn){
+  return new Promise((res,rej)=>{
+    const t=db.transaction(store,mode), s=t.objectStore(store); let out;
+    const req=fn(s); if(req) req.onsuccess=()=>{out=req.result};
+    t.oncomplete=()=>res(out); t.onerror=()=>rej(t.error);
+  });
+}
+const putIdea = i => tx('ideas','readwrite',s=>s.put(i));
+const delIdea = id => tx('ideas','readwrite',s=>s.delete(id));
+const allIdeas = () => tx('ideas','readonly',s=>s.getAll());
+const putAudio = (id,blob) => tx('audio','readwrite',s=>s.put(blob,id));
+const getAudio = id => tx('audio','readonly',s=>s.get(id));
+const delAudio = id => tx('audio','readwrite',s=>s.delete(id));
+
+let ideas=[];
+const newId = () => Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+function titleOf(i){ if(i.title) return i.title; const t=(i.summary||i.text||'').trim().split(/[\n.?!。]/)[0].trim(); return t ? t.slice(0,40) : '(내용 없음)'; }
+function fmtDate(ts){ const d=new Date(ts), now=new Date();
+  const hm=d.toLocaleTimeString('ko-KR',{hour:'numeric',minute:'2-digit'});
+  if(d.toDateString()===now.toDateString()) return '오늘 '+hm;
+  const y=new Date(now); y.setDate(now.getDate()-1);
+  if(d.toDateString()===y.toDateString()) return '어제 '+hm;
+  return d.toLocaleDateString('ko-KR',{year: d.getFullYear()===now.getFullYear()?undefined:'numeric',month:'numeric',day:'numeric',weekday:'short'})+' '+hm;
+}
+
+/* ---------- 목록 ---------- */
+let selecting=false; const selected=new Set();
+function render(){
+  const q=$('#q').value.trim().toLowerCase();
+  const list=ideas.filter(i=>!q || [i.title,i.text,i.summary,(i.tags||[]).join(' ')].join(' ').toLowerCase().includes(q))
+                  .sort((a,b)=>b.created-a.created);
+  const el=$('#list');
+  if(!list.length){ el.innerHTML=`<div class="empty">${ideas.length?'검색 결과가 없어요':'아직 아이디어가 없어요.<br>🎙️ 버튼을 눌러 첫 아이디어를 남겨 보세요!'}</div>`; return; }
+  el.innerHTML=list.map(i=>{
+    const body=i.summary||i.text||'';
+    return `<div class="idea${selected.has(i.id)?' sel':''}" data-id="${i.id}">
+      <div class="top">
+        <input type="checkbox" ${selected.has(i.id)?'checked':''} aria-label="선택">
+        <span class="ttl">${esc(titleOf(i))}</span>
+        ${i.kind==='bundle'?'<span class="badge">묶음 정리</span>':i.summary?'<span class="badge">요약됨</span>':''}
+        ${i.hasAudio?'<span title="음성 파일 있음">🔊</span>':''}
+        <span class="date">${fmtDate(i.created)}</span>
+      </div>
+      ${body?`<div class="sum clip${i.summary?'':' raw'}">${esc(body)}</div>`:''}
+      ${(i.tags||[]).length?`<div class="tags">${i.tags.map(t=>`<span class="tag">#${esc(t)}</span>`).join('')}</div>`:''}
+    </div>`;
+  }).join('');
+}
+$('#list').addEventListener('click',e=>{
+  const card=e.target.closest('.idea'); if(!card) return;
+  const id=card.dataset.id;
+  if(selecting){ selected.has(id)?selected.delete(id):selected.add(id); updateSel(); render(); return; }
+  openIdea(id);
+});
+$('#q').addEventListener('input',render);
+
+/* ---------- 받아쓰기 + 녹음 ---------- */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const isAndroid=/Android/i.test(navigator.userAgent);
+const optAudio=$('#optAudio');
+// 안드로이드는 받아쓰기와 녹음을 동시에 하면 마이크가 충돌하는 경우가 있어 기본값을 끔
+optAudio.checked = localStorage.getItem('ir-audio') ? localStorage.getItem('ir-audio')==='1' : (!SR || !isAndroid);
+optAudio.onchange=()=>localStorage.setItem('ir-audio',optAudio.checked?'1':'0');
+if(!SR){ const w=$('#sttWarn'); w.hidden=false; w.textContent='이 브라우저는 받아쓰기를 지원하지 않아요. 음성 파일로만 저장돼요. (크롬·삼성 인터넷·사파리 권장)'; optAudio.checked=true; optAudio.disabled=true; }
+
+let recording=false, rec=null, finalText='', interimText='', mediaRec=null, chunks=[], stream=null, startTs=0, timer=null, wakeLock=null;
+const recBtn=$('#recBtn'), live=$('#live'), recState=$('#recState');
+
+function showLive(){
+  live.style.display='block';
+  live.innerHTML = esc(finalText) + (interimText?`<span class="interim">${esc(interimText)}</span>`:'') || '<span class="interim">듣고 있어요…</span>';
+}
+function tick(){ const s=Math.floor((Date.now()-startTs)/1000); recState.textContent=`● 녹음 중 ${Math.floor(s/60)}:${String(s%60).padStart(2,'0')} — 다 말했으면 다시 누르세요`; }
+
+function startSR(){
+  rec=new SR(); rec.lang='ko-KR'; rec.continuous=true; rec.interimResults=true;
+  rec.onresult=e=>{
+    interimText='';
+    for(let k=e.resultIndex;k<e.results.length;k++){
+      const r=e.results[k];
+      if(r.isFinal){ const t=r[0].transcript.trim(); if(t) finalText += (finalText && !/\s$/.test(finalText)?' ':'') + t; }
+      else interimText += r[0].transcript;
+    }
+    showLive();
+  };
+  rec.onerror=e=>{
+    if(e.error==='no-speech' || e.error==='aborted') return;
+    if(e.error==='not-allowed' || e.error==='service-not-allowed'){ toast('마이크 권한을 허용해 주세요'); stopRecording(); return; }
+    if(e.error==='audio-capture' && mediaRec){ toast('받아쓰기와 녹음이 동시에 안 돼요. "음성 파일도 저장"을 꺼 주세요'); }
+    else if(e.error==='network'){ toast('받아쓰기에 인터넷 연결이 필요해요'); }
+  };
+  // 말이 잠시 끊기면 브라우저가 스스로 멈추므로, 녹음 중이면 다시 시작
+  rec.onend=()=>{ if(interimText){ finalText += (finalText?' ':'')+interimText.trim(); interimText=''; showLive(); }
+    if(recording){ try{ rec.start(); }catch(_){ setTimeout(()=>{ if(recording) try{rec.start()}catch(_){} },300); } } };
+  rec.start();
+}
+
+async function startRecording(){
+  finalText=''; interimText='';
+  if(optAudio.checked && window.MediaRecorder){
+    try{
+      stream=await navigator.mediaDevices.getUserMedia({audio:true});
+      chunks=[]; mediaRec=new MediaRecorder(stream);
+      mediaRec.ondataavailable=e=>{ if(e.data.size) chunks.push(e.data); };
+      mediaRec.start(1000);
+    }catch(err){ mediaRec=null; if(!SR){ toast('마이크 권한을 허용해 주세요'); return; } }
+  }
+  if(SR){ try{ startSR(); }catch(err){ toast('받아쓰기를 시작하지 못했어요'); } }
+  recording=true; startTs=Date.now();
+  recBtn.classList.add('on'); recBtn.textContent='⏹'; recBtn.setAttribute('aria-label','녹음 끝내기');
+  tick(); timer=setInterval(tick,500); showLive();
+  try{ wakeLock = await navigator.wakeLock?.request('screen'); }catch(_){}
+}
+
+async function stopRecording(){
+  if(!recording) return;
+  recording=false; clearInterval(timer);
+  recBtn.classList.remove('on'); recBtn.textContent='🎙️'; recBtn.setAttribute('aria-label','녹음 시작');
+  recState.textContent='저장하는 중…';
+  if(rec){ try{ rec.stop(); }catch(_){} }
+  let blob=null;
+  if(mediaRec){
+    blob=await new Promise(res=>{ mediaRec.onstop=()=>res(new Blob(chunks,{type:mediaRec.mimeType||'audio/webm'})); try{mediaRec.stop()}catch(_){res(null)} });
+    stream.getTracks().forEach(t=>t.stop()); mediaRec=null; stream=null;
+  }
+  try{ wakeLock?.release(); }catch(_){} wakeLock=null;
+  // 마지막 받아쓰기 결과가 들어올 시간을 조금 줌
+  await new Promise(r=>setTimeout(r,600));
+  if(interimText){ finalText += (finalText?' ':'')+interimText.trim(); interimText=''; }
+  rec=null;
+  const text=finalText.trim();
+  live.style.display='none';
+  if(!text && !(blob && blob.size)){ recState.textContent='들린 말이 없어서 저장하지 않았어요'; return; }
+  const idea={id:newId(),created:Date.now(),title:'',text,summary:'',tags:[],hasAudio:!!(blob&&blob.size),duration:Math.round((Date.now()-startTs)/1000)};
+  if(idea.hasAudio) await putAudio(idea.id,blob);
+  await putIdea(idea); ideas.push(idea); render();
+  recState.textContent = text ? '✅ 저장했어요! 카드를 눌러 요약해 보세요' : '✅ 음성 파일로 저장했어요 (받아쓴 글자는 없어요)';
+}
+recBtn.onclick=()=> recording ? stopRecording() : startRecording();
+
+$('#typeBtn').onclick=async()=>{
+  const idea={id:newId(),created:Date.now(),title:'',text:'',summary:'',tags:[],hasAudio:false};
+  await putIdea(idea); ideas.push(idea); render(); openIdea(idea.id); setTimeout(()=>$('#fText').focus(),50);
+};
+
+/* ---------- AI 프롬프트 ---------- */
+function promptOne(text){
+  return `다음은 내가 갑자기 떠오른 아이디어를 말로 녹음해서 받아쓴 글이야. 받아쓰기라서 맞춤법이 틀리거나 말이 반복될 수 있어.
+아래 형식으로 한국어로 간단히 정리해 줘. 머리말이나 인사 없이 정리한 내용만 써 줘.
+
+제목: (한 줄)
+핵심: (1~2문장)
+세부 내용:
+- (요점 3~5개)
+다음에 할 일:
+- (있으면 1~3개, 없으면 생략)
+
+[받아쓴 글]
+${text}`;
+}
+function promptMany(list){
+  const body=list.map((i,n)=>`(${n+1}) ${new Date(i.created).toLocaleDateString('ko-KR')}\n${(i.summary||i.text||'').trim()}`).join('\n\n');
+  return `다음은 내가 여러 번에 걸쳐 녹음해 둔 아이디어 메모 ${list.length}개야. 받아쓰기라서 맞춤법이 틀리거나 말이 반복될 수 있어.
+비슷한 것끼리 묶어서 한국어로 정리해 줘. 머리말이나 인사 없이 정리한 내용만 써 줘.
+
+제목: (전체를 아우르는 한 줄)
+주제별 정리:
+■ 주제 이름
+- 요점
+(주제마다 반복)
+서로 연결되는 아이디어:
+- (있으면)
+다음에 할 일:
+- (우선순위 순으로 3~5개)
+
+[메모]
+${body}`;
+}
+async function copyText(t){
+  try{ await navigator.clipboard.writeText(t); return true; }
+  catch(_){ const ta=document.createElement('textarea'); ta.value=t; ta.style.position='fixed'; ta.style.opacity='0'; document.body.appendChild(ta); ta.select();
+    let ok=false; try{ ok=document.execCommand('copy'); }catch(_){} ta.remove(); return ok; }
+}
+// 팝업 차단을 피하려고 새 창은 클릭과 같은 순간에 바로 엶
+function sendToAI(prompt,where){
+  if(!prompt.trim()){ toast('받아쓴 내용이 비어 있어요'); return; }
+  const url = where==='gpt' ? 'https://chatgpt.com/?q='+encodeURIComponent(prompt.length<1800?prompt:'') : 'https://gemini.google.com/app';
+  copyText(prompt).then(ok=>toast(ok?'복사했어요! AI 입력창에 붙여넣으세요':'복사하지 못했어요. "프롬프트만 복사"를 눌러 보세요'));
+  if(where) window.open(url,'_blank','noopener');
+}
+async function pasteInto(ta){
+  try{ const t=await navigator.clipboard.readText(); if(t){ ta.value=t; toast('붙여넣었어요'); } else toast('클립보드가 비어 있어요'); }
+  catch(_){ ta.focus(); toast('칸을 길게 눌러 붙여넣기 하세요'); }
+}
+
+/* ---------- 아이디어 대화상자 ---------- */
+const dlg=$('#dlg'); let cur=null, curAudioUrl=null;
+async function openIdea(id){
+  cur=ideas.find(i=>i.id===id); if(!cur) return;
+  $('#dlgDate').textContent=fmtDate(cur.created)+(cur.kind==='bundle'?' · 묶음 정리':'');
+  $('#fTitle').value=cur.title||''; $('#fText').value=cur.text||''; $('#fSum').value=cur.summary||''; $('#fTags').value=(cur.tags||[]).join(' ');
+  const aw=$('#audioWrap'); aw.innerHTML='';
+  if(curAudioUrl){ URL.revokeObjectURL(curAudioUrl); curAudioUrl=null; }
+  if(cur.hasAudio){ const b=await getAudio(cur.id); if(b){ curAudioUrl=URL.createObjectURL(b);
+    aw.innerHTML=`<audio controls src="${curAudioUrl}"></audio><div class="row" style="margin-top:4px"><a class="help" href="${curAudioUrl}" download="아이디어-${new Date(cur.created).toISOString().slice(0,16).replace(/[T:]/g,'-')}.${(b.type.includes('mp4')?'m4a':'webm')}">⬇️ 음성 파일 받기</a></div>`; } }
+  dlg.showModal();
+}
+function readForm(){
+  return {title:$('#fTitle').value.trim(), text:$('#fText').value, summary:$('#fSum').value.trim(),
+          tags:$('#fTags').value.split(/[\s,#]+/).map(s=>s.trim()).filter(Boolean)};
+}
+async function saveCur(){ if(!cur) return; Object.assign(cur,readForm(),{updated:Date.now()}); await putIdea(cur); render(); }
+$('#dlgSave').onclick=async()=>{ await saveCur(); dlg.close(); toast('저장했어요'); };
+$('#dlgClose').onclick=async()=>{ await saveCur(); dlg.close(); };
+dlg.addEventListener('cancel',()=>saveCur());
+$('#dlgDel').onclick=async()=>{
+  if(!cur || !confirm('이 아이디어를 지울까요?')) return;
+  await delIdea(cur.id); if(cur.hasAudio) await delAudio(cur.id);
+  ideas=ideas.filter(i=>i.id!==cur.id); cur=null; dlg.close(); render(); toast('지웠어요');
+};
+const curPrompt=()=> cur?.kind==='bundle' ? $('#fText').value : promptOne($('#fText').value.trim());
+$('#aiGemini').onclick=()=>sendToAI(curPrompt(),'gemini');
+$('#aiGpt').onclick=()=>sendToAI(curPrompt(),'gpt');
+$('#aiCopy').onclick=()=>sendToAI(curPrompt(),null);
+$('#pasteSum').onclick=()=>pasteInto($('#fSum'));
+
+/* ---------- 여러 개 묶기 ---------- */
+function updateSel(){ $('#selCount').textContent=selected.size+'개 선택'; $('#selGo').disabled=selected.size<1; }
+function setSelecting(on){ selecting=on; document.body.classList.toggle('selecting',on); if(!on) selected.clear(); updateSel(); render();
+  if(on) toast('정리할 아이디어를 골라 주세요'); }
+$('#selModeBtn').onclick=()=>setSelecting(!selecting);
+$('#selCancel').onclick=()=>setSelecting(false);
+let multiList=[];
+$('#selGo').onclick=()=>{
+  multiList=ideas.filter(i=>selected.has(i.id)).sort((a,b)=>a.created-b.created);
+  $('#multiInfo').textContent=`고른 아이디어 ${multiList.length}개를 한꺼번에 정리해요.`;
+  $('#mSum').value=''; $('#dlgMulti').showModal();
+};
+$('#mGemini').onclick=()=>sendToAI(promptMany(multiList),'gemini');
+$('#mGpt').onclick=()=>sendToAI(promptMany(multiList),'gpt');
+$('#mCopy').onclick=()=>sendToAI(promptMany(multiList),null);
+$('#mPaste').onclick=()=>pasteInto($('#mSum'));
+$('#mSave').onclick=async()=>{
+  const s=$('#mSum').value.trim(); if(!s){ toast('AI 답을 먼저 붙여넣어 주세요'); return; }
+  const tags=[...new Set(multiList.flatMap(i=>i.tags||[]))];
+  const idea={id:newId(),created:Date.now(),kind:'bundle',title:'',text:promptMany(multiList),summary:s,tags,hasAudio:false,from:multiList.map(i=>i.id)};
+  await putIdea(idea); ideas.push(idea); $('#dlgMulti').close(); setSelecting(false); toast('정리 카드를 만들었어요');
+};
+
+/* ---------- 백업 ---------- */
+function download(name,text,type){ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([text],{type})); a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000); }
+const today=()=>new Date().toISOString().slice(0,10);
+$('#menuBtn').onclick=()=>$('#dlgMenu').showModal();
+$('#helpBtn').onclick=()=>$('#dlgHelp').showModal();
+$('#exportJson').onclick=()=>download(`아이디어-백업-${today()}.json`,JSON.stringify({app:'idea-recorder',v:1,ideas},null,1),'application/json');
+$('#exportTxt').onclick=()=>download(`아이디어-${today()}.txt`,ideas.slice().sort((a,b)=>a.created-b.created).map(i=>
+  `■ ${titleOf(i)}  (${new Date(i.created).toLocaleString('ko-KR')})${(i.tags||[]).length?'\n'+i.tags.map(t=>'#'+t).join(' '):''}\n${i.summary?'[요약]\n'+i.summary+'\n':''}${i.kind!=='bundle'&&i.text?'[받아쓴 글]\n'+i.text.trim()+'\n':''}`).join('\n\n'),'text/plain');
+$('#importBtn').onclick=()=>$('#importFile').click();
+$('#importFile').onchange=async e=>{
+  const f=e.target.files[0]; if(!f) return;
+  try{ const d=JSON.parse(await f.text()); const list=Array.isArray(d)?d:d.ideas; if(!Array.isArray(list)) throw 0;
+    let n=0; for(const i of list){ if(!i||!i.id||ideas.some(x=>x.id===i.id)) continue; i.hasAudio=false; await putIdea(i); ideas.push(i); n++; }
+    render(); toast(`${n}개를 불러왔어요`); $('#dlgMenu').close();
+  }catch(_){ toast('백업 파일을 읽지 못했어요'); }
+  e.target.value='';
+};
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
+
+/* ---------- 시작 ---------- */
+(async()=>{
+  try{ db=await openDB(); ideas=await allIdeas(); }catch(err){ toast('저장 공간을 열지 못했어요 (시크릿 모드인가요?)'); ideas=[]; }
+  render(); updateSel();
+  navigator.storage?.persist?.();
+})();
+</script>
+</body>
+</html>
