@@ -31,7 +31,9 @@ function fresh(prev) {
   };
 }
 let S = (() => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } })() || fresh();
-if (S.names.every((n, i) => n === `${i + 1}번`)) S.names = [...DEFAULT_NAMES]; // 기본 이름 그대로면 정해 둔 이름으로
+// 저장된 이름이 예전 기본값 그대로면 지금 정해 둔 이름으로 바꾼다
+const OLD_NAMES = [Array.from({ length: 8 }, (_, i) => `${i + 1}번`), ['성찬', '민영', '희원', '원빈', '진원', '이레', '상희', '석우']];
+if (OLD_NAMES.some(o => S.names.every((n, i) => n === o[i]))) S.names = [...DEFAULT_NAMES];
 if (!S.db && !LOCAL) S.db = defaultDb(); // 저장된 주소가 비어 있으면 기본 주소 사용
 const save = () => localStorage.setItem(KEY, JSON.stringify(S));
 
