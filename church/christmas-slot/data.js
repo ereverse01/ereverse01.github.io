@@ -69,7 +69,8 @@ export const QUIZZES = [
     fields: [{ label: '목원 이름', answers: ABSENT_MEMBERS }], note: '두 글자만 쓰거나 오타가 있으면 오답' },
   { type: 'text', must: true, sec: 40, q: '우리 교회 담임 목사님과 사모님의 성과 이름을 각각 세 글자로 쓰시오.',
     fields: [{ label: '담임 목사님', answers: [PASTOR] }, { label: '사모님', answers: [PASTOR_WIFE] }], note: '두 분 모두 맞아야 정답' },
-  { type: 'text', must: true, sec: 30, num: true, q: '84 + 93 + 75 = ?', fields: [{ label: '답', answers: ['252'] }] },
+  // 덧셈 문제는 게임마다 숫자를 새로 뽑는다 (진행자도 미리 알 수 없음)
+  { type: 'text', must: true, sec: 30, num: true, gen: 'sum3', q: '두 자리 수 세 개 더하기', fields: [{ label: '답', answers: ['?'] }] },
   { q: '성경에 동방박사가 "세 명"이라고 적혀 있다?', choices: ['O', 'X'], answer: 1,
     note: '예물이 세 가지라서 세 명으로 알려졌어요' },
   { q: '예수님이 태어나신 마을은?', choices: ['나사렛', '베들레헴', '예루살렘', '갈릴리'], answer: 1, note: '마태복음 2:1' },

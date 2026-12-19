@@ -1,7 +1,7 @@
 // 산타의 질문 슬롯머신 — TV(아이패드) 진행 화면
-import { DEFAULT_NAMES, LIGHT, HEAVY, HEAVY_PLAN, QUIZZES, SCORE, DEFAULT_SCHEDULE } from './data.js?v=20261219c';
-import { ICONS, PRAISE_ICONS, injectIcons, icon } from './icons.js?v=20261219c';
-import { connect, parseDb, defaultDb } from './net.js?v=20261219c';
+import { DEFAULT_NAMES, LIGHT, HEAVY, HEAVY_PLAN, QUIZZES, SCORE, DEFAULT_SCHEDULE } from './data.js?v=20261219d';
+import { ICONS, PRAISE_ICONS, injectIcons, icon } from './icons.js?v=20261219d';
+import { connect, parseDb, defaultDb } from './net.js?v=20261219d';
 
 const KEY = 'xmas-slot-host-v1';
 const $ = s => document.querySelector(s);
@@ -27,7 +27,7 @@ function fresh(prev, keepRoom) {
     turn: 0, again: false, step: 'ready', override: '',
     reels: ['tree', 'gift', 'bell'],
     usedLight: [], usedHeavy: [], heavyGot: {}, heavyIdx: {},
-    quizIdx: 0, quizOrder: shuffledQuizzes(prev?.schedule), scores: {}, card: null, quiz: null, praiseIdx: 0, history: [],
+    quizIdx: 0, quizOrder: shuffledQuizzes(prev?.schedule), math: Array.from({ length: 3 }, () => 51 + Math.floor(Math.random() * 49)), scores: {}, card: null, quiz: null, praiseIdx: 0, history: [],
   };
 }
 const norm = t => String(t ?? '').replace(/\s+/g, '');
@@ -46,7 +46,13 @@ let S = (() => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { r
 const OLD_NAMES = [Array.from({ length: 8 }, (_, i) => `${i + 1}번`), ['성찬', '민영', '희원', '원빈', '진원', '이레', '상희', '석우']];
 if (OLD_NAMES.some(o => S.names.every((n, i) => n === o[i]))) S.names = [...DEFAULT_NAMES];
 if (!Array.isArray(S.quizOrder) || S.quizOrder.length !== readyIdx().length || S.quizOrder.some(i => !QUIZZES[i] || !quizReady(QUIZZES[i]))) S.quizOrder = shuffledQuizzes(S.schedule);
-const quizAt = n => QUIZZES[S.quizOrder[n % S.quizOrder.length]];
+const newMath = () => Array.from({ length: 3 }, () => 51 + Math.floor(Math.random() * 49)); // 51~99
+if (!Array.isArray(S.math)) S.math = newMath();
+const quizAt = n => {
+  const qz = QUIZZES[S.quizOrder[n % S.quizOrder.length]];
+  if (qz.gen === 'sum3') { const [a, b, c] = S.math; return { ...qz, q: `${a} + ${b} + ${c} = ?`, fields: [{ label: '답', answers: [String(a + b + c)] }] }; }
+  return qz;
+};
 const quizSec = qz => qz.sec || S.quizSec;
 if (!S.db && !LOCAL) S.db = defaultDb(); // 저장된 주소가 비어 있으면 기본 주소 사용
 const save = () => localStorage.setItem(KEY, JSON.stringify(S));
