@@ -66,8 +66,8 @@ export const PASTOR_WIFE = '';    // 사모님 성함 (세 글자)
 // answer는 0부터 센 정답 번호.
 export const QUIZZES = [
   // ---- 서술형 (must: 매 게임 꼭 나옴, sec: 이 문제만의 제한 시간). 띄어쓰기는 무시하고 글자가 정확히 같아야 정답
-  { type: 'text', must: true, sec: 30, q: '우리 목장 목원 중 오늘 참석하지 않은 목원 아무나 한 명의 성과 이름을 세 글자로 쓰시오.',
-    fields: [{ label: '목원 이름', key: 'absent', answers: ABSENT_MEMBERS }], note: '두 글자만 쓰거나 오타가 있으면 오답' },
+  { type: 'text', must: true, sec: 30, q: '우리 목장 목원 중 오늘 참석하지 않은 목원 아무나 한 명의 성과 이름을 모두 쓰시오.',
+    fields: [{ label: '목원 이름', key: 'absent', answers: ABSENT_MEMBERS }], note: '성이나 이름만 쓰거나 오타가 있으면 오답' },
   { type: 'text', must: true, sec: 40, q: '우리 교회 담임 목사님과 사모님의 성과 이름을 각각 세 글자로 쓰시오.',
     fields: [{ label: '담임 목사님', key: 'pastor', answers: [PASTOR] }, { label: '사모님', key: 'wife', answers: [PASTOR_WIFE] }], note: '두 분 모두 맞아야 정답' },
   // 덧셈 문제는 게임마다 숫자를 새로 뽑는다 (진행자도 미리 알 수 없음)
@@ -111,12 +111,15 @@ export const QUIZZES = [
 // 퀴즈 점수: 맞히면 기본 점수 + 정답자 중 빠른 순서 보너스
 export const SCORE = { correct: 2, bonus: [3, 2, 1] };
 
-// 순서표: 8명 × 4바퀴. t = L(가벼운) / H(무거운), e = quiz(퀴즈) / praise(칭찬) / gift(선물) / ''(없음)
+// 순서표: 8명 × 4바퀴 (못 오는 사람 자리는 빠짐). t = L(가벼운) / H(무거운), e = quiz(퀴즈) / praise(칭찬) / gift(선물) / ''(없음)
 const R = [
   // 1번        2번        3번          4번          5번        6번            7번            8번
-  ['L',''], ['L',''], ['L','quiz'], ['L','gift'], ['L',''], ['L','praise'], ['L','quiz'],   ['L','praise'],
-  ['H','quiz'], ['L',''], ['H','praise'], ['H','quiz'], ['L',''], ['H','gift'], ['H','praise'], ['L','quiz'],
+  ['L',''], ['L',''], ['L','quiz'], ['L','gift'], ['L','quiz'], ['L','praise'], ['L','quiz'],   ['L','praise'],
+  ['H','quiz'], ['L','gift'], ['H','praise'], ['H','quiz'], ['L',''], ['H','gift'], ['H','praise'], ['L','quiz'],
   ['H','praise'], ['H','quiz'], ['L',''], ['H','praise'], ['H','quiz'], ['L',''], ['H','quiz'], ['H',''],
   ['L','gift'], ['H','praise'], ['H','quiz'], ['L',''], ['H','praise'], ['H','quiz'], ['L',''], ['H','gift'],
 ];
-export const DEFAULT_SCHEDULE = R.map(([t, e], i) => ({ p: i % 8, t, e }));
+// 오늘 못 오는 참가자 자리 (0부터 셈: 0 = 1번 루돌프 성찬). 순서표에서 빠지고, 서술형 퀴즈는 배우자가 한 번 더 대신 답한다.
+// 1번이 빠지면서 그 자리의 퀴즈는 5번(1바퀴)으로, 부부 선물은 2번(2바퀴)으로 옮겼다.
+export const ABSENT_SEATS = [0];
+export const DEFAULT_SCHEDULE = R.map(([t, e], i) => ({ p: i % 8, t, e })).filter(x => !ABSENT_SEATS.includes(x.p));

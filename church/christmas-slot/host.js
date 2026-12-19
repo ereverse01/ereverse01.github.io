@@ -1,7 +1,7 @@
 // 산타의 질문 슬롯머신 — TV(아이패드) 진행 화면
-import { DEFAULT_NAMES, LIGHT, HEAVY, HEAVY_PLAN, QUIZZES, SCORE, DEFAULT_SCHEDULE } from './data.js?v=20261219e';
-import { ICONS, PRAISE_ICONS, injectIcons, icon } from './icons.js?v=20261219e';
-import { connect, parseDb, defaultDb } from './net.js?v=20261219e';
+import { DEFAULT_NAMES, ABSENT_SEATS, LIGHT, HEAVY, HEAVY_PLAN, QUIZZES, SCORE, DEFAULT_SCHEDULE } from './data.js?v=20261219f';
+import { ICONS, PRAISE_ICONS, injectIcons, icon } from './icons.js?v=20261219f';
+import { connect, parseDb, defaultDb } from './net.js?v=20261219f';
 
 const KEY = 'xmas-slot-host-v1';
 const $ = s => document.querySelector(s);
@@ -24,7 +24,7 @@ function fresh(prev, keepRoom) {
     quizSec: prev?.quizSec || 15,
     schedule: prev?.schedule || clone(DEFAULT_SCHEDULE),
     room: keepRoom && prev?.room ? prev.room : Math.random().toString(36).slice(2, 6).toUpperCase(),
-    turn: 0, again: false, step: 'ready', override: '',
+    schedVer: 2, turn: 0, again: false, step: 'ready', override: '',
     reels: ['tree', 'gift', 'bell'],
     usedLight: [], usedHeavy: [], heavyGot: {}, heavyIdx: {},
     quizIdx: 0, quizOrder: shuffledQuizzes(prev?.schedule), math: Array.from({ length: 3 }, () => 51 + Math.floor(Math.random() * 49)), scores: {}, card: null, quiz: null, praiseIdx: 0, history: [],
@@ -74,6 +74,8 @@ function refreshQuizOrder() {
   const next = shuffledQuizzes(S.schedule).filter(i => !used.includes(i));
   S.quizOrder = [...used, ...next];
 }
+// 참석 인원이 바뀐 새 순서표로 갈아 끼우기 (예전 8명 순서표가 저장돼 있으면)
+if (S.schedVer !== 2) { S.schedule = clone(DEFAULT_SCHEDULE); S.schedVer = 2; if (S.turn >= S.schedule.length) { S.turn = 0; S.again = false; S.step = 'ready'; } }
 refreshQuizOrder();
 const newMath = () => Array.from({ length: 3 }, () => 51 + Math.floor(Math.random() * 49)); // 51~99
 if (!Array.isArray(S.math)) S.math = newMath();
@@ -89,7 +91,13 @@ const save = () => localStorage.setItem(KEY, JSON.stringify(S));
 const pid = i => 'p' + i;
 const name = i => S.names[i] || `${i + 1}번`;
 const coupleOf = i => Math.floor(i / 2);
-const coupleName = c => `${name(c * 2)} · ${name(c * 2 + 1)}`;
+const isAbsent = i => ABSENT_SEATS.includes(i);
+const ACTIVE = [0, 1, 2, 3, 4, 5, 6, 7].filter(i => !isAbsent(i));
+const PER = ACTIVE.length; // 한 바퀴 판 수
+const mateOf = i => i ^ 1;
+const PROXIED = ABSENT_SEATS.filter(i => !isAbsent(mateOf(i))); // 서술형을 배우자가 대신 답하는 자리
+const rowName = i => (isAbsent(i) ? `${name(i)} (${name(mateOf(i))} 대신)` : name(i));
+const coupleName = c => [c * 2, c * 2 + 1].filter(i => !isAbsent(i)).map(name).join(' · ');
 const coupleScore = c => (S.scores[pid(c * 2)] || 0) + (S.scores[pid(c * 2 + 1)] || 0);
 const slot = () => S.schedule[S.turn];
 
@@ -114,7 +122,7 @@ async function ensureNet() {
 async function publishRoom() {
   if (!net) return;
   const players = {};
-  S.names.forEach((n, i) => (players[pid(i)] = { name: name(i), seat: i + 1, couple: coupleOf(i) }));
+  S.names.forEach((n, i) => (players[pid(i)] = { name: name(i), seat: i + 1, couple: coupleOf(i), absent: isAbsent(i) }));
   await net.update(roomPath(), { players, scores: S.scores, createdAt: net.TS() });
 }
 let onJoinedHook = () => {};
@@ -308,7 +316,7 @@ function renderSetup() {
   const cell = (s, i) => `<td>
       <select data-i="${i}" data-k="t"><option value="L"${s.t === 'L' ? ' selected' : ''}>가벼운</option><option value="H"${s.t === 'H' ? ' selected' : ''}>무거운</option></select>
       <select data-i="${i}" data-k="e"><option value="">—</option>${Object.entries(EV).map(([k, v]) => `<option value="${k}"${s.e === k ? ' selected' : ''}>${v}</option>`).join('')}</select></td>`;
-  const rounds = Math.ceil(TOTAL() / 8);
+  const rounds = Math.ceil(TOTAL() / PER);
   app.innerHTML = `<div class="page">
     <h1>🎰 산타의 질문 슬롯머신</h1>
     <p class="sub">목장 크리스마스 나눔 · 진행자 설정</p>
@@ -316,7 +324,7 @@ function renderSetup() {
       <div class="couples">${[0, 1, 2, 3].map(c => `<div class="couple"><b>${c + 1}번째 부부</b>
         <input data-n="${c * 2}" value="${esc(S.names[c * 2])}" placeholder="${c * 2 + 1}번">
         <input data-n="${c * 2 + 1}" value="${esc(S.names[c * 2 + 1])}" placeholder="${c * 2 + 2}번"></div>`).join('')}</div>
-      <p class="help">순서표의 1번~8번이 이 순서예요. 퀴즈 점수는 부부 두 사람 점수를 합쳐서 매겨요.</p></div>
+      <p class="help">순서표의 1번~8번이 이 순서예요. 퀴즈 점수는 부부 두 사람 점수를 합쳐서 매겨요. 오늘 못 오는 사람(1번)은 순서에서 빠지고, 서술형 퀴즈만 배우자가 대신 한 번 더 답해요.</p></div>
     <div class="box"><h2>📱 휴대폰 연결 (Firebase)</h2>
       <textarea id="db" rows="2" placeholder="https://프로젝트이름-default-rtdb.firebaseio.com">${esc(S.db)}</textarea>
       <div class="status" id="dbst"></div>
@@ -336,8 +344,8 @@ function renderSetup() {
       <div class="row">제한 시간 <input id="sec" type="number" min="5" max="60" value="${S.quizSec}" style="width:90px"> 초</div>
       <p class="help">점수: 맞히면 ${SCORE.correct}점, 맞힌 사람 중 가장 빠른 1·2·3등은 +${SCORE.bonus.join(', +')}점. 부부 두 사람 점수를 합쳐 부부 점수가 돼요.</p></div>
     <div class="box"><details><summary style="cursor:pointer;font-weight:800">📋 순서표 보기 · 고치기 (${TOTAL()}판)</summary>
-      <div style="overflow:auto;margin-top:10px"><table class="sched"><tr><th></th>${S.names.map((_, i) => `<th>${esc(name(i))}</th>`).join('')}</tr>
-      ${Array.from({ length: rounds }, (_, r) => `<tr><th>${r + 1}바퀴</th>${S.schedule.slice(r * 8, r * 8 + 8).map((s, j) => cell(s, r * 8 + j)).join('')}</tr>`).join('')}</table></div>
+      <div style="overflow:auto;margin-top:10px"><table class="sched"><tr><th></th>${ACTIVE.map(i => `<th>${esc(name(i))}</th>`).join('')}</tr>
+      ${Array.from({ length: rounds }, (_, r) => `<tr><th>${r + 1}바퀴</th>${S.schedule.slice(r * PER, r * PER + PER).map((s, j) => cell(s, r * PER + j)).join('')}</tr>`).join('')}</table></div>
       <p class="help" id="count"></p>
       <div class="row"><button class="ghost" id="resetSched">기본 순서표로 되돌리기</button></div></details></div>
     <div class="actions">
@@ -407,7 +415,7 @@ async function renderLobby() {
     $('#lnote').innerHTML = `방 번호 ${S.room} · 자기 이름을 누르고, <b style="color:#ffe680">다른 분들에게 한마디씩</b> 적어 주세요<br><small>칭찬, 하고 싶은 말, 격려의 한마디 모두 좋아요 · 키워드 또는 문구 또는 문장으로</small>`;
   }
   const wrote = i => Object.values(notes).filter(o => o && o[pid(i)]).length;
-  const draw = () => { const el = $('#joined'); if (el) el.innerHTML = S.names.map((_, i) => `<div class="chip ${joined[pid(i)] ? 'on' : ''}">${joined[pid(i)] ? '✓ ' : ''}${esc(name(i))}${joined[pid(i)] ? ` <small>✍️ ${wrote(i)}/7</small>` : ''}</div>`).join(''); };
+  const draw = () => { const el = $('#joined'); if (el) el.innerHTML = ACTIVE.map(i => `<div class="chip ${joined[pid(i)] ? 'on' : ''}">${joined[pid(i)] ? '✓ ' : ''}${esc(name(i))}${joined[pid(i)] ? ` <small>✍️ ${wrote(i)}/${PER - 1}</small>` : ''}</div>`).join(''); };
   onJoinedHook = draw; draw();
 }
 
@@ -454,7 +462,7 @@ function renderPlay() {
 function drawTop() {
   if (!$('#prog')) return;
   const t = Math.min(S.turn, TOTAL() - 1), s = S.schedule[t];
-  $('#prog').innerHTML = `${Math.floor(t / 8) + 1}바퀴 · ${t + 1} / ${TOTAL()}${S.override ? ` <b style="color:#ffe680">(${EV[S.override]} 예약)</b>` : ''}`;
+  $('#prog').innerHTML = `${Math.floor(t / PER) + 1}바퀴 · ${t + 1} / ${TOTAL()}${S.override ? ` <b style="color:#ffe680">(${EV[S.override]} 예약)</b>` : ''}`;
   $('#who').innerHTML = S.step === 'end' ? '🎄 Merry Christmas 🎄' : `🎅 ${esc(name(s.p))} 님 차례${S.again ? '<small>질문 받으러 한 번 더!</small>' : ''}`;
   const b = $('#spin');
   if (b) {
@@ -640,7 +648,7 @@ async function openQuiz() {
   let localStart = Date.now();
   if (net) {
     try {
-      await net.set(roomPath('quiz'), { id, n: n + 1, q: qz.q, type: isText(qz) ? 'text' : 'mc', choices: qz.choices || null, labels: isText(qz) ? qz.fields.map(f => f.label) : null, num: !!qz.num, sec: quizSec(qz), state: 'open', startedAt: net.TS() });
+      await net.set(roomPath('quiz'), { id, n: n + 1, q: qz.q, type: isText(qz) ? 'text' : 'mc', choices: qz.choices || null, proxy: isText(qz) && PROXIED.length ? Object.fromEntries(PROXIED.map(i => [pid(mateOf(i)), { pid: pid(i), name: name(i) }])) : null, labels: isText(qz) ? qz.fields.map(f => f.label) : null, num: !!qz.num, sec: quizSec(qz), state: 'open', startedAt: net.TS() });
       S.quiz.startedAt = await net.get(roomPath('quiz/startedAt'));
       localStart = Date.now();
       unsubAns = net.on(roomPath('answers/' + id), v => { quizAnswers = v || {}; drawSubs(); if (allIn()) closeQuiz(); });
@@ -656,8 +664,10 @@ async function openQuiz() {
     if (left <= 0) closeQuiz();
   }, 1000);
 }
-const joinedIds = () => S.names.map((_, i) => pid(i)).filter(p => joined[p]);
-const allIn = () => { const j = joinedIds(); return j.length > 0 && j.every(p => quizAnswers[p]); };
+const joinedIds = () => ACTIVE.map(pid).filter(p => joined[p]);
+// 이번 퀴즈에 답할 자리: 참석자 + (서술형이면) 배우자가 대신 답하는 빈자리
+const quizSeats = qz => [...ACTIVE, ...(isText(qz) ? PROXIED : [])].sort((a, b) => a - b);
+const allIn = () => { const qz = quizAt(S.quiz.n); const j = quizSeats(qz).filter(i => joined[pid(isAbsent(i) ? mateOf(i) : i)]).map(pid); return j.length > 0 && j.every(p => quizAnswers[p]); };
 function drawQuiz(qz, left) {
   overlay(`<div class="quiz"><div class="qhead"><span>🎄 퀴즈 ${S.quizIdx + 1}</span><span class="timer" id="timer">${left}</span><span>휴대폰으로 제출!</span></div>
     <div class="qtxt">${esc(qz.q)}</div>
@@ -670,7 +680,7 @@ function drawQuiz(qz, left) {
 }
 function drawSubs() {
   const el = $('#subs'); if (!el) return;
-  el.innerHTML = S.names.map((_, i) => { const p = pid(i); return `<span class="${quizAnswers[p] ? 'sent' : joined[p] ? 'in' : ''}">${quizAnswers[p] ? '✓ ' : ''}${esc(name(i))}</span>`; }).join('');
+  el.innerHTML = quizSeats(quizAt(S.quiz?.n ?? S.quizIdx)).map(i => { const p = pid(i), on = joined[pid(isAbsent(i) ? mateOf(i) : i)]; return `<span class="${quizAnswers[p] ? 'sent' : on ? 'in' : ''}">${quizAnswers[p] ? '✓ ' : ''}${esc(rowName(i))}</span>`; }).join('');
 }
 let closing = false;
 async function closeQuiz() {
@@ -688,7 +698,7 @@ async function closeQuiz() {
   unsubAns?.(); unsubAns = null;
   // 채점: 서버 시각 기준 걸린 시간
   const st = S.quiz.startedAt, limit = quizSec(qz) * 1000 + 1500;
-  const rows = S.names.map((_, i) => {
+  const rows = quizSeats(qz).map(i => {
     const p = pid(i), a = quizAnswers[p];
     const t = a && a.t ? Object.values(a.t) : null;
     if (!a || (isText(qz) ? !t || !t.some(x => norm(x)) : typeof a.c !== 'number')) return { p, i, none: true };
@@ -702,7 +712,7 @@ async function closeQuiz() {
   const results = {};
   rows.forEach(r => results[r.p] = { ok: !!r.ok, ms: r.ms ?? null, rank: r.rank || 0, pts: r.pts || 0, none: !!r.none, c: r.none ? -1 : r.c });
   S.quiz.results = results; S.quiz.rows = rows;
-  const w1 = rows.find(r => r.rank === 1); (S.quizWinners ||= []).push(w1 ? w1.i : -1);
+  const w1 = rows.find(r => r.rank === 1); (S.quizWinners ||= []).push(w1 ? (isAbsent(w1.i) ? mateOf(w1.i) : w1.i) : -1);
   S.quizIdx++; S.step = 'quiz-reveal'; save();
   if (net) {
     try {
@@ -726,11 +736,11 @@ function showReveal() {
   const any = rows.some(r => !r.none);
   const win = rows.find(r => r.rank === 1);
   overlay(`<div class="quiz rv"><div class="qhead"><span>🎄 퀴즈 ${n + 1} 정답!</span></div>
-    ${win ? `<div class="winner">🥇 ${esc(name(win.i))} 님 1등! <b>🎁 작은 선물을 받으세요</b></div>` : any ? '<div class="winner none">이번 문제는 정답자가 없어요 😅</div>' : ''}
+    ${win ? `<div class="winner">🥇 ${esc(name(isAbsent(win.i) ? mateOf(win.i) : win.i))} 님 1등! <b>🎁 작은 선물을 받으세요</b></div>` : any ? '<div class="winner none">이번 문제는 정답자가 없어요 😅</div>' : ''}
     <div class="qtxt">${esc(qz.q)}</div>
     ${isText(qz) ? `<div class="answer-box">정답: ${esc(answerText(qz))}</div>` : `<div class="choices ${qz.choices.length === 2 ? 'ox' : ''}">${qz.choices.map((c, i) => `<div class="choice c${i} ${i === qz.answer ? 'right' : 'dim'}">${qz.choices.length === 2 ? esc(c) : `<span class="no">${i + 1}</span>${esc(c)}`}${any ? `<span style="margin-left:auto;font-size:.6em">${counts[i]}명</span>` : ''}</div>`).join('')}</div>`}
     ${qz.note ? `<div class="note">${esc(qz.note)}</div>` : ''}
-    ${any ? `<div class="rank">${sorted.map(r => `<div class="${r.ok ? 'ok1' : ''}"><span>${medal(r)}</span><span style="text-align:left">${esc(name(r.i))}${isText(qz) && !r.none ? ` <small class="typed">"${esc(r.c)}"</small>` : ''}</span><span>${sec(r)}</span><span>${r.none ? '—' : r.ok ? '⭕' : '❌'}</span><span class="pts">${r.pts ? '+' + r.pts : ''}</span></div>`).join('')}</div>` : ''}
+    ${any ? `<div class="rank">${sorted.map(r => `<div class="${r.ok ? 'ok1' : ''}"><span>${medal(r)}</span><span style="text-align:left">${esc(rowName(r.i))}${isText(qz) && !r.none ? ` <small class="typed">"${esc(r.c)}"</small>` : ''}</span><span>${sec(r)}</span><span>${r.none ? '—' : r.ok ? '⭕' : '❌'}</span><span class="pts">${r.pts ? '+' + r.pts : ''}</span></div>`).join('')}</div>` : ''}
     <button class="big" id="ok">계속 ▶ ${esc(name(slot().p))} 님 한 번 더</button></div>`);
   drawBoard();
   $('#ok').onclick = async () => { if (net) net.update(roomPath('quiz'), { state: 'idle' }).catch(() => {}); afterEvent(); };
