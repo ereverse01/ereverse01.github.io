@@ -1,7 +1,7 @@
 // 산타의 질문 슬롯머신 — TV(아이패드) 진행 화면
-import { DEFAULT_NAMES, ABSENT_SEATS, LIGHT, HEAVY, HEAVY_PLAN, QUIZZES, SCORE, DEFAULT_SCHEDULE } from './data.js?v=20261219g';
-import { ICONS, PRAISE_ICONS, injectIcons, icon } from './icons.js?v=20261219g';
-import { connect, parseDb, defaultDb } from './net.js?v=20261219g';
+import { DEFAULT_NAMES, ABSENT_SEATS, LIGHT, HEAVY, HEAVY_PLAN, QUIZZES, SCORE, DEFAULT_SCHEDULE } from './data.js?v=20261219h';
+import { ICONS, PRAISE_ICONS, injectIcons, icon } from './icons.js?v=20261219h';
+import { connect, parseDb, defaultDb } from './net.js?v=20261219h';
 
 const KEY = 'xmas-slot-host-v1';
 const $ = s => document.querySelector(s);
@@ -300,6 +300,14 @@ const snow = (() => {
 let wake = null;
 async function keepAwake() { try { if ('wakeLock' in navigator && !wake) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => (wake = null)); } } catch {} }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) keepAwake(); });
+const isFS = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+const standalone = () => matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || navigator.standalone;
+// 버튼을 누를 때 자동으로 전체화면 (이미 전체화면이거나 홈 화면 앱이면 그대로)
+function enterFS() {
+  if (isFS() || standalone()) return;
+  const d = document.documentElement;
+  try { const r = (d.requestFullscreen || d.webkitRequestFullscreen)?.call(d); r?.catch?.(() => {}); } catch {}
+}
 function fullscreen() {
   const d = document.documentElement;
   if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
@@ -338,12 +346,13 @@ function renderSetup() {
     <div class="box"><h2>✍️ 서술형 퀴즈 정답 <small style="font-weight:400;color:#c9d3f2">(이 아이패드에만 저장)</small></h2>
       <details><summary style="cursor:pointer">정답 보기 · 고치기 <span id="ansSum"></span></summary>
       <div style="margin-top:10px">오늘 참석하지 않은 목원 (띄어쓰기나 쉼표로 구분)</div>
+      <div class="row" style="margin:6px 0 10px"><span>정답 링크 붙여넣기</span><input id="ansLink" type="password" autocomplete="off" placeholder="받은 링크를 여기에 붙여넣기" style="flex:1;min-width:200px"></div>
       <textarea id="ansAbsent" rows="3">${esc((ANS.absent || []).join(' '))}</textarea>
       <div class="row" style="margin-top:8px"><span>담임 목사님</span><input id="ansPastor" style="width:140px" value="${esc(ANS.pastor || '')}"><span>사모님</span><input id="ansWife" style="width:140px" value="${esc(ANS.wife || '')}"></div></details>
       <p class="help">비어 있는 문제는 게임에 나오지 않아요. 채점은 띄어쓰기를 무시하고 글자가 정확히 같아야 정답이에요.</p></div>
     <div class="box"><h2>🎄 퀴즈</h2>
       <div class="row">제한 시간 <input id="sec" type="number" min="5" max="60" value="${S.quizSec}" style="width:90px"> 초</div>
-      <p class="help">점수: 맞히면 ${SCORE.correct}점, 맞힌 사람 중 가장 빠른 1·2·3등은 +${SCORE.bonus.join(', +')}점. 부부 두 사람 점수를 합쳐 부부 점수가 돼요.</p></div>
+      <p class="help">점수: 맞히면 ${SCORE.correct}점, 맞힌 사람 중 가장 빠른 1·2·3등은 +${SCORE.bonus.join(', +')}점. 퀴즈는 개인전이고, 마지막 시상식에서만 부부 점수를 합쳐 1위를 발표해요.</p></div>
     <div class="box"><details><summary style="cursor:pointer;font-weight:800">📋 순서표 보기 · 고치기 (${TOTAL()}판)</summary>
       <div style="overflow:auto;margin-top:10px"><table class="sched"><tr><th></th>${ACTIVE.map(i => `<th>${esc(name(i))}</th>`).join('')}</tr>
       ${Array.from({ length: rounds }, (_, r) => `<tr><th>${r + 1}바퀴</th>${S.schedule.slice(r * PER, r * PER + PER).map((s, j) => cell(s, r * PER + j)).join('')}</tr>`).join('')}</table></div>
@@ -351,6 +360,7 @@ function renderSetup() {
       <div class="row"><button class="ghost" id="resetSched">기본 순서표로 되돌리기</button></div></details></div>
     <div class="actions">
       ${inGame ? '<button class="big green" id="resume">게임으로 돌아가기 ▶</button>' : ''}
+      <button class="ghost" id="fs3">⛶ 전체화면</button>
       <button class="big" id="go">${inGame ? '휴대폰 입장 화면' : '참가자 입장 화면으로 ▶'}</button>
     </div>
     ${inGame ? '<div class="actions"><button class="ghost" id="restart">처음부터 새로 시작 (점수·진행 모두 지우기)</button></div>' : ''}
@@ -382,9 +392,21 @@ function renderSetup() {
     localStorage.setItem(ANS_KEY, JSON.stringify(ANS)); refreshQuizOrder(); save(); ansSum();
   };
   ['#ansAbsent', '#ansPastor', '#ansWife'].forEach(k => $(k).onchange = saveAns);
+  // 홈 화면 앱은 사파리와 저장 공간이 달라서, 받은 정답 링크를 여기에 붙여넣어 넣는다 (정답은 화면에 보이지 않음)
+  $('#ansLink').oninput = () => {
+    const m = $('#ansLink').value.match(/answers=([A-Za-z0-9_-]+)/); if (!m) return;
+    try {
+      const b = atob(m[1].replace(/-/g, '+').replace(/_/g, '/'));
+      ANS = JSON.parse(new TextDecoder().decode(Uint8Array.from(b, c => c.charCodeAt(0))));
+      localStorage.setItem(ANS_KEY, JSON.stringify(ANS)); refreshQuizOrder(); save();
+      $('#ansAbsent').value = (ANS.absent || []).join(' '); $('#ansPastor').value = ANS.pastor || ''; $('#ansWife').value = ANS.wife || '';
+      $('#ansLink').value = ''; ansSum(); toast('서술형 정답을 저장했어요');
+    } catch { toast('링크를 읽지 못했어요'); }
+  };
   $('#sec').onchange = () => { S.quizSec = Math.min(60, Math.max(5, +$('#sec').value || 15)); save(); };
   $('#resetSched').onclick = () => { if (confirm('순서표를 처음 정한 기본값으로 되돌릴까요?')) { S.schedule = clone(DEFAULT_SCHEDULE); save(); renderSetup(); } };
-  $('#go').onclick = () => { bgm.stop(); $('#db').onchange(); S.phase = 'lobby'; save(); render(); };
+  $('#fs3').onclick = fullscreen;
+  $('#go').onclick = () => { enterFS(); bgm.stop(); $('#db').onchange(); S.phase = 'lobby'; save(); render(); };
   if ($('#resume')) $('#resume').onclick = () => { bgm.stop(); $('#db').onchange(); S.phase = 'play'; save(); render(); };
   if ($('#restart')) $('#restart').onclick = () => { if (confirm('점수와 진행 상황을 모두 지우고 처음부터 시작할까요?\n(이름·순서표·연결 주소는 그대로예요)')) { S = fresh(S); net = null; save(); render(); } };
 }
@@ -398,7 +420,7 @@ async function renderLobby() {
     <div class="actions"><button class="ghost" id="back">← 설정</button><button class="ghost" id="fs2">⛶ 전체화면</button></div></div>`;
   $('#back').onclick = () => { S.phase = 'setup'; save(); render(); };
   $('#fs2').onclick = fullscreen;
-  $('#start').onclick = () => { audio(); keepAwake(); S.phase = 'play'; save(); render(); sfx.jingle(); setTimeout(() => bgm.start(), 2500); };
+  $('#start').onclick = () => { enterFS(); audio(); keepAwake(); S.phase = 'play'; save(); render(); sfx.jingle(); setTimeout(() => bgm.start(), 2500); };
   const n = await ensureNet();
   if (S.phase !== 'lobby') return;
   if (!n) {
