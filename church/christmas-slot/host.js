@@ -1,7 +1,7 @@
 // 산타의 질문 슬롯머신 — TV(아이패드) 진행 화면
-import { DEFAULT_NAMES, LIGHT, HEAVY, HEAVY_PLAN, QUIZZES, SCORE, DEFAULT_SCHEDULE } from './data.js?v=20261219b';
-import { ICONS, PRAISE_ICONS, injectIcons, icon } from './icons.js?v=20261219b';
-import { connect, parseDb, defaultDb } from './net.js?v=20261219b';
+import { DEFAULT_NAMES, LIGHT, HEAVY, HEAVY_PLAN, QUIZZES, SCORE, DEFAULT_SCHEDULE } from './data.js?v=20261219c';
+import { ICONS, PRAISE_ICONS, injectIcons, icon } from './icons.js?v=20261219c';
+import { connect, parseDb, defaultDb } from './net.js?v=20261219c';
 
 const KEY = 'xmas-slot-host-v1';
 const $ = s => document.querySelector(s);
@@ -27,16 +27,27 @@ function fresh(prev, keepRoom) {
     turn: 0, again: false, step: 'ready', override: '',
     reels: ['tree', 'gift', 'bell'],
     usedLight: [], usedHeavy: [], heavyGot: {}, heavyIdx: {},
-    quizIdx: 0, quizOrder: shuffledQuizzes(), scores: {}, card: null, quiz: null, praiseIdx: 0, history: [],
+    quizIdx: 0, quizOrder: shuffledQuizzes(prev?.schedule), scores: {}, card: null, quiz: null, praiseIdx: 0, history: [],
   };
 }
-function shuffledQuizzes() { const a = QUIZZES.map((_, i) => i); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+const norm = t => String(t ?? '').replace(/\s+/g, '');
+const isText = q => q.type === 'text';
+const quizReady = q => !isText(q) || q.fields.every(f => f.answers.length && f.answers.every(a => norm(a)));
+const readyIdx = () => QUIZZES.map((q, i) => (quizReady(q) ? i : -1)).filter(i => i >= 0);
+function shuffledQuizzes(schedule) {
+  const sh = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const ids = readyIdx(), must = sh(ids.filter(i => QUIZZES[i].must)), rest = sh(ids.filter(i => !QUIZZES[i].must));
+  const cnt = (schedule || DEFAULT_SCHEDULE).filter(x => x.e === 'quiz').length || 10;
+  const k = Math.max(0, cnt - must.length);
+  return [...sh([...must, ...rest.slice(0, k)]), ...rest.slice(k)];
+}
 let S = (() => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } })() || fresh();
 // 저장된 이름이 예전 기본값 그대로면 지금 정해 둔 이름으로 바꾼다
 const OLD_NAMES = [Array.from({ length: 8 }, (_, i) => `${i + 1}번`), ['성찬', '민영', '희원', '원빈', '진원', '이레', '상희', '석우']];
 if (OLD_NAMES.some(o => S.names.every((n, i) => n === o[i]))) S.names = [...DEFAULT_NAMES];
-if (!Array.isArray(S.quizOrder) || S.quizOrder.length !== QUIZZES.length) S.quizOrder = shuffledQuizzes();
+if (!Array.isArray(S.quizOrder) || S.quizOrder.length !== readyIdx().length || S.quizOrder.some(i => !QUIZZES[i] || !quizReady(QUIZZES[i]))) S.quizOrder = shuffledQuizzes(S.schedule);
 const quizAt = n => QUIZZES[S.quizOrder[n % S.quizOrder.length]];
+const quizSec = qz => qz.sec || S.quizSec;
 if (!S.db && !LOCAL) S.db = defaultDb(); // 저장된 주소가 비어 있으면 기본 주소 사용
 const save = () => localStorage.setItem(KEY, JSON.stringify(S));
 
@@ -534,7 +545,7 @@ function showEvent() {
   } else if (S.event === 'quiz') {
     const qz = quizAt(S.quizIdx);
     overlay(`<div class="ev"><div class="icons">${icon('tree')}${icon('tree')}${icon('tree')}</div>
-      <h1>QUIZ TIME</h1><p>${S.quizIdx + 1}번째 퀴즈 · 모두 휴대폰을 준비하세요!<br><span style="font-size:.6em;color:#ffe9a8">${qz.choices.length === 2 ? 'O / X 문제' : '4지선다'} · 제한 시간 ${S.quizSec}초</span></p>
+      <h1>QUIZ TIME</h1><p>${S.quizIdx + 1}번째 퀴즈 · 모두 휴대폰을 준비하세요!<br><span style="font-size:.6em;color:#ffe9a8">${isText(qz) ? '✍️ 서술형 (휴대폰에 직접 쓰기)' : qz.choices.length === 2 ? 'O / X 문제' : '4지선다'} · 제한 시간 ${quizSec(qz)}초</span></p>
       <button class="big" id="open">문제 열기 ▶</button></div>`);
     $('#open').onclick = openQuiz;
   } else afterEvent();
@@ -576,19 +587,19 @@ async function openQuiz() {
   S.quiz = { id, n, startedAt: null };
   S.step = 'quiz-open'; save();
   quizAnswers = {};
-  drawQuiz(qz, S.quizSec);
+  drawQuiz(qz, quizSec(qz));
   sfx.bell();
   let localStart = Date.now();
   if (net) {
     try {
-      await net.set(roomPath('quiz'), { id, n: n + 1, q: qz.q, choices: qz.choices, sec: S.quizSec, state: 'open', startedAt: net.TS() });
+      await net.set(roomPath('quiz'), { id, n: n + 1, q: qz.q, type: isText(qz) ? 'text' : 'mc', choices: qz.choices || null, labels: isText(qz) ? qz.fields.map(f => f.label) : null, num: !!qz.num, sec: quizSec(qz), state: 'open', startedAt: net.TS() });
       S.quiz.startedAt = await net.get(roomPath('quiz/startedAt'));
       localStart = Date.now();
       unsubAns = net.on(roomPath('answers/' + id), v => { quizAnswers = v || {}; drawSubs(); if (allIn()) closeQuiz(); });
     } catch (e) { console.error(e); toast('휴대폰 연결이 불안정해요'); }
   }
   save();
-  const end = localStart + S.quizSec * 1000;
+  const end = localStart + quizSec(qz) * 1000;
   clearInterval(quizTimer);
   quizTimer = setInterval(() => {
     const left = Math.max(0, Math.ceil((end - Date.now()) / 1000));
@@ -602,7 +613,8 @@ const allIn = () => { const j = joinedIds(); return j.length > 0 && j.every(p =>
 function drawQuiz(qz, left) {
   overlay(`<div class="quiz"><div class="qhead"><span>🎄 퀴즈 ${S.quizIdx + 1}</span><span class="timer" id="timer">${left}</span><span>휴대폰으로 제출!</span></div>
     <div class="qtxt">${esc(qz.q)}</div>
-    <div class="choices ${qz.choices.length === 2 ? 'ox' : ''}">${qz.choices.map((c, i) => `<div class="choice c${i}" data-c="${i}">${qz.choices.length === 2 ? esc(c) : `<span class="no">${i + 1}</span>${esc(c)}`}</div>`).join('')}</div>
+    ${isText(qz) ? `<div class="textq">✍️ 휴대폰에 ${qz.fields.map(f => `<b>${esc(f.label)}</b>`).join(', ')}을(를) 적어 제출하세요</div>`
+      : `<div class="choices ${qz.choices.length === 2 ? 'ox' : ''}">${qz.choices.map((c, i) => `<div class="choice c${i}" data-c="${i}">${qz.choices.length === 2 ? esc(c) : `<span class="no">${i + 1}</span>${esc(c)}`}</div>`).join('')}</div>`}
     <div class="subs" id="subs"></div>
     <button class="ghost" id="close">바로 마감하고 정답 보기</button></div>`);
   $('#close').onclick = closeQuiz;
@@ -627,28 +639,33 @@ async function closeQuiz() {
   }
   unsubAns?.(); unsubAns = null;
   // 채점: 서버 시각 기준 걸린 시간
-  const st = S.quiz.startedAt, limit = S.quizSec * 1000 + 1500;
+  const st = S.quiz.startedAt, limit = quizSec(qz) * 1000 + 1500;
   const rows = S.names.map((_, i) => {
     const p = pid(i), a = quizAnswers[p];
-    if (!a || typeof a.c !== 'number') return { p, i, none: true };
+    const t = a && a.t ? Object.values(a.t) : null;
+    if (!a || (isText(qz) ? !t || !t.some(x => norm(x)) : typeof a.c !== 'number')) return { p, i, none: true };
     const ms = st && a.at ? Math.max(0, a.at - st) : null;
     if (ms != null && ms > limit) return { p, i, none: true, late: true };
+    if (isText(qz)) return { p, i, c: t.map(x => String(x).trim()).join(' / '), ms, ok: qz.fields.every((f, k) => f.answers.map(norm).includes(norm(t[k]))) };
     return { p, i, c: a.c, ms, ok: a.c === qz.answer };
   });
   const right = rows.filter(r => r.ok).sort((a, b) => (a.ms ?? 1e9) - (b.ms ?? 1e9));
   right.forEach((r, k) => { r.rank = k + 1; r.pts = SCORE.correct + (SCORE.bonus[k] || 0); S.scores[r.p] = (S.scores[r.p] || 0) + r.pts; });
   const results = {};
-  rows.forEach(r => results[r.p] = { ok: !!r.ok, ms: r.ms ?? null, rank: r.rank || 0, pts: r.pts || 0, c: r.none ? -1 : r.c });
+  rows.forEach(r => results[r.p] = { ok: !!r.ok, ms: r.ms ?? null, rank: r.rank || 0, pts: r.pts || 0, none: !!r.none, c: r.none ? -1 : r.c });
   S.quiz.results = results; S.quiz.rows = rows;
   S.quizIdx++; S.step = 'quiz-reveal'; save();
   if (net) {
     try {
-      await net.update(roomPath(), { scores: S.scores, 'quiz/state': 'reveal', 'quiz/answer': qz.answer, 'quiz/note': qz.note || '', 'quiz/results': results });
+      await net.update(roomPath(), { scores: S.scores, 'quiz/state': 'reveal', 'quiz/answer': isText(qz) ? null : qz.answer, 'quiz/answerText': isText(qz) ? answerText(qz) : null, 'quiz/note': qz.note || '', 'quiz/results': results });
     } catch (e) { console.error(e); }
   }
   closing = false;
   sfx.reveal();
   showReveal();
+}
+function answerText(qz) {
+  return qz.fields.map(f => `${qz.fields.length > 1 ? f.label + ' ' : ''}${f.answers.join(', ')}`).join(' / ');
 }
 function showReveal() {
   const n = S.quiz.n, qz = quizAt(n);
@@ -656,13 +673,13 @@ function showReveal() {
   const sorted = [...rows.filter(r => r.ok).sort((a, b) => a.rank - b.rank), ...rows.filter(r => !r.ok && !r.none), ...rows.filter(r => r.none)];
   const medal = r => r.rank === 1 ? '🥇' : r.rank === 2 ? '🥈' : r.rank === 3 ? '🥉' : r.ok ? r.rank + '등' : '';
   const sec = r => r.ms != null ? (r.ms / 1000).toFixed(2) + '초' : '';
-  const counts = qz.choices.map((_, i) => rows.filter(r => !r.none && r.c === i).length);
+  const counts = isText(qz) ? [] : qz.choices.map((_, i) => rows.filter(r => !r.none && r.c === i).length);
   const any = rows.some(r => !r.none);
   overlay(`<div class="quiz rv"><div class="qhead"><span>🎄 퀴즈 ${n + 1} 정답!</span></div>
     <div class="qtxt">${esc(qz.q)}</div>
-    <div class="choices ${qz.choices.length === 2 ? 'ox' : ''}">${qz.choices.map((c, i) => `<div class="choice c${i} ${i === qz.answer ? 'right' : 'dim'}">${qz.choices.length === 2 ? esc(c) : `<span class="no">${i + 1}</span>${esc(c)}`}${any ? `<span style="margin-left:auto;font-size:.6em">${counts[i]}명</span>` : ''}</div>`).join('')}</div>
+    ${isText(qz) ? `<div class="answer-box">정답: ${esc(answerText(qz))}</div>` : `<div class="choices ${qz.choices.length === 2 ? 'ox' : ''}">${qz.choices.map((c, i) => `<div class="choice c${i} ${i === qz.answer ? 'right' : 'dim'}">${qz.choices.length === 2 ? esc(c) : `<span class="no">${i + 1}</span>${esc(c)}`}${any ? `<span style="margin-left:auto;font-size:.6em">${counts[i]}명</span>` : ''}</div>`).join('')}</div>`}
     ${qz.note ? `<div class="note">${esc(qz.note)}</div>` : ''}
-    ${any ? `<div class="rank">${sorted.map(r => `<div class="${r.ok ? 'ok1' : ''}"><span>${medal(r)}</span><span style="text-align:left">${esc(name(r.i))}</span><span>${sec(r)}</span><span>${r.none ? '—' : r.ok ? '⭕' : '❌'}</span><span class="pts">${r.pts ? '+' + r.pts : ''}</span></div>`).join('')}</div>` : ''}
+    ${any ? `<div class="rank">${sorted.map(r => `<div class="${r.ok ? 'ok1' : ''}"><span>${medal(r)}</span><span style="text-align:left">${esc(name(r.i))}${isText(qz) && !r.none ? ` <small class="typed">"${esc(r.c)}"</small>` : ''}</span><span>${sec(r)}</span><span>${r.none ? '—' : r.ok ? '⭕' : '❌'}</span><span class="pts">${r.pts ? '+' + r.pts : ''}</span></div>`).join('')}</div>` : ''}
     <button class="big" id="ok">계속 ▶ ${esc(name(slot().p))} 님 한 번 더</button></div>`);
   drawBoard();
   $('#ok').onclick = async () => { if (net) net.update(roomPath('quiz'), { state: 'idle' }).catch(() => {}); afterEvent(); };

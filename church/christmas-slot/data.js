@@ -56,9 +56,20 @@ export const HEAVY_PLAN = [
   ['h23', 'h22'], // 8번
 ];
 
+// 서술형 퀴즈 정답 (진행자만 아는 내용이라 여기에 적어 둔다. 비어 있으면 그 문제는 나오지 않는다)
+export const ABSENT_MEMBERS = []; // 오늘 참석하지 않은 목원 이름 (세 글자씩), 예: ['홍길동', '김철수']
+export const PASTOR = '';         // 담임 목사님 성함 (세 글자)
+export const PASTOR_WIFE = '';    // 사모님 성함 (세 글자)
+
 // 퀴즈 문제 모음 (부부 점수 합산 개인전). 게임마다 이 가운데서 겹치지 않게 랜덤으로 나온다.
 // answer는 0부터 센 정답 번호.
 export const QUIZZES = [
+  // ---- 서술형 (must: 매 게임 꼭 나옴, sec: 이 문제만의 제한 시간). 띄어쓰기는 무시하고 글자가 정확히 같아야 정답
+  { type: 'text', must: true, sec: 30, q: '우리 목장 목원 중 오늘 참석하지 않은 목원 아무나 한 명의 성과 이름을 세 글자로 쓰시오.',
+    fields: [{ label: '목원 이름', answers: ABSENT_MEMBERS }], note: '두 글자만 쓰거나 오타가 있으면 오답' },
+  { type: 'text', must: true, sec: 40, q: '우리 교회 담임 목사님과 사모님의 성과 이름을 각각 세 글자로 쓰시오.',
+    fields: [{ label: '담임 목사님', answers: [PASTOR] }, { label: '사모님', answers: [PASTOR_WIFE] }], note: '두 분 모두 맞아야 정답' },
+  { type: 'text', must: true, sec: 30, num: true, q: '84 + 93 + 75 = ?', fields: [{ label: '답', answers: ['252'] }] },
   { q: '성경에 동방박사가 "세 명"이라고 적혀 있다?', choices: ['O', 'X'], answer: 1,
     note: '예물이 세 가지라서 세 명으로 알려졌어요' },
   { q: '예수님이 태어나신 마을은?', choices: ['나사렛', '베들레헴', '예루살렘', '갈릴리'], answer: 1, note: '마태복음 2:1' },

@@ -50,7 +50,7 @@ button{font:inherit;border:0;border-radius:18px;cursor:pointer;color:#fff}
 <main id="main"><p>연결 중…</p></main>
 <div class="me" id="me"></div>
 <script type="module">
-import { connect, parseDb } from './net.js?v=20261219b';
+import { connect, parseDb } from './net.js?v=20261219c';
 
 const qs = new URLSearchParams(location.search);
 const room = (qs.get('r') || '').toUpperCase();
@@ -102,7 +102,8 @@ function draw() {
   const st = quiz?.state;
   if (st === 'open') {
     if (quiz.id !== lastQuizId) { lastQuizId = quiz.id; navigator.vibrate?.(250); recvAt = Date.now(); }
-    return answered[quiz.id] != null ? drawSent() : drawQuiz();
+    if (answered[quiz.id] != null) { main.dataset.view = ''; return drawSent(); }
+    return drawQuiz();
   }
   if (writing && st !== 'end') return drawWrite();
   main.dataset.view = '';
@@ -163,9 +164,22 @@ function choicesHtml(extra = () => '') {
 
 function drawQuiz() {
   const end = (recvAt || Date.now()) + quiz.sec * 1000;
+  const startTick = () => { tick = setInterval(() => { const t = $('#t'); if (t) t.textContent = Math.max(0, Math.ceil((end - Date.now()) / 1000)); }, 250); };
+  if (quiz.type === 'text') {
+    if (main.dataset.view === 'tq' + quiz.id) { startTick(); return; } // 쓰는 중에는 다시 그리지 않음
+    main.dataset.view = 'tq' + quiz.id;
+    main.innerHTML = `<div class="timer" id="t">${quiz.sec}</div><div class="q">${esc(quiz.q)}</div>
+      <div class="notes">${(quiz.labels || ['답']).map((l, k) => `<label><span>${esc(l)}</span><input data-k="${k}" ${quiz.num ? 'inputmode="numeric"' : ''} autocomplete="off" maxlength="20"></label>`).join('')}</div>
+      <button class="save" id="send">제출하기 ✓</button>`;
+    const ins = [...main.querySelectorAll('[data-k]')];
+    ins[0]?.focus();
+    $('#send').onclick = () => { const t = ins.map(i => i.value.trim()); if (!t.some(Boolean)) return alert('답을 적어 주세요'); submit(t); };
+    startTick(); return;
+  }
+  main.dataset.view = '';
   main.innerHTML = `<div class="timer" id="t">${quiz.sec}</div><div class="q">${esc(quiz.q)}</div>${choicesHtml()}`;
   main.querySelectorAll('[data-c]').forEach(b => b.onclick = () => submit(+b.dataset.c));
-  tick = setInterval(() => { const t = $('#t'); if (t) t.textContent = Math.max(0, Math.ceil((end - Date.now()) / 1000)); }, 250);
+  startTick();
 }
 
 function submit(c) {
@@ -173,22 +187,24 @@ function submit(c) {
   answered[quiz.id] = c;
   sessionStorage.setItem('xmas-ans-' + room, JSON.stringify(answered));
   navigator.vibrate?.(60);
-  net.set(path(`answers/${quiz.id}/${me}`), { c, at: net.TS() });
+  net.set(path(`answers/${quiz.id}/${me}`), Array.isArray(c) ? { t: c, at: net.TS() } : { c, at: net.TS() });
   drawSent();
 }
 
 function drawSent() {
   clearInterval(tick);
-  main.innerHTML = `<div class="big">📮</div><h1>제출 완료!</h1><p>TV에서 정답이 공개될 때까지 기다려 주세요</p>${choicesHtml(i => i === answered[quiz.id] ? 'mine' : 'dim')}`;
+  const a = answered[quiz.id];
+  main.innerHTML = `<div class="big">📮</div><h1>제출 완료!</h1><p>TV에서 정답이 공개될 때까지 기다려 주세요</p>${Array.isArray(a) ? `<div class="q">내 답: ${esc(a.join(' / '))}</div>` : choicesHtml(i => i === a ? 'mine' : 'dim')}`;
 }
 
 function drawReveal() {
   const r = quiz.results?.[me];
   let head;
-  if (!r || r.c < 0) head = '<div class="big">😴</div><div class="res">제출하지 못했어요</div>';
+  if (!r || r.none || r.c === -1) head = '<div class="big">😴</div><div class="res">제출하지 못했어요</div>';
   else if (r.ok) head = `<div class="big">${r.rank === 1 ? '🥇' : r.rank === 2 ? '🥈' : r.rank === 3 ? '🥉' : '⭕'}</div><div class="res">정답! +${r.pts}점</div><p>${r.ms != null ? (r.ms / 1000).toFixed(2) + '초 · ' : ''}정답자 중 ${r.rank}등</p>`;
   else head = '<div class="big">❌</div><div class="res">아쉬워요!</div>';
-  main.innerHTML = `${head}<div class="q">${esc(quiz.q)}</div>${choicesHtml(i => i === quiz.answer ? 'mine' : 'dim')}${quiz.note ? `<p>${esc(quiz.note)}</p>` : ''}`;
+  main.dataset.view = '';
+  main.innerHTML = `${head}<div class="q">${esc(quiz.q)}</div>${quiz.type === 'text' ? `<div class="q" style="color:#ffe680">정답: ${esc(quiz.answerText || '')}</div>${r && !r.none ? `<p>내 답: ${esc(r.c)}</p>` : ''}` : choicesHtml(i => i === quiz.answer ? 'mine' : 'dim')}${quiz.note ? `<p>${esc(quiz.note)}</p>` : ''}`;
 }
 
 start();
