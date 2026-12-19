@@ -124,7 +124,7 @@ function drawWrite() {
   const others = Object.keys(players).filter(p => p !== me).sort((a, b) => players[a].seat - players[b].seat);
   if (!drafts) { drafts = {}; others.forEach(p => drafts[p] = allNotes?.[p]?.[me] || ''); }
   main.innerHTML = `<h1>✍️ 한마디씩 적어 주세요</h1>
-    <p class="guide">칭찬, 하고 싶은 말, 격려의 한마디 <b>모두 좋아요!</b><br><b>키워드 또는 문구 또는 문장</b>으로 적어 주세요.<br>그 사람이 칭찬 릴레이를 받을 때 TV에 내 이름과 함께 떠요.</p>
+    <p class="guide">칭찬, 하고 싶은 말, 격려의 한마디 <b>모두 좋아요!</b><br><b>키워드 또는 문구 또는 문장</b>으로 적어 주세요.<br>그 사람이 칭찬 릴레이를 받을 때 TV에 <b>이름 없이</b> 말풍선으로 떠요. 누가 썼는지 맞혀 봐요!</p>
     <div class="notes">${others.map(p => `<label><span>${esc(players[p].name)}</span><input data-to="${p}" maxlength="60" value="${esc(drafts[p])}" placeholder="예: 늘 먼저 웃어 주는 사람"></label>`).join('')}</div>
     <button class="save" id="save">다 적었어요 ✓</button>
     <p style="font-size:13px">나중에 다시 고칠 수 있어요</p>`;

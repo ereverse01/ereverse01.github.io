@@ -409,7 +409,7 @@ function reveal() {
     S.step = 'question'; S.history.push({ turn: S.turn, ...S.card });
     save(); drawTop(); showQuestion();
   } else {
-    S.event = kind; S.override = ''; S.step = kind === 'praise' ? 'praise' : 'event'; S.praiseIdx = 0;
+    S.event = kind; S.override = ''; S.step = kind === 'praise' ? 'praise' : 'event'; S.praiseOrder = null; praiseShown = new Set();
     save(); drawTop(); kind === 'praise' ? showPraise() : showEvent();
   }
 }
@@ -472,19 +472,31 @@ function showEvent() {
 }
 
 // ---- 칭찬 릴레이
+let praiseShown = new Set();
 function showPraise() {
-  const p = slot().p;
-  const order = Array.from({ length: 7 }, (_, k) => (p + 1 + k) % 8);
-  const i = S.praiseIdx, w = order[i];
-  const ic = S.reels[0];
-  const msg = notes?.[pid(p)]?.[pid(w)];
+  const p = slot().p, target = pid(p);
+  const got = notes?.[target] || {};
+  // 쓴 사람 순서가 드러나지 않게 섞되, 한 번 정한 순서는 유지
+  const order = (S.praiseOrder || []).filter(w => got[w]);
+  Object.keys(got).filter(w => got[w] && !order.includes(w)).sort(() => Math.random() - .5).forEach(w => order.push(w));
+  S.praiseOrder = order; save();
+  const ic = S.reels[0], n = order.length;
+  const size = n <= 2 ? 'xl' : n <= 4 ? 'lg' : 'md';
   overlay(`<div class="ev praise"><div class="icons small">${icon(ic)}${icon(ic)}${icon(ic)}</div>
-    <h1>💬 칭찬 릴레이</h1><p>${esc(name(p))} 님에게 한마디씩!</p>
-    <div class="note-card"><div class="from">${esc(name(w))} 님의 한마디</div>
-      <div class="msg ${msg ? '' : 'empty'}">${msg ? esc(msg) : '즉석에서 한마디 해 주세요 🎤'}</div></div>
-    <div class="relay">${order.map((q, k) => `<span class="${k < i ? 'done' : k === i ? 'now' : ''}">${esc(name(q))}</span>`).join('')}</div>
-    <button class="big ${i >= order.length - 1 ? 'green' : ''}" id="ok">${i >= order.length - 1 ? `칭찬 끝! ${esc(name(p))} 님 한 번 더 ▶` : '다음 사람 ▶'}</button></div>`);
-  $('#ok').onclick = () => { if (S.praiseIdx >= order.length - 1) { afterEvent(); } else { S.praiseIdx++; save(); sfx.beep(); showPraise(); } };
+    <h1>💬 칭찬 릴레이</h1><p>${esc(name(p))} 님에게 온 한마디</p>
+    ${n ? `<div class="bubbles ${size}">${order.map((w, k) => `<div class="bubble b${k % 4}" data-w="${w}" style="animation-delay:${k * .25}s">
+        <div class="txt">${esc(got[w])}</div>${praiseShown.has(w) ? `<div class="by">— ${esc(name(+w.slice(1)))}</div>` : ''}</div>`).join('')}</div>
+      <div class="hint">누가 쓴 한마디일까요? 말풍선을 누르면 쓴 사람이 나와요</div>`
+    : '<div class="note-card"><div class="msg empty">아직 적은 한마디가 없어요. 즉석에서 한마디씩! 🎤</div></div>'}
+    <button class="big green" id="ok">칭찬 끝! ${esc(name(p))} 님 한 번 더 ▶</button></div>`);
+  document.querySelectorAll('.bubble').forEach(el => el.onclick = () => {
+    const w = el.dataset.w;
+    praiseShown.has(w) ? praiseShown.delete(w) : praiseShown.add(w);
+    sfx.beep();
+    const by = el.querySelector('.by');
+    if (by) by.remove(); else el.insertAdjacentHTML('beforeend', `<div class="by">— ${esc(name(+w.slice(1)))}</div>`);
+  });
+  $('#ok').onclick = () => { S.praiseOrder = null; praiseShown = new Set(); afterEvent(); };
 }
 
 // ---- 퀴즈
