@@ -43,7 +43,7 @@ const coupleScore = c => (S.scores[pid(c * 2)] || 0) + (S.scores[pid(c * 2 + 1)]
 const slot = () => S.schedule[S.turn];
 
 // ------------------------------------------------------------ 실시간 연결
-let net = null, joined = {}, netNote = '';
+let net = null, joined = {}, notes = {}, netNote = '';
 const roomPath = p => `rooms/${S.room}${p ? '/' + p : ''}`;
 async function ensureNet() {
   if (net) return net;
@@ -51,6 +51,7 @@ async function ensureNet() {
   try {
     net = await connect(S.db, { local: LOCAL });
     net.on(roomPath('joined'), v => { joined = v || {}; onJoined(); });
+    net.on(roomPath('notes'), v => { notes = v || {}; onJoined(); if (S.step === 'praise' && $('#overlay:not(.hidden) .praise')) showPraise(); });
     netNote = '';
   } catch (e) {
     console.error(e);
@@ -69,16 +70,99 @@ let onJoinedHook = () => {};
 function onJoined() { onJoinedHook(); }
 
 // ------------------------------------------------------------ 소리
-let ac = null, muted = localStorage.getItem('xmas-mute') === '1';
-function audio() { if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch {} } if (ac?.state === 'suspended') ac.resume(); return ac; }
-function tone(f, d = .15, type = 'sine', v = .2, when = 0) {
-  if (muted || !audio()) return;
-  const t = ac.currentTime + when, o = ac.createOscillator(), g = ac.createGain();
-  o.type = type; o.frequency.value = f; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + d);
-  o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d + .02);
+let ac = null, sfxOut = null, bgmOut = null;
+let muted = localStorage.getItem('xmas-mute') === '1';
+let musicOn = localStorage.getItem('xmas-music') !== '0';
+// 아이패드·아이폰은 무음 스위치가 켜져 있으면 웹 소리가 안 난다. 소리 없는 <audio>를 함께 틀면 무음 모드에서도 들린다.
+let unlockEl = null;
+function silentWav() {
+  const n = 800, b = new Uint8Array(44 + n), v = new DataView(b.buffer), w = (o, t) => [...t].forEach((c, i) => b[o + i] = c.charCodeAt(0));
+  w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, 'data'); v.setUint32(40, n, true); b.fill(128, 44);
+  return 'data:audio/wav;base64,' + btoa(String.fromCharCode(...b));
 }
+function audio() {
+  if (!ac) {
+    try {
+      if (navigator.audioSession) navigator.audioSession.type = 'playback';
+      ac = new (window.AudioContext || window.webkitAudioContext)();
+      sfxOut = ac.createGain(); sfxOut.gain.value = 1; sfxOut.connect(ac.destination);
+      bgmOut = ac.createGain(); bgmOut.gain.value = 0; bgmOut.connect(ac.destination);
+    } catch {}
+  }
+  if (!unlockEl) { unlockEl = new Audio(silentWav()); unlockEl.loop = true; unlockEl.setAttribute('playsinline', ''); }
+  if (unlockEl.paused) unlockEl.play().catch(() => {});
+  if (ac?.state === 'suspended' || ac?.state === 'interrupted') ac.resume();
+  return ac;
+}
+function tone(f, d = .15, type = 'sine', v = .2, when = 0, out) {
+  if (!audio()) return;
+  if (!out && muted) return;
+  const t = ac.currentTime + when, o = ac.createOscillator(), g = ac.createGain();
+  o.type = type; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + .008); g.gain.exponentialRampToValueAtTime(.0001, t + d);
+  o.connect(g).connect(out || sfxOut); o.start(t); o.stop(t + d + .05);
+}
+
+// ---- 배경음악: '고요한 밤 거룩한 밤' 오르골 (1818년 곡, 저작권 없음)
+const bgm = (() => {
+  const N = { C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, G4: 392, A4: 440, B4: 493.88, C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46 };
+  // [음, 길이(8분음표 단위)]
+  const MEL = [
+    ['G4',3],['A4',1],['G4',2],['E4',6], ['G4',3],['A4',1],['G4',2],['E4',6],
+    ['D5',4],['D5',2],['B4',6], ['C5',4],['C5',2],['G4',6],
+    ['A4',4],['A4',2],['C5',3],['B4',1],['A4',2], ['G4',3],['A4',1],['G4',2],['E4',6],
+    ['A4',4],['A4',2],['C5',3],['B4',1],['A4',2], ['G4',3],['A4',1],['G4',2],['E4',6],
+    ['D5',4],['D5',2],['F5',3],['D5',1],['B4',2], ['C5',6],['E5',6],
+    ['C5',3],['G4',1],['E4',2],['G4',3],['F4',1],['D4',2], ['C4',12],
+  ];
+  // 반 마디(8분음표 6개)마다 화음 뿌리음
+  const CH = ['C','C','C','C','G','G','C','C','F','F','C','C','F','F','C','C','G','G','C','C','C','G','C','C'];
+  const ROOT = { C: [130.81, 196, 261.63], F: [174.61, 261.63, 349.23], G: [98, 146.83, 246.94] };
+  const E8 = .3; // 8분음표 길이(초)
+  const events = []; let t = 0;
+  MEL.forEach(([n, d]) => { events.push({ t, f: N[n], d: d * E8, mel: 1 }); t += d; });
+  CH.forEach((c, i) => { const [r, f5, oc] = ROOT[c]; events.push({ t: i * 6, f: r, d: 6 * E8, bass: 1 }); events.push({ t: i * 6 + 2, f: f5, d: 2 * E8 }); events.push({ t: i * 6 + 4, f: oc, d: 2 * E8 }); });
+  events.sort((a, b) => a.t - b.t);
+  const LOOP = (t + 6) * E8; // 끝나고 잠깐 쉬었다 다시
+  let timer = null, loopStart = 0, idx = 0, round = 0;
+  const box = (f, when, d, v) => { tone(f, Math.min(d, 1.6) + .4, 'sine', v, when, bgmOut); tone(f * 2, .5, 'triangle', v * .18, when, bgmOut); };
+  function schedule() {
+    const now = ac.currentTime;
+    while (true) {
+      if (idx >= events.length) { idx = 0; round++; loopStart += LOOP; }
+      const e = events[idx], at = loopStart + e.t * E8;
+      if (at > now + 1.2) break;
+      if (at >= now - .05) {
+        const up = round % 2 ? 2 : 1; // 한 바퀴씩 번갈아 한 옥타브 높게
+        if (e.mel) box(e.f * up, at - now, e.d, .11);
+        else if (e.bass) tone(e.f, e.d * .9, 'sine', .07, at - now, bgmOut);
+        else box(e.f * up, at - now, e.d, .03);
+      }
+      idx++;
+    }
+  }
+  return {
+    start() {
+      if (!musicOn || timer || !audio()) return;
+      loopStart = ac.currentTime + .3; idx = 0; round = 0;
+      bgmOut.gain.cancelScheduledValues(ac.currentTime); bgmOut.gain.setTargetAtTime(.8, ac.currentTime, .5);
+      timer = setInterval(schedule, 250); schedule();
+    },
+    stop() { if (!timer) return; clearInterval(timer); timer = null; if (bgmOut) bgmOut.gain.setTargetAtTime(0, ac.currentTime, .2); },
+    duck(on) { if (bgmOut && timer) bgmOut.gain.setTargetAtTime(on ? .15 : .8, ac.currentTime, on ? .08 : .8); },
+  };
+})();
+
+// 슬롯이 도는 동안 '띠리리리리' 소리
+const spinSound = (() => {
+  const PAT = [1047, 1319, 1568, 2093, 1568, 1319];
+  let timer = null, k = 0;
+  return {
+    start() { if (timer) return; k = 0; timer = setInterval(() => { tone(PAT[k++ % PAT.length], .06, 'square', .06); }, 55); },
+    stop() { clearInterval(timer); timer = null; },
+  };
+})();
 const sfx = {
-  tick: () => tone(1500 + Math.random() * 300, .03, 'square', .03),
   stop: () => { tone(220, .12, 'triangle', .25); tone(660, .2, 'sine', .12, .02); },
   ding: () => { tone(1319, .5, 'sine', .2); tone(1760, .6, 'sine', .12, .12); },
   jingle: () => { const E = 659, G = 784, C = 523, D = 587; [[E, .2], [E, .2], [E, .4], [E, .2], [E, .2], [E, .4], [E, .2], [G, .2], [C, .3], [D, .1], [E, .7]].reduce((w, [f, d]) => { tone(f, d * .95, 'triangle', .22, w); tone(f * 2, d * .6, 'sine', .05, w); return w + d * .8; }, 0); },
@@ -113,7 +197,7 @@ function fullscreen() {
   else toast('사파리 공유 버튼 → "홈 화면에 추가"로 열면 꽉 찬 화면이 돼요');
 }
 function toast(msg, ms = 2600) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.append(t); setTimeout(() => t.remove(), ms); }
-document.addEventListener('pointerdown', () => { audio(); keepAwake(); }, { once: false, passive: true });
+document.addEventListener('pointerdown', () => { audio(); keepAwake(); if (S.phase === 'play' && S.step !== 'spinning') setTimeout(() => bgm.start(), 400); }, { passive: true });
 
 // ------------------------------------------------------------ 1. 설정 화면
 function renderSetup() {
@@ -177,7 +261,7 @@ async function renderLobby() {
     <div class="actions"><button class="ghost" id="back">← 설정</button><button class="ghost" id="fs2">⛶ 전체화면</button></div></div>`;
   $('#back').onclick = () => { S.phase = 'setup'; save(); render(); };
   $('#fs2').onclick = fullscreen;
-  $('#start').onclick = () => { audio(); keepAwake(); S.phase = 'play'; save(); render(); sfx.jingle(); };
+  $('#start').onclick = () => { audio(); keepAwake(); S.phase = 'play'; save(); render(); sfx.jingle(); setTimeout(() => bgm.start(), 2500); };
   const n = await ensureNet();
   if (S.phase !== 'lobby') return;
   if (!n) {
@@ -192,9 +276,10 @@ async function renderLobby() {
     const q = qrcode(0, 'M'); q.addData(u.href); q.make();
     $('#qr').innerHTML = q.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
     $('#url').textContent = u.href;
-    $('#lnote').textContent = `방 번호 ${S.room} · 자기 이름을 누르면 입장 완료`;
+    $('#lnote').innerHTML = `방 번호 ${S.room} · 자기 이름을 누르고, <b style="color:#ffe680">다른 분들에게 한마디씩</b> 적어 주세요<br><small>칭찬, 하고 싶은 말, 격려의 한마디 모두 좋아요 · 키워드 또는 문구 또는 문장으로</small>`;
   }
-  const draw = () => { const el = $('#joined'); if (el) el.innerHTML = S.names.map((_, i) => `<div class="chip ${joined[pid(i)] ? 'on' : ''}">${joined[pid(i)] ? '✓ ' : ''}${esc(name(i))}</div>`).join(''); };
+  const wrote = i => Object.values(notes).filter(o => o && o[pid(i)]).length;
+  const draw = () => { const el = $('#joined'); if (el) el.innerHTML = S.names.map((_, i) => `<div class="chip ${joined[pid(i)] ? 'on' : ''}">${joined[pid(i)] ? '✓ ' : ''}${esc(name(i))}${joined[pid(i)] ? ` <small>✍️ ${wrote(i)}/7</small>` : ''}</div>`).join(''); };
   onJoinedHook = draw; draw();
 }
 
@@ -208,7 +293,7 @@ function renderPlay() {
   }).join('');
   app.innerHTML = `
     <header class="top"><div class="prog" id="prog"></div><div class="who" id="who"></div>
-      <div class="tools"><button id="mute" title="소리">${muted ? '🔇' : '🔊'}</button><button id="fs" title="전체화면">⛶</button><button id="gear" title="진행자 메뉴">⚙️</button></div></header>
+      <div class="tools"><button id="music" title="배경음악">${musicOn ? '🎵' : '<s>🎵</s>'}</button><button id="mute" title="효과음">${muted ? '🔇' : '🔊'}</button><button id="fs" title="전체화면">⛶</button><button id="gear" title="진행자 메뉴">⚙️</button></div></header>
     <main class="center">
       <div class="machine" id="machine"><div class="lights">${dots}</div>
         <div class="hat">${icon('hat')}</div>
@@ -220,10 +305,11 @@ function renderPlay() {
     </main>
     <footer class="board" id="board"></footer>
     <div id="overlay" class="hidden"></div>`;
+  $('#music').onclick = () => { musicOn = !musicOn; localStorage.setItem('xmas-music', musicOn ? '1' : '0'); $('#music').innerHTML = musicOn ? '🎵' : '<s>🎵</s>'; musicOn ? bgm.start() : bgm.stop(); toast(musicOn ? '배경음악 켬' : '배경음악 끔', 1200); };
   $('#mute').onclick = () => { muted = !muted; localStorage.setItem('xmas-mute', muted ? '1' : '0'); $('#mute').textContent = muted ? '🔇' : '🔊'; };
   $('#fs').onclick = fullscreen;
   $('#gear').onclick = menu;
-  $('#spin').onclick = spin;
+  $('#spin').onclick = () => (S.step === 'stopped' ? reveal() : spin());
   $('#lever').onclick = spin;
   drawTop(); drawBoard();
   ensureNet().then(n => n && publishRoom());
@@ -243,7 +329,12 @@ function drawTop() {
   $('#prog').innerHTML = `${Math.floor(t / 8) + 1}바퀴 · ${t + 1} / ${TOTAL()}${S.override ? ` <b style="color:#ffe680">(${EV[S.override]} 예약)</b>` : ''}`;
   $('#who').innerHTML = S.step === 'end' ? '🎄 Merry Christmas 🎄' : `🎅 ${esc(name(s.p))} 님 차례${S.again ? '<small>질문 받으러 한 번 더!</small>' : ''}`;
   const b = $('#spin');
-  if (b) { b.textContent = S.again ? '🎰 한 번 더!' : '🎰 돌리기'; b.disabled = S.step !== 'ready'; b.style.visibility = S.step === 'ready' ? 'visible' : 'hidden'; }
+  if (b) {
+    const stopped = S.step === 'stopped', show = stopped || S.step === 'ready';
+    b.textContent = stopped ? REVEAL_LABEL[S.pending] || '보기 ▶' : S.again ? '🎰 한 번 더!' : '🎰 돌리기';
+    b.classList.toggle('green', stopped);
+    b.disabled = !show; b.style.visibility = show ? 'visible' : 'hidden';
+  }
 }
 function drawBoard() {
   const el = $('#board'); if (!el) return;
@@ -288,29 +379,38 @@ async function spin() {
   reels.forEach(r => r.classList.remove('hit'));
   document.querySelectorAll('.badge').forEach(b => b.remove());
   $('#machine').classList.remove('win');
-  let ticking = true; const tk = setInterval(() => ticking && sfx.tick(), 75);
+  bgm.duck(true); spinSound.start();
   const same2 = d.reels[0] === d.reels[1];
   const p0 = spinReel(reels[0], S.reels[0], d.reels[0], 1500).then(sfx.stop);
   const p1 = spinReel(reels[1], S.reels[1], d.reels[1], 2100).then(() => { sfx.stop(); if (same2) { reels[2].classList.add('suspense'); sfx.beep(); } });
   const p2 = spinReel(reels[2], S.reels[2], d.reels[2], same2 ? 4300 : 2700).then(sfx.stop);
   await Promise.all([p0, p1, p2]);
-  ticking = false; clearInterval(tk);
+  spinSound.stop();
   reels[2].classList.remove('suspense');
   S.reels = d.reels;
   const counts = {}; d.reels.forEach(r => counts[r] = (counts[r] || 0) + 1);
   reels.forEach((r, i) => { if (counts[d.reels[i]] > 1) r.classList.add('hit'); });
   const m = $('#machine');
-  if (d.kind === 'L') { sfx.ding(); await wait(500); }
-  else if (d.kind === 'H') { sfx.ding(); badge(m, 'DOUBLE!'); await wait(1300); }
-  else { m.classList.add('win'); sfx.jingle(); snow.burst(); badge(m, d.kind === 'quiz' ? 'QUIZ TIME!' : d.kind === 'gift' ? 'GIFT!' : 'JACKPOT!'); await wait(1800); }
-  if (d.kind === 'L' || d.kind === 'H') {
+  setTimeout(() => bgm.duck(false), d.kind === 'L' || d.kind === 'H' ? 600 : 2600);
+  if (d.kind === 'L') sfx.ding();
+  else if (d.kind === 'H') { sfx.ding(); badge(m, 'DOUBLE!'); }
+  else { m.classList.add('win'); sfx.jingle(); snow.burst(); badge(m, d.kind === 'quiz' ? 'QUIZ TIME!' : d.kind === 'gift' ? 'GIFT!' : 'JACKPOT!'); }
+  // 결과 그림을 보여 준 채로 멈추고, 버튼을 눌러야 질문·이벤트가 열린다
+  S.pending = d.kind; S.step = 'stopped'; save(); drawTop();
+}
+const REVEAL_LABEL = { L: '📜 질문 보기 ▶', H: '🕯️ 질문 보기 ▶', quiz: '🎄 퀴즈 보기 ▶', praise: '💬 칭찬 릴레이 시작 ▶', gift: '🎁 선물 열기 ▶' };
+function reveal() {
+  if (S.step !== 'stopped') return;
+  const kind = S.pending; S.pending = null;
+  document.querySelectorAll('.badge').forEach(b => b.remove());
+  if (kind === 'L' || kind === 'H') {
     const p = slot().p;
-    S.card = { kind: d.kind, p, q: d.kind === 'H' ? pickHeavy(p) : pickLight() };
+    S.card = { kind, p, q: kind === 'H' ? pickHeavy(p) : pickLight() };
     S.step = 'question'; S.history.push({ turn: S.turn, ...S.card });
-    save(); showQuestion();
+    save(); drawTop(); showQuestion();
   } else {
-    S.event = d.kind; S.override = ''; S.step = d.kind === 'praise' ? 'praise' : 'event'; S.praiseIdx = 0;
-    save(); d.kind === 'praise' ? showPraise() : showEvent();
+    S.event = kind; S.override = ''; S.step = kind === 'praise' ? 'praise' : 'event'; S.praiseIdx = 0;
+    save(); drawTop(); kind === 'praise' ? showPraise() : showEvent();
   }
 }
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -359,8 +459,8 @@ function showEvent() {
   if (S.event === 'gift') {
     const c = coupleOf(p);
     overlay(`<div class="ev"><div class="icons">${icon('gift')}${icon('gift')}${icon('gift')}</div>
-      <h1>🎁 선물 타임!</h1><p>${esc(coupleName(c))} 부부<br>선물을 받으세요!</p>
-      <button class="big" id="ok">선물 받았어요! ${esc(name(p))} 님 한 번 더 ▶</button></div>`);
+      <h1>🎁 선물 타임!</h1><p>${esc(coupleName(c))} 부부<br>선물을 고르세요!</p>
+      <button class="big" id="ok">선물 골랐어요! ${esc(name(p))} 님 한 번 더 ▶</button></div>`);
     $('#ok').onclick = afterEvent;
   } else if (S.event === 'quiz') {
     const qz = QUIZZES[S.quizIdx % QUIZZES.length];
@@ -375,10 +475,13 @@ function showEvent() {
 function showPraise() {
   const p = slot().p;
   const order = Array.from({ length: 7 }, (_, k) => (p + 1 + k) % 8);
-  const i = S.praiseIdx;
+  const i = S.praiseIdx, w = order[i];
   const ic = S.reels[0];
-  overlay(`<div class="ev"><div class="icons">${icon(ic)}${icon(ic)}${icon(ic)}</div>
+  const msg = notes?.[pid(p)]?.[pid(w)];
+  overlay(`<div class="ev praise"><div class="icons small">${icon(ic)}${icon(ic)}${icon(ic)}</div>
     <h1>💬 칭찬 릴레이</h1><p>${esc(name(p))} 님에게 한마디씩!</p>
+    <div class="note-card"><div class="from">${esc(name(w))} 님의 한마디</div>
+      <div class="msg ${msg ? '' : 'empty'}">${msg ? esc(msg) : '즉석에서 한마디 해 주세요 🎤'}</div></div>
     <div class="relay">${order.map((q, k) => `<span class="${k < i ? 'done' : k === i ? 'now' : ''}">${esc(name(q))}</span>`).join('')}</div>
     <button class="big ${i >= order.length - 1 ? 'green' : ''}" id="ok">${i >= order.length - 1 ? `칭찬 끝! ${esc(name(p))} 님 한 번 더 ▶` : '다음 사람 ▶'}</button></div>`);
   $('#ok').onclick = () => { if (S.praiseIdx >= order.length - 1) { afterEvent(); } else { S.praiseIdx++; save(); sfx.beep(); showPraise(); } };
@@ -522,7 +625,7 @@ document.addEventListener('keydown', e => {
   if (e.code === 'Space' || e.code === 'Enter') {
     e.preventDefault();
     const b = $('#overlay:not(.hidden) .big') || $('#overlay:not(.hidden) .ghost#close');
-    if (b) b.click(); else if (S.step === 'ready') spin();
+    if (b) b.click(); else if (S.step === 'ready') spin(); else if (S.step === 'stopped') reveal();
     return;
   }
   const k = { KeyQ: 'quiz', KeyC: 'praise', KeyS: 'gift', KeyX: '' }[e.code];
