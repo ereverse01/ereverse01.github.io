@@ -265,6 +265,38 @@ function floorMap(act) {             // 층별 방 진행 상황 (위층이 위)
   return [2, 1, 0].map(f => `<div class="fl"><span class="fn">${ARENAS[f].ic} ${f + 1}층</span>${[0, 1, 2].map(c => { const k = [0, 1, 2].map(i => f * 3 + i).find(k => COLS(k) === c), st = nodeState(k);
     return `<button class="rm ${st}${(ui.node ?? nextNode()) === k ? ' sel' : ''}" ${act ? `data-act="${act}" data-k="${k}"` : ''}><b>${st === 'done' ? '🚩' : st === 'open' ? '⚔️' : '🔒'}${k + 1}</b><small>${NODES[k].t.n}</small></button>`; }).join('')}</div>`).join('');
 }
+/* 성 그림 지도: 함락한 방은 파랗게 칠하고 깃발, 공격할 방은 빨갛게 반짝 */
+function castleSVG(act) {
+  const W0 = 36, CWd = 96, FHt = 66, Y0 = 264, sel = ui.node ?? nextNode();
+  const rx = k => W0 + COLS(k) * CWd, ry = k => Y0 - (Math.floor(k / 3) + 1) * FHt, cx = k => rx(k) + CWd / 2, cy = k => ry(k) + FHt / 2 + 6;
+  const fill = { done: 'url(#gdone)', open: 'url(#gopen)', lock: '#3e3858' }, WALL = ['#f4a6b8', '#7fb0d8', '#c9b2f0'];
+  let o = `<svg class="castlemap" viewBox="0 0 360 300" xmlns="http://www.w3.org/2000/svg"><defs>
+    <linearGradient id="gdone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7ab0ff"/><stop offset="1" stop-color="#3d6fe0"/></linearGradient>
+    <linearGradient id="gopen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff8a9a"/><stop offset="1" stop-color="#e2455a"/></linearGradient></defs>`;
+  /* 성벽 · 탑 · 지붕 */
+  o += `<rect x="${W0 - 14}" y="${Y0 - 3 * FHt - 8}" width="${CWd * 3 + 28}" height="${3 * FHt + 14}" rx="10" fill="#2a2150" stroke="#c9a2ff" stroke-width="2"/>`;
+  for (let f = 0; f < 3; f++) o += `<rect x="${W0 - 8}" y="${Y0 - (f + 1) * FHt}" width="${CWd * 3 + 16}" height="${FHt}" fill="${WALL[f]}" opacity=".22"/>`;
+  for (let i = 0; i < 13; i++) o += `<rect x="${W0 - 14 + i * 25}" y="${Y0 - 3 * FHt - 20}" width="14" height="14" rx="2" fill="#c9b2f0"/>`;
+  [W0 - 22, W0 + CWd * 3 + 4].forEach((x, i) => { o += `<rect x="${x}" y="${Y0 - 3 * FHt - 40}" width="18" height="${3 * FHt + 46}" rx="4" fill="#3a2f68" stroke="#c9a2ff" stroke-width="1.5"/><path d="M${x - 5} ${Y0 - 3 * FHt - 40} L${x + 9} ${Y0 - 3 * FHt - 72} L${x + 23} ${Y0 - 3 * FHt - 40}Z" fill="${i ? '#ff8ab0' : '#8ab8ff'}"/><path d="M${x + 9} ${Y0 - 3 * FHt - 72} v-14 l12 5 -12 5" fill="#ffd84a" stroke="#ffd84a"/>`; });
+  o += `<path d="M150 ${Y0 - 3 * FHt - 20} L180 ${Y0 - 3 * FHt - 58} L210 ${Y0 - 3 * FHt - 20}Z" fill="#ffd84a"/><text x="180" y="${Y0 - 3 * FHt - 26}" font-size="15" text-anchor="middle">👑</text>`;
+  /* 층 바닥선과 층 이름 */
+  for (let f = 0; f < 3; f++) o += `<line x1="${W0 - 8}" x2="${W0 + CWd * 3 + 8}" y1="${Y0 - f * FHt}" y2="${Y0 - f * FHt}" stroke="#c9a2ff" stroke-width="2"/>`;
+  /* 계단 (1→2층 오른쪽, 2→3층 왼쪽) */
+  const stair = (x, y, d) => { let p = `M${x} ${y}`; for (let i = 0; i < 6; i++) p += ` h${d * 5} v-${FHt / 6}`; return `<path d="${p}" fill="none" stroke="#ffe27a" stroke-width="3" stroke-linejoin="round"/>`; };
+  o += stair(W0 + CWd * 3 - 4, Y0, -1) + stair(W0 + 4, Y0 - FHt, 1);
+  /* 길 (함락한 데까지는 금색, 나머지는 점선) */
+  const pts = [[cx(0), Y0 + 22], ...NODES.map(n => [cx(n.k), cy(n.k)])], lastDone = NODES.reduce((m, n) => nodeDone(n.k) ? n.k + 1 : m, 0);
+  const pl = a => a.map(p => p.join(',')).join(' ');
+  o += `<polyline points="${pl(pts)}" fill="none" stroke="#ffffff55" stroke-width="3" stroke-dasharray="4 5"/><polyline points="${pl(pts.slice(0, lastDone + 1))}" fill="none" stroke="#ffd84a" stroke-width="4" stroke-linecap="round"/>`;
+  /* 방 */
+  NODES.forEach(n => { const k = n.k, st = nodeState(k), x = rx(k) + 6, y = ry(k) + 8, w = CWd - 12, h = FHt - 12;
+    o += `<g class="room ${st}${sel === k ? ' sel' : ''}" ${act ? `data-act="${act}" data-k="${k}"` : ''}><path d="M${x} ${y + h} V${y + 14} Q${x} ${y} ${x + 14} ${y} H${x + w - 14} Q${x + w} ${y} ${x + w} ${y + 14} V${y + h}Z" fill="${fill[st]}" stroke="${sel === k ? '#fff' : st === 'done' ? '#bcd6ff' : st === 'open' ? '#ffd0d8' : '#5a5478'}" stroke-width="${sel === k ? 3 : 1.5}"/>
+      <text x="${x + w / 2}" y="${y + 24}" text-anchor="middle" font-size="17" fill="${st === 'lock' ? '#8f88aa' : '#fff'}" font-weight="800">${st === 'done' ? '🚩' : st === 'open' ? '⚔️' : '🔒'}${k + 1}</text>
+      <text x="${x + w / 2}" y="${y + 42}" text-anchor="middle" font-size="10.5" fill="${st === 'lock' ? '#8f88aa' : '#fff'}">${n.t.n}</text></g>`; });
+  /* 입구 · 내 진영 */
+  o += `<text x="${cx(0)}" y="${Y0 + 30}" text-anchor="middle" font-size="11" fill="#ffe27a">⛺ 내 진영 → 입구</text>`;
+  return o + '</svg>';
+}
 function siegeBot(k) {
   const n = NODES[k], st = nodeState(k), en = enemies(n.a, n.i), ep = en.reduce((s, m) => s + power(m), 0), here = (S.at ?? -1) === k;
   return `<div class="row sp"><div><small>${n.a.ic} ${n.a.n} · ${k + 1}번 방</small><div class="big"><b>${n.t.n}</b> <span style="color:var(--gold)">${'★'.repeat(n.i + 1)}</span></div></div>
@@ -278,7 +310,7 @@ function siegeHud() {
   const done = NODES.filter(n => nodeDone(n.k)).length, k = ui.node ?? nextNode();
   h.innerHTML = `<div class="sgtop"><button class="sgb" data-act="sgexit">✕</button><div class="sgprog"><b>🏰 함락 ${done}/${NODES.length}</b><div class="dots">${[0, 1, 2].map(f => `<span>${f + 1}층 ${[0, 1, 2].map(i => `<i class="${nodeState(f * 3 + i)}"></i>`).join('')}</span>`).join('')}</div></div>
     <button class="sgb" data-act="sgview">${ui.sgv === 'over' ? '👁️ 대장 시점' : '🗺️ 성 전체'}</button></div>
-    ${ui.sgv === 'over' ? `<div class="sgmap">${floorMap('pickroom')}</div>` : `<div class="sghint">👆 화면을 끌어 둘러보기 · 🗺️ 성 전체로 함락 상황 보기</div>`}
+    ${ui.sgv === 'over' ? `<div class="sgmap">${castleSVG('pickroom')}</div>` : `<div class="sghint">👆 화면을 끌어 둘러보기 · 🗺️ 성 전체로 함락 상황 보기</div>`}
     <div class="sgbot card" id="sgbot">${siegeBot(k)}</div>`;
 }
 (function sgLoop() { requestAnimationFrame(sgLoop); const h = $('#sghud'), o = $('#siege'); if (!h) return;
@@ -488,7 +520,7 @@ const VIEWS = {
     const am = armyMons(), done = NODES.filter(n => nodeDone(n.k)).length;
     return `<div class="card row sp warbar"><div><b>⚔️ ${armyPower()}</b> <span class="dim">내 군대 ${am.length}/${slots()}</span><div class="armyrow">${am.map(m => `<img src="${thumb3d(m)}" alt="${m.w}" data-act="mon" data-id="${m.id}">`).join('') || '<span class="dim">편성 버튼으로 몬스터를 골라요</span>'}</div></div><button class="btn sm" data-act="armyedit">편성</button></div>
     <div class="card siegecard"><div class="row sp"><b>🏰 성 함락 ${done}/${NODES.length}방</b><span class="dim">다음: ${NODES[nextNode()].t.n}</span></div>
-      <div class="sgmap">${floorMap('pickroom')}</div>
+      <div class="cmwrap">${castleSVG('pickroom')}</div>
       <div class="dim" style="margin:6px 0 8px">1층 → 2층 → 3층 순서로 방을 하나씩 함락해요. 층 끝 계단으로 올라가요.</div>
       <button class="btn" style="width:100%;font-size:18px;padding:14px" data-act="siege">🏰 성으로 들어가기</button></div>
     <div style="margin-top:10px">${quickBar()}</div>`;

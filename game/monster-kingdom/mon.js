@@ -504,10 +504,41 @@ function blobGeo(pear, flat) {
 function rrShape(w, h, r) { const s = new THREE.Shape(), x = -w / 2, y = -h / 2; s.moveTo(x + r, y); s.lineTo(x + w - r, y); s.quadraticCurveTo(x + w, y, x + w, y + r); s.lineTo(x + w, y + h - r); s.quadraticCurveTo(x + w, y + h, x + w - r, y + h); s.lineTo(x + r, y + h); s.quadraticCurveTo(x, y + h, x, y + h - r); s.lineTo(x, y + r); s.quadraticCurveTo(x, y, x + r, y); return s; }
 function rbox(w, h, d, r, bev) { const g = new THREE.ExtrudeGeometry(rrShape(w, h, r), { depth: d, bevelEnabled: true, bevelThickness: bev, bevelSize: bev, bevelSegments: 5, curveSegments: 10 }); g.translate(0, 0, -d / 2); return g; }
 function fanGeo(r, a0, a1, t) { const s = new THREE.Shape(); s.moveTo(0, 0); s.absarc(0, 0, r, a0, a1, false); s.lineTo(0, 0); for (let i = 0; i < 4; i++) {} const g = new THREE.ExtrudeGeometry(s, { depth: t, bevelEnabled: true, bevelThickness: t * .6, bevelSize: t * .6, bevelSegments: 3, curveSegments: 16 }); g.translate(0, 0, -t / 2); return g; }
+/* 단어마다 다른 생김새: 단어표 순서대로 동물을 골고루 나누고, 같은 동물끼리는 색과 장식이 겹치지 않게 한다 */
+const ACC = ['', 'crown', 'horns', 'wizard', 'flower', 'bow', 'halo', 'antenna', 'leaf', 'spikes', 'star', 'cap'];
+function lookOf(word, pos) {
+  const T = TOY[pos], WL = typeof W !== 'undefined' ? W : null, list = (WL && WL[pos]) || [], i0 = list.findIndex(x => x[0] === word), idx = i0 >= 0 ? i0 : hash(pos + word) % 997;
+  const K = T.kinds.length, kind = T.kinds[idx % K], j = Math.floor(idx / K);
+  return { kind, hue: (j % 8) / 8, acc: ACC[(Math.floor(j / 8) + j) % ACC.length] };
+}
+function accessory(g, name, rnd) {
+  if (!name) return;
+  g.updateMatrixWorld(true); const box = new THREE.Box3().setFromObject(g), rc = new THREE.Raycaster(), ms = []; g.traverse(o => { if (o.isMesh && !o.isInstancedMesh && o.visible) ms.push(o); }); let top = null;
+  for (const z of [0, .3, .6, -.3]) for (const x of [0, .2, -.2]) { rc.set(new THREE.Vector3(x, box.max.y + 5, z), new THREE.Vector3(0, -1, 0)); const h = rc.intersectObjects(ms, false)[0]; if (h && (!top || h.point.y > top.y + .05)) top = h.point; }
+  if (!top) top = new THREE.Vector3(0, box.max.y, 0);
+  const s = Math.max(.6, Math.min(1.3, (box.max.x - box.min.x) / 3.2)), a = new THREE.Group(); a.position.copy(top); a.scale.setScalar(s); g.add(a);
+  const M = (c, o = {}) => toyM(c, { roughness: .3, ...o }), gold = M(0xffd23a, { metalness: .4, emissive: 0x4a3000 });
+  const add = (geo, m, x, y, z, rx = 0, rz = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, 0, rz); a.add(o); return o; };
+  if (name === 'crown') { add(new THREE.CylinderGeometry(.42, .38, .26, 24, 1, true), gold, 0, .1, 0); for (let i = 0; i < 5; i++) { const t = i / 5 * Math.PI * 2; add(new THREE.ConeGeometry(.09, .22, 8), gold, Math.cos(t) * .4, .32, Math.sin(t) * .4); } add(new THREE.SphereGeometry(.07, 12, 8), M(0xff3a6a, { emissive: 0x400010 }), 0, .14, .41); }
+  else if (name === 'horns') { [-1, 1].forEach(d => add(new THREE.ConeGeometry(.12, .55, 12), M(0xfff2d8), d * .3, .2, 0, 0, -d * .35)); }
+  else if (name === 'wizard') { add(new THREE.CylinderGeometry(.55, .55, .05, 24), M(0x5a3ac8), 0, .03, 0); add(new THREE.ConeGeometry(.36, .9, 20), M(0x6a4ae0), 0, .5, 0, -.15); add(new THREE.SphereGeometry(.06, 8, 6), gold, .05, .7, .17); }
+  else if (name === 'flower') { const c = [0xff7aa8, 0xffe14a, 0x8ac8ff][Math.floor(rnd() * 3)]; for (let i = 0; i < 5; i++) { const t = i / 5 * Math.PI * 2; add(new THREE.SphereGeometry(.14, 12, 8), M(c), Math.cos(t) * .18 + .15, .12, Math.sin(t) * .18); } add(new THREE.SphereGeometry(.1, 12, 8), M(0xffd84a), .15, .16, 0); }
+  else if (name === 'bow') { const m = M(0xff4a7a); [-1, 1].forEach(d => { const o = add(new THREE.ConeGeometry(.17, .34, 12), m, d * .2, .1, 0, 0, d * Math.PI / 2); o.scale.z = .5; }); add(new THREE.SphereGeometry(.09, 12, 8), m, 0, .1, 0); }
+  else if (name === 'halo') { const h = add(new THREE.TorusGeometry(.38, .05, 10, 36), new THREE.MeshBasicMaterial({ color: 0xfff2a0 }), 0, .45, 0, Math.PI / 2); a.userData.spin = h; }
+  else if (name === 'antenna') { [-1, 1].forEach(d => { add(new THREE.CylinderGeometry(.025, .025, .5, 6), M(0x333344), d * .18, .25, 0, 0, -d * .25); add(new THREE.SphereGeometry(.09, 12, 8), M(0xff5a5a, { emissive: 0x801010 }), d * .3, .5, 0); }); }
+  else if (name === 'leaf') { add(new THREE.CylinderGeometry(.03, .03, .25, 6), M(0x4a8a3a), 0, .12, 0); [-1, 1].forEach(d => { const l = add(new THREE.SphereGeometry(.16, 12, 8), M(0x6fd060), d * .14, .26, 0, 0, d * .6); l.scale.set(1, .45, .6); }); }
+  else if (name === 'spikes') { for (let i = -2; i <= 2; i++) add(new THREE.ConeGeometry(.08, .3 - Math.abs(i) * .04, 8), M(0x8a5af0), 0, .13, i * .16, i * .2); }
+  else if (name === 'star') { const st = add(new THREE.OctahedronGeometry(.2), M(0xffd84a, { emissive: 0x6a4a00 }), 0, .35, 0); st.scale.set(1, 1, .4); a.userData.spin = st; }
+  else if (name === 'cap') { add(new THREE.SphereGeometry(.4, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), M(0x3a8aff), 0, 0, 0); const b = add(new THREE.CylinderGeometry(.32, .32, .04, 20, 1, false, 0, Math.PI), M(0x2a6ad0), 0, .02, .25); b.rotation.y = -Math.PI / 2; }
+  return a;
+}
 function buildToy(word, pos, salt = 0, force = null, opts = {}) {
   const T = TOY[pos], h = hash(pos + word) + salt * 7919, rnd = rngFrom(h), pick = a => a[Math.floor(rnd() * a.length)];
   const PR = TOY_PRESET[word] && T.kinds.includes(TOY_PRESET[word].kind) && !force && !salt ? TOY_PRESET[word] : null;
-  const kind = PR ? PR.kind : T.kinds.includes(force) ? force : pick(T.kinds), col = PR?.col ?? pick(TPAL[kind]);
+  const LK = !PR && !force && !salt ? lookOf(word, pos) : null;
+  const kind = PR ? PR.kind : T.kinds.includes(force) ? force : LK ? LK.kind : pick(T.kinds);
+  let col = PR?.col ?? (LK ? TPAL[kind][0] : pick(TPAL[kind]));
+  if (LK && LK.hue) { const c = new THREE.Color(col), hl = {}; c.getHSL(hl); c.setHSL((hl.h + LK.hue) % 1, Math.max(hl.s, .45), Math.min(.72, Math.max(hl.l, .42))); col = c.getHex(); }
   const C0 = new THREE.Color(col), rimC = lighten(col, .55);
   const bodyM = toyM(col, { rim: rimC, emissive: C0.clone().multiplyScalar(.1) }), darkM = toyM(C0.clone().multiplyScalar(.68), { rim: rimC, rimK: .3 }), lightM = toyM(lighten(col, .45), { roughness: .45 });
   const pinkM = toyM(0xff9fb8, { roughness: .5 });
@@ -1030,6 +1061,7 @@ function buildToy(word, pos, salt = 0, force = null, opts = {}) {
     const up = armPose === 'up2' || (armPose === 'wave' && d < 0), a = up ? 1.05 : 2.55; const base = -d * a; sh.rotation.z = base; g.add(sh); hands.push({ sh, base, d, amp: up ? .25 : .08 });
   });
   if (B.feet && !B.flat && !B.custom) [-1, 1].forEach(d => { const fz = Math.min(sz * .55, 1.0); ell(B.feet, [d * sx * .38, .3, fz], [.48, .28, .58]); for (let f = -1; f <= 1; f++) ell(B.feet, [d * sx * .38 + f * .16, .27, fz + .52], [.1, .1, .1]); });
+  const accG = LK ? accessory(g, LK.acc, rnd) : null; if (accG && accG.userData.spin) anims.push(t => { accG.userData.spin.rotation.z = t * 1.5; accG.userData.spin.rotation.y = t; });
   /* 받침대 */
   const Rr = Math.max(sx, sz) * 1.15 + .35;
   const ped = new THREE.Mesh(new THREE.CylinderGeometry(Rr, Rr * 1.03, .12, 64), toyM(0x2c3042, { metalness: .75, roughness: .22, clearcoat: 1 })); ped.position.y = 0; if (!opts.card) g.add(ped);
@@ -1072,5 +1104,5 @@ export const buildMon = (word, pos, opts = {}) => buildToy(word, pos, 0, opts.ki
 export const MON_KINDS = TOY;
 export function pickKind(word, pos) {
   const T = TOY[pos]; if (!T) return null; const PR = TOY_PRESET[word]; if (PR && T.kinds.includes(PR.kind)) return PR.kind;
-  const rnd = rngFrom(hash(pos + word)); return T.kinds[Math.floor(rnd() * T.kinds.length)];
+  return lookOf(word, pos).kind;
 }
