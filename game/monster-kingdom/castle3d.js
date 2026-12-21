@@ -105,18 +105,19 @@ function castle(scene) {
 }
 
 export function makeMap(build, fit) {
-  const scene = new THREE.Scene(); scene.background = new THREE.Color(0x120d22); scene.fog = new THREE.Fog(0x120d22, 40, 70);
+  const scene = new THREE.Scene(); scene.background = new THREE.Color(0x120d22); scene.fog = new THREE.Fog(0x120d22, 60, 130);
   scene.add(new THREE.HemisphereLight(0xfff4f8, 0x3a2f68, 1.15));
   const sun = new THREE.DirectionalLight(0xffffff, 1.35); sun.position.set(8, 14, 10); scene.add(sun);
   const warm = new THREE.PointLight(0xffb27a, 30, 26, 2); warm.position.set(2, 6, 4); scene.add(warm);
   castle(scene);
   const cam = new THREE.PerspectiveCamera(30, 1, .1, 120);
   const CEN = new THREE.Vector3(-.8, 4.8, -3.2);
-  const M = { scene, cam, nodes: [], token: null, at: -1, pos: ROUTE[0].clone(), focus: new THREE.Vector2(0, 0), want: new THREE.Vector2(0, 0), yaw: .62, pitch: .5, sig: '', sel: -1, labels: [], fx: [], tgt: CEN.clone(), tgtW: CEN.clone() };
+  const M = { scene, cam, nodes: [], token: null, at: -1, pos: ROUTE[0].clone(), focus: new THREE.Vector2(0, 0), want: new THREE.Vector2(0, 0), yaw: .62, pitch: .5, mode: 'follow', dir: Math.PI, look: 0, cp: null, cl: null, sig: '', sel: -1, labels: [], fx: [], tgt: CEN.clone(), tgtW: CEN.clone() };
   const selRing = new THREE.Mesh(new THREE.TorusGeometry(1.05, .06, 8, 40), new THREE.MeshBasicMaterial({ color: 0xffffff })); selRing.rotation.x = Math.PI / 2; scene.add(selRing); selRing.visible = false;
   /* 지점 k에 서 있는 자리: 아직 못 이긴 방이면 문 앞에서 기다린다 */
   const standPt = (k, st) => { if (k < 0) return ROUTE[0].clone(); const r = NODE_R[k], p = ROUTE[r].clone(); if (st && st !== 'done') { const q = ROUTE[r - 1], d = q.clone().sub(p); p.add(d.setLength(Math.min(1.4, d.length() * .6))); } return p; };
   M.set = (data, hud) => {
+    M.hud = hud; M.setMode(data.mode || 'follow');
     const sig = JSON.stringify([data.nodes.map(n => n.state), data.leader && [data.leader.id, data.leader.rar, data.leader.w]]);
     if (sig === M.sig) return; const prev = M.nodes.map(n => n.state); M.sig = sig;
     M.nodes.forEach(n => scene.remove(n.g)); M.nodes = [];
@@ -127,32 +128,45 @@ export function makeMap(build, fit) {
       fl.position.set(0, .03, (zf(f) + zb(f)) / 2); g.add(fl);
       const fd = flag(nd.state === 'done' ? 0x3d7bff : 0xe23d50); fd.position.set(CW / 2 - .55, .05, zb(f) + .6); g.add(fd);
       if (nd.state === 'done' && prev[k] && prev[k] !== 'done') { fd.scale.y = .01; M.fx.push({ t0: performance.now(), f: fd }); }
-      let mon = null; if (nd.state !== 'done' && nd.enemy) { mon = fit(build(nd.enemy), 1.25, .2, .6, 1.4); mon.group.position.set(.15, .06, zf(f) - 3.1); g.add(mon.group); }
+      let mon = null, mons = []; if (nd.state !== 'done') { const list = nd.state === 'open' && nd.enemies ? nd.enemies.slice(0, 3) : nd.enemy ? [nd.enemy] : [];
+        list.forEach((e, j) => { const m = fit(build(e), 1.25, .2, .6, 1.4); m.group.position.set((j - (list.length - 1) / 2) * 1.15, .06, zf(f) - 3.1 + (j % 2) * .5); g.add(m.group); mons.push(m); }); mon = mons[0]; }
       if (nd.state === 'lock') { const fog = new THREE.Mesh(new THREE.BoxGeometry(CW - .3, FH - .25, DEPTH - .2), new THREE.MeshBasicMaterial({ color: 0x0c0818, transparent: true, opacity: .5, depthWrite: false })); fog.position.set(0, FH / 2, (zf(f) + zb(f)) / 2); g.add(fog); }
-      scene.add(g); M.nodes.push({ g, mon, fl, state: nd.state, ph: k * .9, k, f: fd });
+      scene.add(g); M.nodes.push({ g, mon, mons, fl, state: nd.state, ph: k * .9, k, f: fd });
     });
     if (M.token) scene.remove(M.token.group); M.token = null;
     if (data.leader) { const t = fit(build(data.leader), 1.15, .2, .55, 1.3); const ring = new THREE.Mesh(new THREE.TorusGeometry(.5, .05, 6, 28), new THREE.MeshBasicMaterial({ color: 0x4ad3ff })); ring.rotation.x = Math.PI / 2; ring.position.y = .04; t.group.add(ring); scene.add(t.group); M.token = t; }
-    M.at = data.at; M.pos = standPt(data.at, data.nodes[data.at] && data.nodes[data.at].state); if (M.token) M.token.group.position.copy(M.pos);
+    if (!M.walking) { M.at = data.at; M.pos = standPt(data.at, data.nodes[data.at] && data.nodes[data.at].state);
+      const r = data.at < 0 ? 1 : NODE_R[data.at], A = ROUTE[r - 1], B = ROUTE[r]; M.dir = data.at < 0 ? Math.PI : Math.atan2(B.x - A.x, B.z - A.z); }
+    if (M.token) { M.token.group.position.copy(M.pos); M.token.group.rotation.y = M.dir; }
     hud.innerHTML = ''; M.labels = [];
-    data.nodes.forEach((nd, k) => { const el = document.createElement('div'); el.className = 'ml ' + nd.state; el.innerHTML = `<b>${nd.state === 'done' ? '🚩' : nd.state === 'lock' ? '🔒' : '⚔️'} ${nd.name}</b><i>${'★'.repeat(nd.stars)}</i>`; hud.appendChild(el); const p = roomPt(k); M.labels.push({ el, v: new THREE.Vector3(p.x, p.y + 2.5, p.z - .6) }); });
-    { const el = document.createElement('div'); el.className = 'ml camp'; el.textContent = '⛺ 내 진영'; hud.appendChild(el); M.labels.push({ el, v: new THREE.Vector3(ROUTE[0].x, 1.6, ROUTE[0].z) }); }
+    data.nodes.forEach((nd, k) => { const el = document.createElement('div'); el.className = 'ml ' + nd.state; el.innerHTML = `<b><em>${nd.state === 'done' ? '🚩' : nd.state === 'lock' ? '🔒' : '⚔️'}${k + 1}</em><span class="nm"> ${nd.name}</span></b><i>${'★'.repeat(nd.stars)}</i>`; hud.appendChild(el); const p = roomPt(k); M.labels.push({ el, k, v: new THREE.Vector3(p.x, p.y + 2.3, p.z - .9) }); });
+    
   };
   M.select = k => { M.sel = k; selRing.visible = k >= 0; if (k >= 0) { const p = roomPt(k); selRing.position.set(p.x, p.y + .1, p.z - .6); M.tgtW.copy(CEN).lerp(new THREE.Vector3(p.x, p.y + 1, p.z), .35); } };
-  M.drag = (dx, dy, start) => { if (start) M.d0 = [M.yaw, M.pitch]; M.yaw = clamp(M.d0[0] - dx * .006, -.15, 1.25); M.pitch = clamp(M.d0[1] + dy * .004, .22, .95); };
+  M.drag = (dx, dy, start) => { if (start) M.d0 = [M.yaw, M.pitch, M.look]; if (M.mode === 'follow') { M.look = clamp(M.d0[2] - dx * .006, -1.4, 1.4); return; } M.yaw = clamp(M.d0[0] - dx * .006, -.15, 1.25); M.pitch = clamp(M.d0[1] + dy * .004, .22, .95); };
+  M.setMode = m => { if (m !== M.mode) { M.mode = m; M.look = 0; M.cp = null; } if (M.hud) M.hud.classList.toggle('ov', m !== 'follow'); };
   M.tick = (t, dt, rect, clip) => {
-    M.tgt.lerp(M.tgtW, Math.min(1, dt * 3));
-    const D = 42; cam.position.set(M.tgt.x + Math.sin(M.yaw) * Math.cos(M.pitch) * D, M.tgt.y + Math.sin(M.pitch) * D, M.tgt.z + Math.cos(M.yaw) * Math.cos(M.pitch) * D);
-    cam.lookAt(M.tgt); cam.updateMatrixWorld();
-    M.nodes.forEach(n => { if (n.mon) { n.mon.update(t + n.ph); n.mon.group.position.y = .06 + Math.abs(Math.sin(t * 2 + n.ph)) * .07; } n.f.userData.cloth.rotation.y = Math.sin(t * 3 + n.ph) * .25;
+    let cp, cl;
+    if (M.mode === 'follow') {               /* 대장 어깨 너머 시점 */
+      const p = M.token ? M.token.group.position : M.pos, a = M.dir + M.look, fx = Math.sin(a), fz = Math.cos(a), fy = M.pos.y;
+      cp = new THREE.Vector3(p.x - fx * 3.3, fy + 2.55, p.z - fz * 3.3); cl = new THREE.Vector3(p.x + fx * 5, fy + .5, p.z + fz * 5);
+      if (cam.fov !== 62) { cam.fov = 62; cam.updateProjectionMatrix(); }
+    } else {
+      M.tgt.lerp(M.tgtW, Math.min(1, dt * 3)); const D = 42 * Math.max(1, .72 / (rect.width / rect.height));
+      cp = new THREE.Vector3(M.tgt.x + Math.sin(M.yaw) * Math.cos(M.pitch) * D, M.tgt.y + Math.sin(M.pitch) * D, M.tgt.z + Math.cos(M.yaw) * Math.cos(M.pitch) * D); cl = M.tgt.clone();
+      if (cam.fov !== 30) { cam.fov = 30; cam.updateProjectionMatrix(); }
+    }
+    if (!M.cp) { M.cp = cp.clone(); M.cl = cl.clone(); } else { const k = Math.min(1, dt * (M.mode === 'follow' ? 5 : 3)); M.cp.lerp(cp, k); M.cl.lerp(cl, k); }
+    cam.position.copy(M.cp); cam.lookAt(M.cl); cam.updateMatrixWorld();
+    M.nodes.forEach(n => { if (n.mons.length) { n.mons.forEach((m, j) => { m.update(t + n.ph + j); m.group.position.y = .06 + Math.abs(Math.sin(t * 2 + n.ph + j)) * .07; }); } n.f.userData.cloth.rotation.y = Math.sin(t * 3 + n.ph) * .25;
       if (n.state === 'open') n.fl.material.emissiveIntensity = .2 + Math.sin(t * 4) * .15; });
     for (let i = M.fx.length - 1; i >= 0; i--) { const e = M.fx[i], p = Math.min(1, (performance.now() - e.t0) / 900); e.f.scale.y = Math.max(.01, 1 - Math.pow(1 - p, 3)); if (p >= 1) M.fx.splice(i, 1); }
-    if (M.token && !M.walking) { M.token.update(t); M.token.group.position.y = M.pos.y + Math.abs(Math.sin(t * 2.2)) * .05; }
+    if (M.token && !M.walking) { M.token.update(t); M.token.group.position.y = M.pos.y + Math.abs(Math.sin(t * 2.2)) * .05; M.token.group.rotation.y = M.dir; }
     selRing.rotation.z = t; selRing.scale.setScalar(1 + Math.sin(t * 4) * .05);
     const v = new THREE.Vector3();
     M.labels.forEach(l => { v.copy(l.v).project(cam); const sx = rect.left + (v.x * .5 + .5) * rect.width, sy = rect.top + (-v.y * .5 + .5) * rect.height;
       const vis = v.z < 1 && sx > clip.x0 + 10 && sx < clip.x1 - 10 && sy - (l.h || (l.h = l.el.offsetHeight || 30)) > clip.y0 + 2 && sy < clip.y1 - 4;
-      l.el.style.opacity = vis ? '' : 0; l.el.style.transform = `translate(${sx}px,${sy}px) translate(-50%,-100%)`; });
+      const near = M.mode !== 'follow' || l.k == null || (M.token && l.v.distanceTo(M.token.group.position) < 7.5); l.el.style.opacity = vis && near ? '' : 0; l.el.style.transform = `translate(${sx}px,${sy}px) translate(-50%,-100%)`; });
   };
   /* 행군: 방 → 칸막이 문 → 계단을 따라 방 k까지 */
   M.walk = (k, tween) => {
@@ -161,12 +175,12 @@ export function makeMap(build, fit) {
     pts.push(standPt(k, st)); M.at = k;
     let len = 0; const seg = []; for (let i = 1; i < pts.length; i++) { const d = pts[i].distanceTo(pts[i - 1]); seg.push(d); len += d; }
     if (!M.token || len < .05) { M.pos = pts[pts.length - 1]; if (M.token) M.token.group.position.copy(M.pos); return Promise.resolve(); }
-    M.walking = true; const g = M.token.group, dur = clamp(len * 260, 500, 3800);
+    M.walking = true; const g = M.token.group, dur = clamp(len * 330, 600, 6000);
     return tween(dur, p => { let d = p * len, i = 0; while (i < seg.length - 1 && d > seg[i]) { d -= seg[i]; i++; }
       const A = pts[i], B = pts[i + 1], q = seg[i] ? Math.min(1, d / seg[i]) : 1; M.pos.copy(A).lerp(B, q);
-      g.position.set(M.pos.x, M.pos.y + Math.abs(Math.sin(p * dur / 110)) * .18, M.pos.z); g.rotation.y = Math.atan2(B.x - A.x, B.z - A.z); M.token.update(performance.now() / 1000 * 2);
+      g.position.set(M.pos.x, M.pos.y + Math.abs(Math.sin(p * dur / 110)) * .18, M.pos.z); if (B.distanceTo(A) > .05) { M.dir = Math.atan2(B.x - A.x, B.z - A.z); g.rotation.y = M.dir; } M.look *= .9; M.token.update(performance.now() / 1000 * 2);
       M.tgtW.copy(CEN).lerp(new THREE.Vector3(M.pos.x, M.pos.y + 1, M.pos.z), .35);
-      if (p >= 1) { M.walking = false; g.rotation.y = 0; } });
+      if (p >= 1) M.walking = false; });
   };
   M.pick = ndc => { const rc = new THREE.Raycaster(); rc.setFromCamera(ndc, cam); const hits = rc.intersectObjects(M.nodes.map(n => n.g), true);
     for (const h of hits) { let o = h.object; while (o && o.userData.node == null) o = o.parent; if (o) return o.userData.node; }

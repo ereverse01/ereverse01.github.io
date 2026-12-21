@@ -179,12 +179,27 @@ export const stage = {
     const camT = new THREE.Vector3(), camO = new THREE.Vector3(0, 14, 12.5);
     const focus = () => L && !L.dead ? L.g.position : (units.find(u => u.side === 0 && !u.dead) || units[0]).g.position;
     camT.copy(focus()); camT.z = Math.min(camT.z, LIM - 6); cam.position.copy(camT).add(camO); cam.lookAt(camT);
+    /* 보호막: 적은 진지마다 켜졌다 꺼졌다, 나는 빨간 캡슐을 먹으면 잠깐 켜진다 */
+    const SH_ON = 3.4, SH_OFF = 3.2, MY_SH = 6;
+    camps.forEach((c, i) => { c.off = (i * .5 + rng() * .4) % 1.2; c.sh = true; });
+    units.forEach(u => { const h = u.mon.h || 1.6, cap = new THREE.Mesh(new THREE.CapsuleGeometry(.85, Math.max(.1, h - 1.3), 6, 14),
+      new THREE.MeshStandardMaterial({ color: u.side ? 0xff3a5a : 0x5af0ff, emissive: u.side ? 0xff2040 : 0x30c0ff, emissiveIntensity: .7, transparent: true, opacity: .28, depthWrite: false }));
+      cap.position.y = h / 2 + .05; cap.visible = false; scene.add(cap); u.shield = cap; });
+    let myT = 0, gt = 0, blockT = 0; const trail = [];
+    const pills = [], free = () => { for (let i = 0; i < 40; i++) { const x = (rng() - .5) * (LIM * 2 - 3), z = (rng() - .5) * (LIM * 2 - 3);
+      if (OB.some(o => Math.hypot(o.x - x, o.z - z) < o.r + 1) || camps.some(c => Math.hypot(c.x - x, c.z - z) < 3.4)) continue; return [x, z]; } return [0, 0]; };
+    const pillM = new THREE.MeshStandardMaterial({ color: 0xff3a5a, emissive: 0xff2a4a, emissiveIntensity: 1.1, roughness: .3 });
+    for (let i = 0; i < 3; i++) { const g = new THREE.Group(), c = new THREE.Mesh(new THREE.CapsuleGeometry(.24, .5, 6, 12), pillM), w = new THREE.Mesh(new THREE.CapsuleGeometry(.245, .24, 6, 12), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .3 }));
+      c.rotation.z = Math.PI / 2; w.rotation.z = Math.PI / 2; w.position.x = .2; g.add(c, w); const ring = new THREE.Mesh(new THREE.RingGeometry(.55, .7, 24), new THREE.MeshBasicMaterial({ color: 0xff5a7a, transparent: true, opacity: .6, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.y = -.65; g.add(ring);
+      const [x, z] = i === 0 ? [clamp((L ? L.g.position.x : 0) + 4, -LIM + 1, LIM - 1), 3] : free(); g.position.set(x, .8, z); scene.add(g); pills.push({ g, wait: 0 }); }
+    const panel = document.createElement('div'); panel.className = 'bshield'; hud.appendChild(panel);
+    const go = document.createElement('div'); go.className = 'bgo'; go.textContent = '⚔️ 지금 공격!'; go.hidden = true; hud.appendChild(go);
     const pop = (u, txt, cls) => { if (u.off) return; const s = document.createElement('span'); s.className = 'pop ' + (cls || ''); s.textContent = txt; s.style.left = u.sx + 'px'; s.style.top = (u.sy - 10) + 'px'; hud.appendChild(s); setTimeout(() => s.remove(), 900); };
     const sparks = [];
     const burst = (u, col) => { for (let i = 0; i < 8; i++) { const s = new THREE.Mesh(G.spark, new THREE.MeshBasicMaterial({ color: col, transparent: true })); s.position.copy(u.g.position).add(new THREE.Vector3(0, u.mon.h * .5, 0)); s.userData.v = new THREE.Vector3((Math.random() - .5) * 5, Math.random() * 4 + 1, (Math.random() - .5) * 5); s.userData.t = 0; scene.add(s); sparks.push(s); } };
     /* 조이스틱 · 길잡이 화살표 · 작은 지도 */
     const joy = document.createElement('div'); joy.className = 'joy'; joy.innerHTML = '<i></i>'; joy.hidden = true; hud.appendChild(joy);
-    const hint = document.createElement('div'); hint.className = 'bhint'; hint.textContent = '👆 끌어서 👑대장을 움직여 방 구석구석 숨은 적(🚩)을 찾아요'; hud.appendChild(hint);
+    const hint = document.createElement('div'); hint.className = 'bhint'; hint.textContent = '💊 빨간 캡슐을 먹으면 내 보호막 ON · 적 보호막이 꺼졌을 때만 공격돼요!'; hud.appendChild(hint);
     const arrow = document.createElement('div'); arrow.className = 'barrow'; arrow.innerHTML = '<i>➤</i><b></b>'; hud.appendChild(arrow);
     const mini = document.createElement('div'); mini.className = 'bmini'; mini.innerHTML = `<span class="tl">${TH.n}</span>`; hud.appendChild(mini);
     const dots = units.map(u => { const d = document.createElement('i'); d.className = u.leader ? 'L' : u.side ? 'e' : 'a'; mini.appendChild(d); return d; });
@@ -197,7 +212,9 @@ export const stage = {
     const alive = side => units.filter(u => u.side === side && !u.dead);
     const nearest = (u, list) => { let b = null, bd = 1e9; for (const o of list) { const d = u.g.position.distanceTo(o.g.position); if (d < bd) { bd = d; b = o; } } return [b, bd]; };
     const wake = c => { if (c.aggro) return; c.aggro = true; c.ring.material.color.set(0xff2a4a); c.ring.material.opacity = .9; const u = units.find(q => q.camp === c && !q.dead); if (u) pop(u, '❗ 발견!', 'crit'); };
+    const canHit = (u, t) => u.side === 0 ? myT > 0 && !(t.camp && t.camp.sh) : true;
     const strike = (u, t) => {
+      if (u.side === 1 && myT > 0) { u.cd = 1.2; u.swing = .001; if (blockT <= 0) { pop(t, '🛡️ 막음!', 'good'); blockT = .6; } return; }
       const r = opts.hit ? opts.hit(u.f, t.f) : { dmg: Math.max(1, Math.round(u.f.atk * .6)), crit: false, miss: false, a: 1 };
       u.swing = .001; if (t.camp) wake(t.camp);
       setTimeout(() => { if (t.dead || u.dead) return;
@@ -215,8 +232,13 @@ export const stage = {
     B.tick = (t, dtRaw, r, fw, fh) => {
       if (over2) units.forEach(u => { if (!u.dead) { u.mon.update(t + u.ph); if (u.side === B.winSide) u.g.position.y = Math.abs(Math.sin(t * 4 + u.ph)) * .45; } });
       const dt = over2 ? 0 : Math.min(.05, dtRaw) * speed;
-      idle += dt;
+      idle += dt; gt += dt; myT = Math.max(0, myT - dt); blockT -= dt;
       const A = alive(0), E = alive(1), lead = L && !L.dead ? L : A[0];
+      camps.forEach(c => { const ph = (gt + c.off) % (SH_ON + SH_OFF); c.sh = ph < SH_ON; c.blink = c.sh && ph > SH_ON - .9; });
+      if (lead) { const lp = lead.g.position, q = trail[trail.length - 1]; if (!q || Math.hypot(q.x - lp.x, q.z - lp.z) > .3) { trail.push(lp.clone()); if (trail.length > 80) trail.shift(); } }
+      for (const pl of pills) { if (pl.wait > 0) { pl.wait -= dt; if (pl.wait <= 0) { const [x, z] = free(); pl.g.position.set(x, .8, z); pl.g.visible = true; } continue; }
+        pl.g.rotation.y = t * 2; pl.g.position.y = .8 + Math.sin(t * 3) * .15;
+        if (lead && Math.hypot(lead.g.position.x - pl.g.position.x, lead.g.position.z - pl.g.position.z) < 1.3) { myT = MY_SH; pl.g.visible = false; pl.wait = 4.5; pop(lead, '💊 보호막 ON!', 'good'); burst(lead, 0x5af0ff); } }
       for (const u of units) {
         if (u.dead) { if (u.deadT != null && u.deadT < 1) { u.deadT += dt * 2; u.g.rotation.z = 1.35 * Math.min(1, u.deadT); u.g.position.y = -.3 * Math.min(1, u.deadT); } continue; }
         u.mon.update(t + u.ph); u.cd -= dt;
@@ -228,17 +250,21 @@ export const stage = {
           if (u.camp.aggro) { if (d > range * .9) goal = tg.g.position; }
           else { u.g.rotation.y += dt * .6; }
         } else if (u.leader && drag && Math.hypot(drag.dx, drag.dy) > 8) { const l = Math.hypot(drag.dx, drag.dy); mx = drag.dx / l; mz = drag.dy / l; idle = 0; }
-        else if (u.leader) { if (auto || idle > 2.5) { if (d > range * .9) goal = tg.g.position; } }
-        else {                                       // 아군 병사: 싸울 적이 근처면 덤비고, 아니면 대장을 따라간다
-          if (d < 8 || (tg.camp && tg.camp.aggro && d < 12)) { if (d > range * .9) goal = tg.g.position; }
-          else if (lead && lead !== u) { const k = A.indexOf(u), fx = lead.g.position.x + ((k % 3) - 1) * 1.7, fz = lead.g.position.z + 1.8 + Math.floor(k / 3) * 1.4;
-            if (Math.hypot(fx - u.g.position.x, fz - u.g.position.z) > .6) goal = new THREE.Vector3(fx, 0, fz); }
-        }
+        else if (u.leader) { if (auto || idle > 2.5) {          // 자동 대장: 보호막 없으면 캡슐부터, 있으면 보호막 꺼진 적에게
+          if (myT <= .4) { let bp = null, bd = 1e9; for (const pl of pills) if (pl.g.visible) { const dd = u.g.position.distanceTo(pl.g.position); if (dd < bd) { bd = dd; bp = pl; } } if (bp) goal = bp.g.position.clone().setY(0); }
+          else { const open = foes.filter(f => !(f.camp && f.camp.sh)); const [t2, d2] = open.length ? nearest(u, open) : [tg, d]; if (d2 > range * .9) goal = t2.g.position; } } }
+        else {                                       // 아군 병사: 대장이 지나간 길을 따라간다. 공격할 수 있을 때만 가까운 적에게
+          const k = A.filter(q => q !== lead).indexOf(u), leash = lead ? u.g.position.distanceTo(lead.g.position) : 0;
+          if (canHit(u, tg) && d < 3.2 && leash < 5) { if (d > range * .9) goal = tg.g.position; }
+          else if (lead && lead !== u) { const tp = trail[Math.max(0, trail.length - 1 - (k + 1) * 4)]; if (tp && Math.hypot(tp.x - u.g.position.x, tp.z - u.g.position.z) > .5) goal = tp; } }
         if (goal) { const v = goal.clone().sub(u.g.position).setY(0); if (v.lengthSq() > 1e-4) { v.normalize(); mx = v.x; mz = v.z; } }
         u.g.position.x = clamp(u.g.position.x + mx * sp * dt, -LIM, LIM); u.g.position.z = clamp(u.g.position.z + mz * sp * dt, -LIM, LIM);
         for (const o of OB) { const dx = u.g.position.x - o.x, dz = u.g.position.z - o.z, dd = Math.hypot(dx, dz), m = o.r + .55; if (dd < m && dd > 1e-4) { u.g.position.x = o.x + dx / dd * m; u.g.position.z = o.z + dz / dd * m; } }
         if (mx || mz) { u.g.rotation.y = Math.atan2(mx, mz); u.g.position.y = Math.abs(Math.sin(t * 10 + u.ph)) * .12; } else u.g.position.y = 0;
-        if (d < range && u.cd <= 0 && (u.side === 0 || u.camp.aggro)) { u.g.rotation.y = Math.atan2(tg.g.position.x - u.g.position.x, tg.g.position.z - u.g.position.z); strike(u, tg); }
+        if (d < range && u.cd <= 0 && (u.side === 0 ? canHit(u, tg) : u.camp.aggro)) { u.g.rotation.y = Math.atan2(tg.g.position.x - u.g.position.x, tg.g.position.z - u.g.position.z); strike(u, tg); }
+        else if (u.side === 0 && d < range && u.cd <= 0) { u.cd = .9; if (blockT <= 0) { pop(tg, myT > 0 ? '🛡️ 적 보호막!' : '💊 캡슐 먼저!', 'weak'); blockT = .8; } }
+        if (u.shield) { u.shield.position.x = u.g.position.x; u.shield.position.z = u.g.position.z; const on = !u.dead && (u.side ? u.camp.sh : myT > 0);
+          u.shield.visible = on && !((u.side ? u.camp.blink : myT < 1.2) && Math.floor(t * 8) % 2); u.shield.rotation.y = t; }
         if (u.swing > 0) { u.swing += dt * 3.2; const p = Math.min(1, u.swing), q = Math.sin(p * Math.PI);
           if (u.pivot) u.pivot.rotation.x = 1.0 - 3.0 * q; u.g.rotation.x = (u.pivot ? .12 : .35) * q;
           if (p >= 1) { u.swing = 0; u.g.rotation.x = 0; if (u.pivot) u.pivot.rotation.x = 0; } }
@@ -263,10 +289,15 @@ export const stage = {
         arrow.hidden = false; const cx = r.left + fw / 2, cy = r.top + fh / 2, R2 = Math.min(fw, fh) * .4;
         arrow.style.transform = `translate(${cx + Math.cos(ang) * R2}px,${cy + Math.sin(ang) * R2}px) translate(-50%,-50%)`; arrow.firstChild.style.transform = `rotate(${ang}rad)`; arrow.lastChild.textContent = `적 ${E.length} · ${Math.round(nd)}m`; }
       else arrow.hidden = true;
+      { const [ce] = lead && E.length ? nearest(lead, E) : [null]; const c = ce && ce.camp, ph = c ? (gt + c.off) % (SH_ON + SH_OFF) : 0, left = c ? (c.sh ? SH_ON - ph : SH_ON + SH_OFF - ph) : 0;
+        panel.style.left = (r.left + 8) + 'px'; panel.style.top = (r.top + 8) + 'px';
+        panel.innerHTML = `<div class="${myT > 0 ? 'on' : ''}"><b>🛡️ 내 보호막</b><span>${myT > 0 ? 'ON ' + myT.toFixed(1) + '초' : 'OFF · 💊 먹기'}</span><i style="width:${myT / MY_SH * 100}%"></i></div>
+          <div class="foe ${c && c.sh ? 'on' : ''}"><b>🔴 적 보호막</b><span>${c ? (c.sh ? 'ON ' : 'OFF ') + left.toFixed(1) + '초' : '-'}</span></div>`;
+        go.hidden = over2 || !(myT > 0 && c && !c.sh && c.aggro); go.style.left = (r.left + fw / 2) + 'px'; go.style.top = (r.top + fh * .2) + 'px'; }
       if (!over2) {
         const el2 = (performance.now() - t0) / 1000;
-        if (!A.length || !E.length || el2 > 180) { over2 = true; const hp = s => units.filter(u => u.side === s).reduce((q, u) => q + u.hp / u.max, 0) / Math.max(1, units.filter(u => u.side === s).length);
-          const win = E.length === 0 || (A.length > 0 && el2 > 180 && hp(0) > hp(1)); B.winSide = win ? 0 : 1; joy.hidden = true; hint.remove(); arrow.hidden = true; setTimeout(() => resolve({ win }), 700); }
+        if (!A.length || !E.length || el2 > 240) { over2 = true; const hp = s => units.filter(u => u.side === s).reduce((q, u) => q + u.hp / u.max, 0) / Math.max(1, units.filter(u => u.side === s).length);
+          const win = E.length === 0 || (A.length > 0 && el2 > 240 && hp(0) > hp(1)); B.winSide = win ? 0 : 1; joy.hidden = true; hint.remove(); arrow.hidden = true; go.hidden = true; units.forEach(u => u.shield && (u.shield.visible = false)); setTimeout(() => resolve({ win }), 700); }
       }
     };
     B.dispose = () => { if (over === B) over = null; hud.innerHTML = ''; el.onpointerdown = el.onpointermove = el.onpointerup = el.onpointercancel = null; sparks.forEach(s => scene.remove(s)); };

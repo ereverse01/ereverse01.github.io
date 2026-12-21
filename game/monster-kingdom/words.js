@@ -43,7 +43,12 @@ const W = {
     ['egg','달걀'],['rice','밥, 쌀'],['juice','주스'],['park','공원'],['cloud','구름'],['snow','눈(날씨)'],['mother','어머니'],['father','아버지'],['baby','아기'],['student','학생'],
     ['doctor','의사'],['hand','손'],['eye','눈(신체)'],['face','얼굴'],['heart','마음, 심장'],['name','이름'],['word','단어'],['movie','영화'],['ball','공'],['box','상자'],
     ['hat','모자'],['shoe','신발'],['key','열쇠'],['map','지도'],['gift','선물'],['photo','사진'],['luck','행운'],['birthday','생일'],['dream','꿈'],['teeth','이(치아)'],
-    ['seat','자리, 좌석'],['secret','비밀']
+    ['seat','자리, 좌석'],['secret','비밀'],
+    ['animal','동물'],['bridge','다리(건축물)'],['camera','카메라'],['captain','선장, 대장'],['castle','성'],['coin','동전'],['country','나라'],['desert','사막'],['earth','지구, 땅'],['energy','에너지'],
+    ['festival','축제'],['forest','숲'],['glass','유리, 유리잔'],['hero','영웅'],['history','역사'],['hobby','취미'],['island','섬'],['journey','여행'],['kitchen','부엌'],['library','도서관'],
+    ['market','시장'],['memory','기억'],['museum','박물관'],['ocean','바다'],['planet','행성'],['robot','로봇'],['science','과학'],['season','계절'],['shadow','그림자'],['ticket','표, 티켓'],
+    ['tower','탑'],['village','마을'],['winter','겨울'],['treasure','보물'],['dragon','용'],['king','왕'],['queen','여왕'],['ghost','유령'],['wizard','마법사'],['monster','괴물'],
+    ['holiday','휴일'],['weather','날씨'],['candle','양초'],['mirror','거울'],['pocket','주머니'],['rainbow','무지개'],['sand','모래'],['stone','돌'],['uniform','교복, 제복']
   ],
   a: [
     ['heavy','무거운, 심한'],['strong','강한'],['fast','빠른'],['high','높은'],['low','낮은'],['bad','나쁜'],['good','좋은'],['fresh','신선한'],['loud','시끄러운'],['light','가벼운, 약한'],
@@ -52,7 +57,10 @@ const W = {
     ['cute','귀여운'],['blue','파란'],['red','빨간'],['green','초록의'],['yellow','노란'],['black','검은'],['white','흰'],['hot','뜨거운'],['cool','시원한'],['long','긴'],
     ['short','짧은'],['busy','바쁜'],['important','중요한'],['pretty','예쁜'],['angry','화난'],['sleepy','졸린'],['dirty','더러운'],['rich','부자인'],['poor','가난한'],['smart','똑똑한'],
     ['lucky','운 좋은'],['safe','안전한'],['sweet','달콤한'],['soft','부드러운'],['full','가득 찬'],['empty','빈'],['wet','젖은'],['dry','마른'],['great','멋진, 큰'],['nice','좋은, 친절한'],
-    ['sick','아픈'],['special','특별한'],['free','자유로운, 무료의'],['wrong','틀린'],['deep','깊은'],['wild','야생의'],['gentle','온화한'],['silly','어리석은'],['clear','맑은, 분명한']
+    ['sick','아픈'],['special','특별한'],['free','자유로운, 무료의'],['wrong','틀린'],['deep','깊은'],['wild','야생의'],['gentle','온화한'],['silly','어리석은'],['clear','맑은, 분명한'],
+    ['calm','차분한'],['cheap','값싼'],['dangerous','위험한'],['friendly','다정한'],['giant','거대한'],['lazy','게으른'],['modern','현대의'],['narrow','좁은'],['nervous','긴장한'],['noisy','시끄러운'],
+    ['polite','예의 바른'],['proud','자랑스러운'],['round','둥근'],['sharp','날카로운'],['shy','수줍은'],['simple','간단한'],['strange','이상한'],['thick','두꺼운'],['thin','얇은'],['wise','현명한'],
+    ['wonderful','멋진'],['ancient','고대의'],['colorful','다채로운'],['magic','마법의'],['sunny','화창한'],['tiny','아주 작은'],['huge','거대한'],['scary','무서운'],['delicious','맛있는']
   ],
   d: [
     ['loudly','큰 소리로'],['carefully','조심스럽게'],['hard','열심히'],['quickly','빠르게'],['slowly','천천히'],['well','잘'],['strongly','강하게'],['completely','완전히'],
@@ -60,7 +68,11 @@ const W = {
     ['happily','행복하게'],['sadly','슬프게'],['quietly','조용히'],['badly','나쁘게, 몹시'],['early','일찍'],['late','늦게'],['here','여기에'],['there','거기에'],['now','지금'],['again','다시'],
     ['also','또한'],['still','아직도'],['just','방금, 그냥'],['usually','보통'],['finally','마침내'],['maybe','아마'],['probably','아마도'],['tomorrow','내일'],['yesterday','어제'],['outside','밖에서'],
     ['inside','안에서'],['ever','언젠가, 한 번이라도'],['once','한 번'],['twice','두 번'],['everywhere','어디에나'],['exactly','정확히'],['nearly','거의'],['quite','꽤'],['too','너무, ~도'],['luckily','다행히'],
-    ['bravely','용감하게'],['politely','공손하게'],['brightly','밝게'],['warmly','따뜻하게'],['softly','부드럽게'],['safely','안전하게'],['deeply','깊이'],['clearly','분명히']
+    ['bravely','용감하게'],['politely','공손하게'],['brightly','밝게'],['warmly','따뜻하게'],['softly','부드럽게'],['safely','안전하게'],['deeply','깊이'],['clearly','분명히'],
+    ['abroad','해외로'],['actually','사실은'],['alone','혼자'],['anywhere','어디든'],['calmly','차분하게'],['certainly','확실히'],['forever','영원히'],['freely','자유롭게'],['gladly','기꺼이'],['honestly','솔직히'],
+    ['kindly','친절하게'],['lately','최근에'],['neatly','깔끔하게'],['nowhere','아무 데도'],['perfectly','완벽하게'],['rarely','드물게'],['recently','최근에'],['seriously','심각하게'],['shyly','수줍게'],['silently','말없이'],
+    ['simply','간단히'],['someday','언젠가'],['somewhere','어딘가에'],['wisely','현명하게'],['yet','아직'],['wildly','거칠게'],['proudly','자랑스럽게'],['angrily','화가 나서'],['loosely','느슨하게'],['tightly','꽉'],
+    ['bitterly','몹시, 쓰게']
   ]
 };
 const LETTER_W = {a:8,b:6,c:10,d:6,e:5,f:5,g:3.5,h:3.5,i:2,j:1,k:2,l:4,m:4,n:1.5,o:2,p:9,q:.4,r:8,s:11,t:6,u:2,v:1,w:4};

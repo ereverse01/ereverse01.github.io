@@ -53,9 +53,9 @@ export function shoot(host, hud, words) {
     const bullets = [], drops = [];
     /* 아래 조종판을 끌면 좌우 이동, 위쪽 화면을 탭하면 그때만 한 발 발사 */
     const PAD = 74, CY = () => g.H - PAD - 34, ptrs = {};
-    const fire = () => { if (fireT > 0 || !alive) return; bullets.push({ x: cx, y: CY() - 36 }); fireT = .14; recoil = 1; tone(900, .05, 'square', .04); };
-    g.c.addEventListener('pointerdown', e => { e.preventDefault(); const p = g.pt(e);
-      if (p.y > g.H - PAD - 10) { ptrs[e.pointerId] = 1; g.c.setPointerCapture?.(e.pointerId); tx = clamp(p.x, 26, g.W - 26); } else fire(); });
+    const fire = () => { if (fireT > 0 || !alive) return; bullets.push({ x: cx, y: CY() - 36 }); fireT = .08; recoil = 1; tone(900, .05, 'square', .04); };
+    /* 누르면 그 자리로 옮기며 한 발 발사, 누른 채 끌면 좌우 이동 */
+    g.c.addEventListener('pointerdown', e => { e.preventDefault(); ptrs[e.pointerId] = 1; g.c.setPointerCapture?.(e.pointerId); tx = clamp(g.pt(e).x, 26, g.W - 26); cx = tx; fire(); });
     g.c.addEventListener('pointermove', e => { if (ptrs[e.pointerId]) tx = clamp(g.pt(e).x, 26, g.W - 26); });
     const up = e => { delete ptrs[e.pointerId]; }; g.c.addEventListener('pointerup', up); g.c.addEventListener('pointercancel', up);
     const key = e => { if (e.key === 'ArrowLeft') tx = clamp(tx - 40, 26, g.W - 26); else if (e.key === 'ArrowRight') tx = clamp(tx + 40, 26, g.W - 26); else if (e.key === ' ' || e.key === 'ArrowUp') { e.preventDefault(); fire(); } };
@@ -93,8 +93,8 @@ export function shoot(host, hud, words) {
       const py = g.H - PAD; ctx.fillStyle = 'rgba(201,162,255,.14)'; ctx.strokeStyle = 'rgba(201,162,255,.55)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(8, py, g.W - 16, PAD - 10, 18); ctx.fill(); ctx.stroke();
       ctx.fillStyle = '#8ff0ff'; ctx.shadowColor = '#8ff0ff'; ctx.shadowBlur = 12; ctx.beginPath(); ctx.arc(cx, py + (PAD - 10) / 2, 16, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
       ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.font = '800 13px Jua, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText('◀  여기를 끌어서 이동  ▶', g.W / 2, py + (PAD - 10) / 2 + (Math.abs(cx - g.W / 2) < 90 ? 24 : 0));
-      if (TIME - t < 4) { ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.font = '800 16px Jua, sans-serif'; ctx.fillText('👆 위쪽 화면을 탭하면 발사!', g.W / 2, g.H * .45); }
+      ctx.fillText('◀ 끌어서 이동 · 누르면 발사 ▶', g.W / 2, py + (PAD - 10) / 2 + (Math.abs(cx - g.W / 2) < 90 ? 24 : 0));
+      if (TIME - t < 4) { ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.font = '800 16px Jua, sans-serif'; ctx.fillText('👆 어디든 누르면 그 자리에서 발사!', g.W / 2, g.H * .45); }
       fx.draw(ctx, dt); requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
@@ -273,6 +273,6 @@ export function bubbles(host, hud, words) {
     requestAnimationFrame(loop);
   });
 }
-export const MODES = { shoot: { run: shoot, n: '🔫 전치사 사격', d: '대포를 좌우로 옮기고, 탭할 때만 쏴서 전치사를 맞혀요', help: '아래 조종판을 끌어서 대포를 좌우로 옮겨요 · 위쪽 화면을 탭하면 한 발 발사\n전치사가 아닌 방울을 맞히면 1.5초 줄어요' },
+export const MODES = { shoot: { run: shoot, n: '🔫 전치사 사격', d: '끌어서 대포를 옮기고, 누르면 그 자리에서 쏴요', help: '화면 어디든 누른 채 끌면 대포가 따라 움직여요 · 손가락을 대는 순간 한 발 발사\n전치사가 아닌 방울을 맞히면 1.5초 줄어요' },
   rhythm: { run: rhythm, n: '🎹 전치사 리듬', d: '신나는 노래 박자에 맞춰 건반을 눌러요. 콤보 4마다 전치사 +1', help: '음표가 빛나는 선에 닿을 때 그 줄 건반을 눌러요\n빨간 테두리(전치사 아님)는 누르지 마세요' },
   bubble: { run: bubbles, n: '🫧 전치사 버블', d: '각도를 맞춰 쏘아 전치사 구슬만 터뜨려요', help: '끌어서 조준하고 손을 떼면 발사! 벽에 튕겨요\n전치사 구슬끼리 붙어 있으면 연쇄로 터지고, 매달린 구슬은 와르르 떨어져요\n전치사가 아닌 구슬을 3번 맞히면 구슬이 한 줄 내려와요' } };

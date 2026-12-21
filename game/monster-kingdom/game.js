@@ -120,7 +120,7 @@ function compareBars(me, en) {
 /* ---------- 알·부화·번식 ---------- */
 function pickLetter() {
   const ls = [], ws = [];
-  for (const l in LETTER_W) if (W.v.some(w => w[0][0] === l)) { ls.push(l); ws.push(LETTER_W[l] * (W.v.some(w => w[0][0] === l && !S.owned['v:' + w[0]]) ? 1.3 : .6)); } // 새 단어가 남은 글자를 조금 더
+  for (const l in LETTER_W) { const left = ['v', 'n', 'a', 'd'].some(p => W[p].some(w => w[0][0] === l && !S.owned[p + ':' + w[0]])); ls.push(l); ws.push(LETTER_W[l] * (left ? 1 : .05)); } // 새 단어가 남은 글자 위주
   return ls.length ? ls[wpick(ws)] : null;
 }
 function buyEgg() {
@@ -159,35 +159,40 @@ function eggPop(letter) {
 }
 /* 같은 몬스터 5마리 합체 → 다음 품사 몬스터 1마리 랜덤 */
 const groupOf = (pos, w) => S.mons.filter(x => !x.phrase && x.pos === pos && x.w === w);
-const canMerge = (pos, w) => NEXT[pos] && groupOf(pos, w).length >= MERGE_N;
+const posGroup = pos => S.mons.filter(x => !x.phrase && x.pos === pos);
+const canMerge = pos => NEXT[pos] && posGroup(pos).length >= MERGE_N;
 const dupPick = pool => { const ws = pool.map(w => S.owned[w.pos + ":" + w.w] ? 7 : 1); return pool[wpick(ws)]; }; // 가진 단어가 7배 잘 나옴 → 같은 몬을 모을 수 있게
 function takeMons(list, n) { // 약한 것·출전 안 한 것부터 재료로 씀
   const use = [...list].sort((a, b) => (S.army.includes(a.id) - S.army.includes(b.id)) || a.rar - b.rar).slice(0, n);
   const ids = new Set(use.map(x => x.id)); S.mons = S.mons.filter(x => !ids.has(x.id)); S.army = S.army.filter(id => !ids.has(id)); return use;
 }
-function merge(pos, w) {
-  if (!canMerge(pos, w)) return;
-  const used = takeMons(groupOf(pos, w), MERGE_N), np = NEXT[pos];
-  const c = dupPick(W[np].map(x => ({ pos: np, w: x[0] }))), m = mkMon(np, c.w, Math.max(rollRar(), ...used.map(x => x.rar)));
-  closeModal(); commit(); showHatch(m, `${w} ${MERGE_N}마리가 합체해서 태어났어요!`);
+/* 진화 합체: 같은 품사 몬스터 아무거나 5마리 → 다음 품사의 새 단어 몬스터 1마리 (도감 기록은 그대로 남는다) */
+function merge(pos) {
+  if (!canMerge(pos)) return;
+  const used = takeMons(posGroup(pos), MERGE_N), np = NEXT[pos], nw = W[np].filter(x => !S.owned[np + ':' + x[0]]);
+  const c = pick(nw.length ? nw : W[np]), fresh1 = !S.owned[np + ':' + c[0]], m = mkMon(np, c[0], Math.max(rollRar(), ...used.map(x => x.rar)));
+  if (fresh1) S.gold += HATCH_GOLD;
+  closeModal(); commit(); showHatch(m, `${POS[pos].n}몬 ${MERGE_N}마리(${used.map(x => x.w).join(', ')})가 진화 합체해서 태어났어요!`, fresh1);
 }
 function hatch(id) {
   const e = S.eggs.find(x => x.id == id); if (!e || e.end > Date.now()) return;
   if (S.mons.length >= monCap()) return toast('몬스터 보관 한도예요. 영토를 넓히면 늘어나요');
-  let pos = 'v', pool;
-  if (e.force) pool = W.v.filter(w => w[0] === e.force);
-  else if (e.kind === 'l') pool = W.v.filter(w => w[0][0] === e.letter);
-  else { pos = e.pos; pool = W[pos]; }
   S.eggs = S.eggs.filter(x => x.id != id);
-  const isNew = w => !S.owned[pos + ':' + w[0]];
-  const own = pool.filter(x => !isNew(x)), nw = pool.filter(isNew);
-  // 30%는 이미 가진 몬스터(5마리 합체용), 70%는 새 단어.
-  // 새 단어는 아직 적게 가진 동물 모양일수록 잘 나와서 여러 동물이 골고루 나온다
-  const kindCnt = {}; S.mons.forEach(m => { if (m.pos === pos) { const k = pickKind(m.w, pos); kindCnt[k] = (kindCnt[k] || 0) + 1; } });
-  const recent = S.mons.slice(-3).map(m => m.w);
-  const ownPick = () => { const o = own.filter(x => !recent.includes(x[0])); const L = o.length ? o : own; return L[wpick(L.map(x => Math.min(4, groupOf(pos, x[0]).length) + 1))]; };
-  const newPick = () => { const L = nw.length ? nw : pool; return L[wpick(L.map(x => 1 / (1 + (kindCnt[pickKind(x[0], pos)] || 0)) ** 1.5))]; };
-  const w = e.force ? pool[0] : own.length && (Math.random() < .3 || !nw.length) ? ownPick() : newPick(), fresh1 = isNew(w), m = mkMon(pos, w[0], e.rar ?? rollRar());
+  /* 알에서는 늘 '처음 보는 단어'만 나온다. 품사는 동사 50% · 명사 27% · 형용사 15% · 부사 8% */
+  const isNew = (p, w) => !S.owned[p + ':' + w[0]];
+  let pos, w;
+  if (e.force) { pos = 'v'; w = W.v.find(x => x[0] === e.force); }
+  else {
+    const order = e.kind === 'l' ? [['v', 'n', 'a', 'd'][wpick([50, 27, 15, 8])]] : [e.pos]; ['v', 'n', 'a', 'd'].forEach(p => order.includes(p) || order.push(p));
+    for (const p of order) {
+      const nw = W[p].filter(x => isNew(p, x)); if (!nw.length) continue;
+      const byL = e.kind === 'l' ? nw.filter(x => x[0][0] === e.letter) : []; const L = byL.length ? byL : nw;
+      const kindCnt = {}; S.mons.forEach(m => { if (m.pos === p) { const k = pickKind(m.w, p); kindCnt[k] = (kindCnt[k] || 0) + 1; } });
+      pos = p; w = L[wpick(L.map(x => 1 / (1 + (kindCnt[pickKind(x[0], p)] || 0)) ** 1.5))]; break;
+    }
+    if (!w) { pos = e.pos || 'v'; w = pick(W[pos]); }       // 도감을 다 채웠을 때만 아는 단어
+  }
+  const fresh1 = isNew(pos, w), m = mkMon(pos, w[0], e.rar ?? rollRar());
   if (fresh1) S.gold += HATCH_GOLD; commit(); showHatch(m, null, fresh1);
 }
 
@@ -231,7 +236,7 @@ const nodeState = k => nodeDone(k) ? 'done' : nodeOpen(k) ? 'open' : 'lock';
 const nextNode = () => { const k = NODES.findIndex(n => !nodeDone(n.k)); return k < 0 ? NODES.length - 1 : k; };
 function leaderMon() { const am = armyMons(); const l = am.length ? am : S.mons; return l.length ? [...l].sort((a, b) => power(b) - power(a))[0] : null; }
 function mapData() {
-  return { nodes: NODES.map(n => ({ name: n.t.n, stars: n.i + 1, state: nodeState(n.k), enemy: enemies(n.a, n.i)[0], need: n.k > 0 ? NODES[n.k - 1].t.n : '' })), at: S.at ?? -1, leader: leaderMon(), sel: ui.node ?? nextNode(),
+  return { nodes: NODES.map(n => ({ name: n.t.n, stars: n.i + 1, state: nodeState(n.k), enemy: enemies(n.a, n.i)[0], enemies: nodeState(n.k) === 'open' ? enemies(n.a, n.i) : null, need: n.k > 0 ? NODES[n.k - 1].t.n : '' })), at: S.at ?? -1, leader: leaderMon(), sel: ui.node ?? nextNode(),
     regions: ARENAS.map((a, ai) => ({ name: a.ic + ' ' + a.n, k: ai * 3 + 1 })) };
 }
 function nodeCard(k) {
@@ -253,7 +258,31 @@ function nodeBar(k) {
   return `<div class="nodebar ${st}"><div class="nbtxt"><small>${k + 1}번 방 · ${st === 'done' ? '🚩 정복함' : st === 'open' ? '⚔️ 공격 가능' : '🔒 잠김'}</small><b>${n.t.n} <span>${'★'.repeat(n.i + 1)}</span></b></div>
     ${st === 'lock' ? `<button class="btn sm sec" data-act="gonode" data-k="${nextNode()}">공격할 곳으로</button>` : `<button class="btn" data-act="sortie" data-a="${n.ai}" data-i="${n.i}">${here ? '⚔️ ' : '🚶 이동해서 '}${st === 'done' ? '재도전' : '공격!'}</button>`}</div>`;
 }
-function pickNode(k) { ui.node = k; stage.mapSelect(k); const c = $('#nodecard'); if (c) c.innerHTML = nodeCard(k); const nb = $('#nodebar'); if (nb) nb.innerHTML = nodeBar(k); if (nodeState(k) === 'lock') toast(`🔒 ${NODES[nextNode()].t.n}부터 차례로 이기면 열려요`); }
+function pickNode(k) { ui.node = k; stage.mapSelect(k); if (ui.siege && $('#sghud')) siegeHud(); const c = $('#nodecard'); if (c) c.innerHTML = nodeCard(k); const nb = $('#nodebar'); if (nb) nb.innerHTML = nodeBar(k); if (nodeState(k) === 'lock') toast(`🔒 ${NODES[nextNode()].t.n}부터 차례로 이기면 열려요`); }
+/* ---------- 성 함락 화면 (전체 화면 3D) ---------- */
+const COLS = k => { const f = Math.floor(k / 3), i = k % 3; return f % 2 ? 2 - i : i; };
+function floorMap(act) {             // 층별 방 진행 상황 (위층이 위)
+  return [2, 1, 0].map(f => `<div class="fl"><span class="fn">${ARENAS[f].ic} ${f + 1}층</span>${[0, 1, 2].map(c => { const k = [0, 1, 2].map(i => f * 3 + i).find(k => COLS(k) === c), st = nodeState(k);
+    return `<button class="rm ${st}${(ui.node ?? nextNode()) === k ? ' sel' : ''}" ${act ? `data-act="${act}" data-k="${k}"` : ''}><b>${st === 'done' ? '🚩' : st === 'open' ? '⚔️' : '🔒'}${k + 1}</b><small>${NODES[k].t.n}</small></button>`; }).join('')}</div>`).join('');
+}
+function siegeBot(k) {
+  const n = NODES[k], st = nodeState(k), en = enemies(n.a, n.i), ep = en.reduce((s, m) => s + power(m), 0), here = (S.at ?? -1) === k;
+  return `<div class="row sp"><div><small>${n.a.ic} ${n.a.n} · ${k + 1}번 방</small><div class="big"><b>${n.t.n}</b> <span style="color:var(--gold)">${'★'.repeat(n.i + 1)}</span></div></div>
+    <div class="row" style="gap:4px">${en.slice(0, 4).map(m => `<img class="ethumb" src="${thumb3d(m)}" alt="${m.w}">`).join('')}</div></div>
+    <div class="dim">적 ${n.t.cnt} · 전투력 <b style="color:var(--ink)">${ep}</b> vs 내 군대 <b style="color:var(--ink)">${armyPower()}</b> · <span class="ptag">${PROF[n.t.pr || 'bal'].n}</span></div>
+    ${st === 'lock' ? `<button class="btn sec" style="width:100%;margin-top:8px" data-act="gonode" data-k="${nextNode()}">🔒 잠긴 방 — ${nextNode() + 1}번 방부터 이겨요</button>`
+      : `<button class="btn" style="width:100%;margin-top:8px" data-act="sortie" data-a="${n.ai}" data-i="${n.i}">${here ? '⚔️ 이 방에서 싸우기' : st === 'done' ? '🚶 걸어가서 재도전' : '🚶 길 따라 걸어가서 싸우기'}</button>`}`;
+}
+function siegeHud() {
+  let h = $('#sghud'); if (!h) { h = document.createElement('div'); h.id = 'sghud'; document.body.appendChild(h); const o = document.createElement('div'); o.id = 'siege'; o.innerHTML = '<div id="sgwin"></div>'; document.body.appendChild(o); }
+  const done = NODES.filter(n => nodeDone(n.k)).length, k = ui.node ?? nextNode();
+  h.innerHTML = `<div class="sgtop"><button class="sgb" data-act="sgexit">✕</button><div class="sgprog"><b>🏰 함락 ${done}/${NODES.length}</b><div class="dots">${[0, 1, 2].map(f => `<span>${f + 1}층 ${[0, 1, 2].map(i => `<i class="${nodeState(f * 3 + i)}"></i>`).join('')}</span>`).join('')}</div></div>
+    <button class="sgb" data-act="sgview">${ui.sgv === 'over' ? '👁️ 대장 시점' : '🗺️ 성 전체'}</button></div>
+    ${ui.sgv === 'over' ? `<div class="sgmap">${floorMap('pickroom')}</div>` : `<div class="sghint">👆 화면을 끌어 둘러보기 · 🗺️ 성 전체로 함락 상황 보기</div>`}
+    <div class="sgbot card" id="sgbot">${siegeBot(k)}</div>`;
+}
+(function sgLoop() { requestAnimationFrame(sgLoop); const h = $('#sghud'), o = $('#siege'); if (!h) return;
+  const show = !!ui.siege; o.hidden = !show; h.hidden = !show || !$('#modal').hidden || !$('#battle').hidden || !!($('#mg') && !$('#mg').hidden); })();
 function enemies(a, i) {
   const t = a.troops[i], r = seeded(a.id * 100 + i + 1), out = [];
   for (let j = 0; j < t.cnt; j++) {
@@ -301,9 +330,10 @@ async function battle(ai, i) {
   if (!S.army.length) return toast('군대를 편성하세요');
   closeModal(false);
   const me = armyMons().map((m, k) => fighter(m, 0, k)), en = enemies(a, i).map((m, k) => fighter(m, 1, k));
+  en.forEach(f => { f.hp = f.max = Math.round(f.max * 1.8); });   // 실시간 전투: 적은 보호막 틈에만 맞으니 체력을 넉넉히
   const ov = $('#battle'); ov.hidden = false;
   const li = me.reduce((b, f, k) => power(f.m) > power(me[b].m) ? k : b, 0);
-  ov.innerHTML = `<div class="row sp" style="padding:4px 4px 8px"><b>${a.ic} ${t.n}</b><button class="btn sec sm" id="skip">자동 ⏩</button></div><div id="bwin"></div><div class="vs" id="vs">👑 대장 <b>${me[li].m.w}</b> — 끌어서 움직여 🚩적 진지를 찾아 무찔러요!</div><div id="res"></div>`;
+  ov.innerHTML = `<div class="row sp" style="padding:4px 4px 8px"><b>${a.ic} ${t.n}</b><button class="btn sec sm" id="skip">자동 ⏩</button></div><div id="bwin"></div><div class="vs" id="vs">👑 대장 <b>${me[li].m.w}</b> — 💊캡슐로 보호막 켜고, 적 보호막이 꺼졌을 때 공격!</div><div id="res"></div>`;
   const hit = (f, t) => { const a = adv(f.pos, t.pos);
     if (Math.random() < dodgeOf(f, t)) return { miss: true, a, dmg: 0 };
     const crit = Math.random() < critOf(f, t);
@@ -339,7 +369,7 @@ const gradeText = m => m.phrase ? '' : `재능 <b>${grade(m.g)}</b>`;
 function monBody(m) {
   return `<div class="vwin" id="vwin"></div><div class="big hatch"><div class="ko">${m.ko}</div><div style="margin-top:6px"><span class="chip" style="--c:${POS[m.pos].c}">${POS[m.pos].n}</span> <span class="chip" style="--c:#555">${RAR[m.rar].n}</span></div></div>`;
 }
-function showHatch(m, why, isNew = true) { const n = groupOf(m.pos, m.w).length; openModal(`<h3 class="big">${isNew ? '🎉 새 몬스터!' : '🐣 또 만났어요!'}</h3>${monBody(m)}<div class="dim big" style="margin:8px 0">${why || '알파벳 ' + m.w[0].toUpperCase() + ' 알에서 태어났어요'}${isNew ? ` · 도감 등록 🪙 +${HATCH_GOLD}` : ''}</div>${NEXT[m.pos] ? `<div class="card" style="text-align:center">${m.w} <b>${n}</b> / ${MERGE_N}마리 ${n >= MERGE_N ? '— 연구실에서 5마리 합체할 수 있어요!' : ''}</div>` : ''}<button class="btn" style="width:100%" data-act="close">좋아요</button>`, m); render(); }
+function showHatch(m, why, isNew = true) { const n = posGroup(m.pos).length; openModal(`<h3 class="big">${isNew ? '🎉 새 몬스터!' : '🐣 또 만났어요!'}</h3>${monBody(m)}<div class="dim big" style="margin:8px 0">${why || '알파벳 ' + m.w[0].toUpperCase() + ' 알에서 태어났어요'}${isNew ? ` · 도감 등록 🪙 +${HATCH_GOLD}` : ''}</div>${NEXT[m.pos] ? `<div class="card" style="text-align:center">${POS[m.pos].n}몬 <b>${n}</b> / ${MERGE_N}마리 ${n >= MERGE_N ? `— 연구실에서 ${POS[NEXT[m.pos]].n}몬으로 진화 합체할 수 있어요!` : ''}</div>` : ''}<button class="btn" style="width:100%" data-act="close">좋아요</button>`, m); render(); }
 function showFuse(m, first) { openModal(`<h3 class="big">✦ 합체 성공!</h3>${monBody(m)}<div class="card" style="margin-top:10px"><div><b>${m.ex}</b></div><div class="dim">${m.exKo}</div></div><div class="dim">힘이 1.6배! 재료 몬스터는 하나가 됐어요.${first ? ` <b style="color:var(--gold)">첫 합체 🪙 +${FUSE_GOLD}</b>` : ''}</div><button class="btn" style="width:100%;margin-top:8px" data-act="close">확인</button>`, m); render(); }
 function showMon(id) {
   const m = monById(id); if (!m) return; const s = stats(m), inA = S.army.includes(m.id), n = m.phrase ? 0 : groupOf(m.pos, m.w).length;
@@ -347,7 +377,7 @@ function showMon(id) {
   ${m.phrase ? `<div class="card"><b>${m.ex}</b><div class="dim">${m.exKo}</div></div>` : ''}
   ${traitTag(m)}${statBars(m, statMax(S.mons.concat([m])), true)}
   <div class="stats"><div><span>전투력</span><b>${power(m)}</b></div><div><span>재능</span><b>${grade(m.g || {})}</b></div><div><span>🎯 치명타</span><b>${Math.round(critOf(s, { def: s.def }) * 100)}%</b></div><div><span>${m.phrase ? '합체' : '품사'}</span><b>${m.phrase ? '×1.6' : POS[m.pos].n}</b></div></div>
-  ${NEXT[m.pos] && !m.phrase ? `<div class="card row sp"><div>같은 몬스터 <b>${n}</b> / ${MERGE_N}마리<div class="dim">${MERGE_N}마리를 모으면 ${POS[NEXT[m.pos]].n}몬 1마리로 합체!</div></div><button class="btn sm ${n >= MERGE_N ? '' : 'off'}" data-act="merge" data-p="${m.pos}" data-w="${m.w}">합체</button></div>` : ''}
+  ${NEXT[m.pos] && !m.phrase ? `<div class="card row sp"><div>${POS[m.pos].n}몬 <b>${posGroup(m.pos).length}</b> / ${MERGE_N}마리<div class="dim">${POS[m.pos].n}몬 아무거나 ${MERGE_N}마리 → ${POS[NEXT[m.pos]].n}몬 새 단어 1마리로 진화!</div></div><button class="btn sm ${canMerge(m.pos) ? '' : 'off'}" data-act="merge" data-p="${m.pos}">진화</button></div>` : ''}
   <div class="row" style="flex-wrap:wrap"><button class="btn sec" data-act="army" data-id="${m.id}">${inA ? '편성 해제' : '⚔️ 출전 편성'}</button></div>
   <button class="btn sec" style="width:100%;margin-top:10px" data-act="close">닫기</button>`, m);
 }
@@ -382,7 +412,7 @@ function render() {
     if (ui.tab === 'home') {
       const am = armyMons(), list = am.length ? am : [...S.mons].sort((a, b) => power(b) - power(a)).slice(0, 3);
       stage.home(list, $('#win'), $('#view'), id => showMon(id));
-    } else if (ui.tab === 'war') stage.map($('#map'), $('#view'), mapData(), pickNode);
+    } else if (ui.siege) { siegeHud(); stage.map($('#sgwin'), $('#siege'), { ...mapData(), mode: ui.sgv || 'follow' }, pickNode); }
     else stage.off();
   } catch (e) { console.warn(e); }
 }
@@ -393,17 +423,16 @@ const VIEWS = {
   home() {
     const c = clearedCount(), t = TITLES.filter(x => x[0] <= c).pop()[1], own = ['v', 'n', 'a', 'd'].reduce((s, p) => s + W[p].filter(w => S.owned[p + ':' + w[0]]).length, 0);
     return `<div class="window" id="win"></div>
+    ${quickBar()}
     <div class="card titlecard"><div class="tlab">칭호</div><div class="ttl">${t}</div>
     <div class="tstats"><span class="s1"><small>정복한 부대</small><b>${c}<i>/9</i></b></span><span class="s2"><small>단어</small><b>${own}<i>/${TOTAL}</i></b></span><span class="s3"><small>합체</small><b>${Object.keys(S.phr).length}<i>/${COLLOC.length}</i></b></span></div></div>
     <div class="card dim">🪙 골드는 새 몬스터 부화·합체·전투 승리·전치사 줍기로 얻어요</div>
-    ${mgBtn()}${cgBtn()}
-    <button class="btn" style="width:100%" data-act="buyegg">🥚 알파벳 알 뽑기 (🪙${EGG_COST})</button>
     <div style="margin-top:24px;text-align:center"><button class="btn sec sm" data-act="reset">🔄 튜토리얼부터 다시 하기</button><div class="dim" style="font-size:12px;margin-top:4px">저장된 몬스터·골드가 모두 지워지고 처음부터 배워요</div></div>`;
   },
   mons() {
     const grp = {}; for (const m of S.mons) { const k = keyOf(m); (grp[k] = grp[k] || []).push(m); }
     const list = Object.values(grp).map(g => g.sort((a, b) => power(b) - power(a))).sort((a, b) => power(b[0]) - power(a[0]));
-    return `<div class="row sp"><h2>내 몬스터 ${S.mons.length}/${monCap()}</h2><span class="dim">같은 몬스터 ${MERGE_N}마리 → 합체</span></div>` + (list.length ? `<div class="grid">${list.map(g => card(g[0], `data-act="mon" data-id="${g[0].id}"${g.length > 1 ? ` data-n="${g.length}"` : ''}`)).join('')}</div>` : '<div class="card dim">아직 몬스터가 없어요. 🥚 알을 부화시켜 보세요!</div>');
+    return `<div class="row sp"><h2>내 몬스터 ${S.mons.length}/${monCap()}</h2><span class="dim">같은 품사 ${MERGE_N}마리 → 진화</span></div>` + (list.length ? `<div class="grid">${list.map(g => card(g[0], `data-act="mon" data-id="${g[0].id}"${g.length > 1 ? ` data-n="${g.length}"` : ''}`)).join('')}</div>` : '<div class="card dim">아직 몬스터가 없어요. 🥚 알을 부화시켜 보세요!</div>');
   },
   lab() {
     const now = Date.now();
@@ -421,15 +450,16 @@ const VIEWS = {
     const eggs = `<div class="labpanel"><div class="labtop"><b>🧪 부화 연구실</b><span class="lights"><i></i><i></i><i></i></span><span class="lcd">캡슐 ${S.eggs.length}/${MAXEGG}</span></div>
       <div class="pods">${pods}</div>
       <button class="btn eggbtn" data-act="buyegg">＋ 새 알 넣기 (🪙${EGG_COST})</button></div>`;
-    const gs = {}; for (const m of S.mons) if (!m.phrase && NEXT[m.pos]) (gs[keyOf(m)] = gs[keyOf(m)] || []).push(m);
-    const br = Object.values(gs).sort((a, b) => b.length - a.length).slice(0, 8).map(g => { const m = g[0], ok = g.length >= MERGE_N;
-      return `<div class="card row sp"><div class="row">${th(m, 44)}<div><b>${m.w}</b> <span class="chip" style="--c:${POS[m.pos].c}">${POS[m.pos].n}</span><div class="bar" style="width:120px;margin:4px 0"><i style="width:${Math.min(100, g.length / MERGE_N * 100)}%"></i></div><div class="dim">${g.length}/${MERGE_N}마리 → ${POS[NEXT[m.pos]].n}몬 랜덤</div></div></div><button class="btn sm ${ok ? '' : 'off'}" data-act="merge" data-p="${m.pos}" data-w="${m.w}">합체</button></div>`; }).join('');
+    const br = ['v', 'n', 'a'].map(p => { const n = posGroup(p).length, ok = n >= MERGE_N;
+      return `<div class="card row sp evo"><div style="flex:1"><b><span class="chip" style="--c:${POS[p].c}">${POS[p].n}몬</span> ${n}/${MERGE_N} → <span class="chip" style="--c:${POS[NEXT[p]].c}">${POS[NEXT[p]].n}몬</span></b>
+        <div class="bar" style="margin:6px 0 2px"><i style="width:${Math.min(100, n / MERGE_N * 100)}%"></i></div><div class="dim">${ok ? '진화할 수 있어요! (출전 안 한 약한 몬스터부터 써요)' : `${MERGE_N - n}마리 더 모으면 진화`}</div></div>
+        <button class="btn sm ${ok ? '' : 'off'}" data-act="merge" data-p="${p}">✨ 진화</button></div>`; }).join('');
     const items = PREPS.map(p => `<span class="chip" style="--c:${(S.items[p[0]] || 0) ? 'var(--p)' : '#555'}">${p[0]} ×${S.items[p[0]] || 0}</span>`).join(' ');
     const fs = COLLOC.map((c, i) => ({ c, i, st: fuseStatus(c) }));
     const ready = fs.filter(x => x.st.ready), near = fs.filter(x => !x.st.ready && !x.st.done && x.st.half && x.st.A.ok !== x.st.B.ok).slice(0, 8), hidden = fs.filter(x => !x.st.done).length - ready.length - near.length;
     const line = x => { const [a, b] = x.c; return `<b>${a}</b> + <b>${b}</b>`; };
     return `${eggs}
-    <h2>🧬 같은 몬스터 ${MERGE_N}마리 합체</h2><div class="dim" style="margin-bottom:8px">같은 몬스터 ${MERGE_N}마리 → 다음 품사 몬스터 1마리 (동사 → 명사 → 형용사 → 부사)</div>${br || '<div class="card dim">알을 뽑아서 같은 몬스터를 모아 보세요</div>'}
+    <h2>🧬 진화 합체</h2><div class="dim" style="margin-bottom:8px">같은 품사 몬스터 아무거나 ${MERGE_N}마리 → 다음 품사의 <b>새 단어</b> 몬스터 1마리 (동사 → 명사 → 형용사 → 부사). 도감 기록은 그대로 남아요.</div>${br || '<div class="card dim">알을 뽑아서 같은 몬스터를 모아 보세요</div>'}
     <h2>✦ 단어 합체</h2><div class="card"><div class="dim" style="margin-bottom:6px">보유 전치사 (전치사 줍기·전투에서 얻고, 합체하면 1개씩 없어져요)</div>${items}</div>
     <div class="dim" style="margin-bottom:8px">어울리는 조합만 합체돼요. 🪙${FUSE_COST} 필요. 합체하면 재료 몬스터는 사라지고 더 강한 표현 몬스터 1마리가 돼요. 같은 합체를 여러 번 할 수도 있어요.</div>
     ${ready.map(x => `<div class="card"><div class="row sp"><div><div>${line(x)}</div><div style="font-size:17px;font-weight:900;color:var(--gold)">${x.c[2]}</div><div class="dim">${x.c[3]}${x.st.done ? '' : ' · <b style="color:var(--gold)">첫 합체!</b>'}</div></div><button class="btn" data-act="fuse" data-i="${x.i}">합체!</button></div></div>`).join('') || '<div class="card dim">지금 합체할 수 있는 조합이 없어요. 몬스터를 더 모아 보세요.</div>'}
@@ -457,11 +487,11 @@ const VIEWS = {
   war() {
     const am = armyMons(), done = NODES.filter(n => nodeDone(n.k)).length;
     return `<div class="card row sp warbar"><div><b>⚔️ ${armyPower()}</b> <span class="dim">내 군대 ${am.length}/${slots()}</span><div class="armyrow">${am.map(m => `<img src="${thumb3d(m)}" alt="${m.w}" data-act="mon" data-id="${m.id}">`).join('') || '<span class="dim">편성 버튼으로 몬스터를 골라요</span>'}</div></div><button class="btn sm" data-act="armyedit">편성</button></div>
-    <div class="maprule"><b>🏰 함락 ${done}/${NODES.length}방</b><span>⚔️ 빨간 방만 공격 · 🔒 앞 방을 이기면 다음 방이 열려요 · 층 끝 계단으로 윗층!</span><small>성을 끌어서 돌려 보고, 방을 눌러 정보를 봐요</small></div>
-    <div id="nodebar">${nodeBar(ui.node ?? nextNode())}</div>
-    <div class="window map" id="map"></div>
-    <div id="nodecard">${nodeCard(ui.node ?? nextNode())}</div>
-    <div style="margin-top:10px">${mgBtn()}${cgBtn()}</div>`;
+    <div class="card siegecard"><div class="row sp"><b>🏰 성 함락 ${done}/${NODES.length}방</b><span class="dim">다음: ${NODES[nextNode()].t.n}</span></div>
+      <div class="sgmap">${floorMap('pickroom')}</div>
+      <div class="dim" style="margin:6px 0 8px">1층 → 2층 → 3층 순서로 방을 하나씩 함락해요. 층 끝 계단으로 올라가요.</div>
+      <button class="btn" style="width:100%;font-size:18px;padding:14px" data-act="siege">🏰 성으로 들어가기</button></div>
+    <div style="margin-top:10px">${quickBar()}</div>`;
   }
 };
 const x_hidden = n => n > 0 ? `<div class="dim" style="text-align:center;margin:8px 0">🔍 아직 모르는 조합이 ${n}개 더 있어요</div>` : '';
@@ -481,12 +511,16 @@ const ACT = {
   mgplay: d => playMini(d.m),
   cg: () => collocGame(),
   hatch: d => hatch(d.id),
-  merge: d => merge(d.p, d.w),
+  merge: d => merge(d.p),
   fuse: d => fuse(+d.i),
-  gonode: d => { pickNode(+d.k); $('#map')?.scrollIntoView({ block: 'start', behavior: 'smooth' }); },
+  gonode: d => { pickNode(+d.k); },
+  siege: d => { ui.siege = true; ui.sgv = 'follow'; if (d && d.k != null) ui.node = +d.k; render(); },
+  sgexit: () => { ui.siege = false; render(); },
+  sgview: () => { ui.sgv = ui.sgv === 'over' ? 'follow' : 'over'; render(); },
+  pickroom: d => { if (ui.siege) pickNode(+d.k); else { ui.node = +d.k; render(); } },
   sortie: async d => {
     const k = +d.a * 3 + +d.i; if (ui.walking) return;
-    if ((S.at ?? -1) !== k) { ui.walking = true; try { await stage.mapWalk(k); } catch (e) {} ui.walking = false; S.at = k; save(); }
+    if ((S.at ?? -1) !== k) { ui.walking = true; const sb = $('#sgbot'); if (sb) sb.style.opacity = .4; try { await stage.mapWalk(k); } catch (e) {} ui.walking = false; S.at = k; save(); if (sb) { sb.style.opacity = ''; sb.innerHTML = siegeBot(k); } }
     sortieModal(+d.a, +d.i);
   },
   go: d => battle(+d.a, +d.i),
@@ -511,7 +545,7 @@ const TUT = [
   { t: '첫 몬스터 탄생! 동사몬은 육지 동물이에요. 배에 붙은 철자를 확인하고 닫아요.', sel: closeSel, done: modalHidden },
   { t: '뽑은 몬스터는 도감에 등록돼요. 도감 탭에서 확인해요! 📖', sel: navSel('dex'), done: () => ui.tab === 'dex', after: () => { if (ui.dex !== 'v') { ui.dex = 'v'; render(); } } },
   { t: '방금 얻은 make가 도감에 들어왔어요! 단어를 모을수록 도감이 채워지고, 15개마다 보상을 받아요.', sel: () => '#view .mon:not([style])', next: true, scroll: true },
-  { t: '같은 몬스터를 5마리 모으면 합체해서 다음 품사 몬스터를 랜덤으로 뽑을 수 있어요! (동사 → 명사 → 형용사 → 부사)', sel: () => null, next: true, center: true,
+  { t: '알에서는 늘 처음 보는 새 단어가 나와요! 가끔 명사·형용사·부사도 바로 나와요. 같은 품사 몬스터 아무거나 5마리를 모으면 다음 품사 새 몬스터로 진화해요! (동사 → 명사 → 형용사 → 부사)', sel: () => null, next: true, center: true,
     after: () => { if (!S.mons.some(m => m.w === 'decision')) mkMon('n', 'decision', 0); commit(false); toast('선물로 decision(결정)이 합류했어요!'); } },
   { t: '어울리는 단어끼리도 합체할 수 있어요. 선물 받은 decision과 합체하러 연구실로!', sel: navSel('lab'), done: () => ui.tab === 'lab' },
   { t: 'make + decision = make a decision (결정을 내리다). 합체!', sel: () => '[data-act="fuse"]', done: () => Object.keys(S.phr).length > 0 },
@@ -520,9 +554,10 @@ const TUT = [
   { t: '군대를 편성해요', sel: () => '[data-act="armyedit"]', done: () => !modalHidden() },
   { t: '방금 합체한 몬스터를 골라요', sel: () => `#modal [data-act="toggle"][data-id="${phraseId()}"]`, done: () => S.army.length > 0 },
   { t: '완료를 눌러요', sel: closeSel, done: modalHidden },
-  { t: '🏰 성의 첫 방을 공격해요! 군대가 성 안으로 이동해요.', sel: () => '[data-act="sortie"]', done: () => !modalHidden() },
+  { t: '🏰 성으로 들어가요! 대장 바로 뒤에서 따라가며 방을 하나씩 함락해요.', sel: () => '#view [data-act="siege"]', done: () => !!ui.siege },
+  { t: '👣 길을 따라 첫 방으로 걸어가서 싸워요!', sel: () => '#sghud [data-act="sortie"]', done: () => !modalHidden() },
   { t: '출전!', sel: () => '#modal [data-act="go"]', done: () => !$('#battle').hidden },
-  { t: '👑 가장 센 몬스터가 대장! 화면을 끌어서 적에게 다가가면 무기를 휘둘러요. 위험하면 끌어서 도망쳐요!', sel: () => null, done: () => !!$('#bclose') },
+  { t: '👑 대장을 끌어서 움직여요. 💊 빨간 캡슐을 먹으면 내 보호막 ON! 적의 빨간 보호막이 꺼졌을 때 다가가 공격하고, 내 보호막이 꺼지면 빠져요. 병사들은 대장을 따라와요.', sel: () => null, done: () => !!$('#bclose') },
   { t: '승리! 돌아가요', sel: () => '#bclose', done: () => $('#battle').hidden }
 ];
 const tutOn = () => S && S.tut != null && S.tut >= 0;
@@ -559,6 +594,12 @@ $('#tutskip').addEventListener('click', () => { S.tut = -1; save(); $('#tut').hi
 
 
 /* ---------- 미니게임: 전치사 줍기 ---------- */
+/* 첫 화면 위쪽: 한눈에 보이는 동글동글 놀이 버튼 3개 */
+function quickBar() {
+  const now = Date.now(), ml = (S.mgNext || 0) - now, cl = (S.cgNext || 0) - now, none = !cgTargets().length;
+  const b = (act, ic, name, sub, off, cls, left, until) => `<button class="qb ${cls}${off ? ' off' : ''}" data-act="${act}"><span class="qi"><em>${ic}</em></span><b>${name}</b><small>${left > 0 ? `⏳ <span data-left="${until}">${fmt(left / 1000)}</span>` : sub}</small></button>`;
+  return `<div class="qbar">${b('buyegg', '🥚', '알 뽑기', `🪙${EGG_COST}`, false, 'q1', 0)}${b('mg', '🫧', '전치사 줍기', '사격·리듬·버블', ml > 0, 'q2', ml, S.mgNext)}${b('cg', '🔗', '콜로케이션', none ? '짝 단어 없음' : '짝 찾기', cl > 0 || none, 'q3', cl, S.cgNext)}</div>`;
+}
 function mgBtn() {
   const left = (S.mgNext || 0) - Date.now();
   return `<button class="btn mgbtn${left > 0 ? ' off' : ''}" data-act="mg">🫧 전치사 줍기 <small>${left > 0 ? `<span data-left="${S.mgNext}">${fmt(left / 1000)}</span> 뒤에 다시` : '사격 · 리듬 · 버블 중 골라서! 아이템 + 골드'}</small></button>`;
