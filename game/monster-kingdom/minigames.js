@@ -52,11 +52,16 @@ export function shoot(host, hud, words) {
     const TIME = 30; let t = TIME, combo = 0, best = 0, cx = g.W / 2, tx = cx, fireT = 0, spawnT = .3, last = 0, alive = true;
     const bullets = [], drops = [];
     /* 아래 조종판을 끌면 좌우 이동, 위쪽 화면을 탭하면 그때만 한 발 발사 */
-    const PAD = 74, CY = () => g.H - PAD - 34, ptrs = {};
+    const PAD = 100, CY = () => g.H - PAD - 34, ptrs = {}, SW = () => g.W * .66, FB = () => ({ x: g.W * .835, y: g.H - PAD / 2 - 4, r: Math.min(40, g.W * .12) });
     const fire = () => { if (fireT > 0 || !alive) return; bullets.push({ x: cx, y: CY() - 36 }); fireT = .08; recoil = 1; tone(900, .05, 'square', .04); };
-    /* 누르면 그 자리로 옮기며 한 발 발사, 누른 채 끌면 좌우 이동 */
-    g.c.addEventListener('pointerdown', e => { e.preventDefault(); ptrs[e.pointerId] = 1; g.c.setPointerCapture?.(e.pointerId); tx = clamp(g.pt(e).x, 26, g.W - 26); cx = tx; fire(); });
-    g.c.addEventListener('pointermove', e => { if (ptrs[e.pointerId]) tx = clamp(g.pt(e).x, 26, g.W - 26); });
+    /* 두 손 조작: 왼쪽 아래 막대를 끌면 이동, 오른쪽 아래 버튼을 누르면 발사 (동시에 눌러도 된다).
+       위쪽 화면을 눌러도 지금 자리에서 발사 */
+    const slide = x => { tx = clamp(26 + (x - 14) / (SW() - 28) * (g.W - 52), 26, g.W - 26); };
+    let holdFire = 0, fireDown = false;
+    g.c.addEventListener('pointerdown', e => { e.preventDefault(); g.c.setPointerCapture?.(e.pointerId); const p = g.pt(e), fb = FB();
+      if (p.y > g.H - PAD - 14 && p.x < SW()) { ptrs[e.pointerId] = 'move'; slide(p.x); }
+      else { ptrs[e.pointerId] = 'fire'; fire(); holdFire = .22; } });
+    g.c.addEventListener('pointermove', e => { if (ptrs[e.pointerId] === 'move') slide(g.pt(e).x); });
     const up = e => { delete ptrs[e.pointerId]; }; g.c.addEventListener('pointerup', up); g.c.addEventListener('pointercancel', up);
     const key = e => { if (e.key === 'ArrowLeft') tx = clamp(tx - 40, 26, g.W - 26); else if (e.key === 'ArrowRight') tx = clamp(tx + 40, 26, g.W - 26); else if (e.key === ' ' || e.key === 'ArrowUp') { e.preventDefault(); fire(); } };
     addEventListener('keydown', key); let recoil = 0;
@@ -68,7 +73,8 @@ export function shoot(host, hud, words) {
       if (!alive) return; const dt = Math.min(.05, (now - (last || now)) / 1000); last = now;
       t -= dt; if (t <= 0) return finish(); hud.set(`⏱ ${Math.ceil(t)}`, `🎯 ${R.n}`, combo > 1 ? `🔥 ${combo}` : '');
       spawnT -= dt; if (spawnT <= 0) { spawn(); spawnT = Math.max(.42, .95 - (TIME - t) * .018); }
-      fireT -= dt; recoil = Math.max(0, recoil - dt * 8);
+      fireT -= dt; recoil = Math.max(0, recoil - dt * 8); fireDown = Object.values(ptrs).includes('fire');
+      if (fireDown) { holdFire -= dt; if (holdFire <= 0) { fire(); holdFire = .2; } }
       cx += (tx - cx) * Math.min(1, dt * 14);
       bg(ctx, g.W, g.H, '#1c2f6e', '#120c34');
       ctx.strokeStyle = 'rgba(143,240,255,.08)'; ctx.lineWidth = 1; for (let y = (now / 30) % 40; y < g.H; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(g.W, y); ctx.stroke(); }
@@ -89,12 +95,17 @@ export function shoot(host, hud, words) {
       ctx.beginPath(); ctx.roundRect(-10, -34, 20, 44, 8); ctx.fill(); ctx.beginPath(); ctx.arc(0, 8, 18, Math.PI, 0); ctx.fill();
       if (recoil > .4) { ctx.fillStyle = '#fff6b0'; ctx.shadowColor = '#ffd84a'; ctx.beginPath(); ctx.arc(0, -40, 10 * recoil, 0, Math.PI * 2); ctx.fill(); }
       ctx.restore(); ctx.shadowBlur = 0;
-      /* 조종판 */
-      const py = g.H - PAD; ctx.fillStyle = 'rgba(201,162,255,.14)'; ctx.strokeStyle = 'rgba(201,162,255,.55)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(8, py, g.W - 16, PAD - 10, 18); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#8ff0ff'; ctx.shadowColor = '#8ff0ff'; ctx.shadowBlur = 12; ctx.beginPath(); ctx.arc(cx, py + (PAD - 10) / 2, 16, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
-      ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.font = '800 13px Jua, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText('◀ 끌어서 이동 · 누르면 발사 ▶', g.W / 2, py + (PAD - 10) / 2 + (Math.abs(cx - g.W / 2) < 90 ? 24 : 0));
-      if (TIME - t < 4) { ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.font = '800 16px Jua, sans-serif'; ctx.fillText('👆 어디든 누르면 그 자리에서 발사!', g.W / 2, g.H * .45); }
+      /* 조종판: 왼쪽 이동 막대 + 오른쪽 발사 버튼 */
+      const py = g.H - PAD, sw = SW(), my = py + (PAD - 10) / 2, fb = FB();
+      ctx.fillStyle = 'rgba(201,162,255,.14)'; ctx.strokeStyle = 'rgba(201,162,255,.55)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(8, py, sw - 8, PAD - 10, 20); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = 'rgba(143,240,255,.35)'; ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(26, my); ctx.lineTo(sw - 18, my); ctx.stroke();
+      const kx = 14 + (cx - 26) / (g.W - 52) * (sw - 28);
+      ctx.fillStyle = '#8ff0ff'; ctx.shadowColor = '#8ff0ff'; ctx.shadowBlur = 14; ctx.beginPath(); ctx.arc(kx, my, 20, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
+      ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.font = '800 12px Jua, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('◀ 왼손으로 끌어서 이동 ▶', sw / 2 + 4, py + PAD - 22);
+      const pr = fireDown ? .9 : 1; ctx.save(); ctx.translate(fb.x, fb.y); ctx.scale(pr, pr);
+      const gr = ctx.createRadialGradient(-10, -12, 4, 0, 0, fb.r); gr.addColorStop(0, '#ffd0e0'); gr.addColorStop(1, '#ff4a7a'); ctx.fillStyle = gr; ctx.shadowColor = '#ff5d8a'; ctx.shadowBlur = fireDown ? 26 : 14;
+      ctx.beginPath(); ctx.arc(0, 0, fb.r, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0; ctx.fillStyle = '#fff'; ctx.font = '900 17px Jua, sans-serif'; ctx.fillText('발사', 0, 1); ctx.restore();
+      if (TIME - t < 4) { ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.font = '800 16px Jua, sans-serif'; ctx.fillText('🫲 왼손 이동 · 오른손 발사 🫱 (함께 눌러도 돼요)', g.W / 2, g.H * .45); }
       fx.draw(ctx, dt); requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
@@ -273,6 +284,6 @@ export function bubbles(host, hud, words) {
     requestAnimationFrame(loop);
   });
 }
-export const MODES = { shoot: { run: shoot, n: '🔫 전치사 사격', d: '끌어서 대포를 옮기고, 누르면 그 자리에서 쏴요', help: '화면 어디든 누른 채 끌면 대포가 따라 움직여요 · 손가락을 대는 순간 한 발 발사\n전치사가 아닌 방울을 맞히면 1.5초 줄어요' },
+export const MODES = { shoot: { run: shoot, n: '🔫 전치사 사격', d: '왼손으로 대포를 옮기고 오른손으로 발사!', help: '왼쪽 아래 막대를 끌면 대포가 움직여요 · 오른쪽 아래 발사 버튼을 누르면 쏴요 (누르고 있으면 연발)\n두 손으로 동시에 눌러도 돼요\n전치사가 아닌 방울을 맞히면 1.5초 줄어요' },
   rhythm: { run: rhythm, n: '🎹 전치사 리듬', d: '신나는 노래 박자에 맞춰 건반을 눌러요. 콤보 4마다 전치사 +1', help: '음표가 빛나는 선에 닿을 때 그 줄 건반을 눌러요\n빨간 테두리(전치사 아님)는 누르지 마세요' },
   bubble: { run: bubbles, n: '🫧 전치사 버블', d: '각도를 맞춰 쏘아 전치사 구슬만 터뜨려요', help: '끌어서 조준하고 손을 떼면 발사! 벽에 튕겨요\n전치사 구슬끼리 붙어 있으면 연쇄로 터지고, 매달린 구슬은 와르르 떨어져요\n전치사가 아닌 구슬을 3번 맞히면 구슬이 한 줄 내려와요' } };
