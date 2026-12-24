@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>모두의 진도표</title>
+<meta name="description" content="학사일정과 시간표 엑셀을 올리면 반별 진도표를 만들어 주는 선생님용 웹앱">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#c2577a">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="fl" viewBox="-12 -12 24 24">
+    <g fill="currentColor">
+      <ellipse cy="-5.6" rx="3.8" ry="5.6"/>
+      <ellipse cy="-5.6" rx="3.8" ry="5.6" transform="rotate(72)"/>
+      <ellipse cy="-5.6" rx="3.8" ry="5.6" transform="rotate(144)"/>
+      <ellipse cy="-5.6" rx="3.8" ry="5.6" transform="rotate(216)"/>
+      <ellipse cy="-5.6" rx="3.8" ry="5.6" transform="rotate(288)"/>
+    </g>
+    <g fill="#fff" opacity=".35">
+      <ellipse cy="-6.5" rx="1.3" ry="3"/>
+      <ellipse cy="-6.5" rx="1.3" ry="3" transform="rotate(72)"/>
+      <ellipse cy="-6.5" rx="1.3" ry="3" transform="rotate(144)"/>
+      <ellipse cy="-6.5" rx="1.3" ry="3" transform="rotate(216)"/>
+      <ellipse cy="-6.5" rx="1.3" ry="3" transform="rotate(288)"/>
+    </g>
+    <circle r="2.7" fill="#f4c55c"/>
+    <circle r="1.1" fill="#e2a33a"/>
+  </symbol>
+  <symbol id="sprig" viewBox="0 0 30 18">
+    <path d="M2 14 C10 13 18 10 28 4" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+    <ellipse cx="11" cy="9" rx="4.5" ry="2" fill="currentColor" transform="rotate(-35 11 9)"/>
+    <ellipse cx="19" cy="12" rx="4.5" ry="2" fill="currentColor" transform="rotate(20 19 12)"/>
+  </symbol>
+  <symbol id="printer" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
+      <path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z" fill="#fff"/>
+    </g>
+  </symbol>
+  <symbol id="branch" viewBox="0 0 260 220">
+    <g fill="none" stroke="#a9c3a3" stroke-linecap="round">
+      <path d="M258 216 C205 192 165 152 125 122 S55 72 22 40" stroke-width="3"/>
+      <path d="M176 164 C180 134 198 114 222 102" stroke-width="2.4"/>
+      <path d="M100 104 C94 82 104 62 120 50" stroke-width="2.2"/>
+      <path d="M60 74 C48 70 40 76 34 86" stroke-width="2"/>
+    </g>
+    <g fill="#bcd4b3">
+      <ellipse cx="214" cy="190" rx="15" ry="6" transform="rotate(-20 214 190)"/>
+      <ellipse cx="160" cy="146" rx="14" ry="5.5" transform="rotate(40 160 146)"/>
+      <ellipse cx="196" cy="126" rx="12" ry="5" transform="rotate(-40 196 126)"/>
+      <ellipse cx="82" cy="88" rx="13" ry="5" transform="rotate(35 82 88)"/>
+      <ellipse cx="110" cy="74" rx="11" ry="4.5" transform="rotate(-55 110 74)"/>
+      <ellipse cx="44" cy="56" rx="12" ry="4.5" transform="rotate(50 44 56)"/>
+    </g>
+    <use href="#fl" x="200" y="80" width="44" height="44" style="color:#eeb4c6"/>
+    <use href="#fl" x="128" y="108" width="30" height="30" style="color:#f5cfda"/>
+    <use href="#fl" x="102" y="30" width="36" height="36" style="color:#e79ab2"/>
+    <use href="#fl" x="4" y="20" width="38" height="38" style="color:#f2c0cf"/>
+    <use href="#fl" x="22" y="78" width="22" height="22" style="color:#f8dce4"/>
+    <circle cx="232" cy="162" r="5" fill="#e79ab2"/>
+    <circle cx="70" cy="60" r="4" fill="#f2c0cf"/>
+  </symbol>
+</svg>
+
+<header class="top">
+  <h1 class="title"><svg class="fl"><use href="#fl"/></svg>모두의 진도표</h1>
+  <select id="semSel" aria-label="학기 고르기"></select>
+  <span class="range" id="range"></span>
+  <div class="seg">
+    <button id="btnWeek">주간</button>
+    <button id="btnClass">반별</button>
+    <button id="btnCal">달력</button>
+    <button id="btnPlan">차시</button>
+    <button id="btnSetup">설정</button>
+  </div>
+  <div class="spacer"></div>
+  <div class="sync">
+    <span class="saved" id="saved"></span>
+    <button class="btn" id="btnPrint">🖨 오늘 인쇄</button>
+    <button class="btn" id="btnBig">🔍 오늘 크게 보기</button>
+  </div>
+</header>
+
+<main>
+  <div id="lostBar"></div>
+  <section id="weekView" hidden>
+    <div class="weeknav">
+      <button class="btn" id="prevWeek" aria-label="이전 주">◀</button>
+      <div class="label" id="weekLabel"></div>
+      <button class="btn" id="nextWeek" aria-label="다음 주">▶</button>
+      <button class="btn" id="thisWeek">오늘로</button>
+    </div>
+    <div class="week" id="week"></div>
+  </section>
+
+  <section id="classView" hidden>
+    <div class="tabs" id="tabs"></div>
+    <div class="ggrid" id="classList"></div>
+  </section>
+
+  <section id="calView" hidden>
+    <div class="weeknav">
+      <button class="btn" id="prevMonth" aria-label="이전 달">◀</button>
+      <div class="label" id="monthLabel"></div>
+      <button class="btn" id="nextMonth" aria-label="다음 달">▶</button>
+      <button class="btn" id="thisMonth">이번 달</button>
+    </div>
+    <div class="cal" id="cal"></div>
+  </section>
+
+  <section id="planView" hidden><div class="setwrap" id="planList"></div></section>
+
+  <section id="setupView" hidden>
+    <div class="setwrap">
+      <div class="box">
+        <h2><span class="step" id="st1">1</span>학사일정 올리기</h2>
+        <p class="hint">달력 모양 학사일정 엑셀(.xlsx, .xls)을 올리면 휴일, 시험, 요일 바꿈을 읽습니다. 파일은 이 기기 안에서만 읽고, 다른 곳으로 보내지 않습니다.</p>
+        <label class="drop" id="dropSched"><input type="file" id="fileSched" accept=".xlsx,.xls,.xlsm">📂 학사일정 파일을 끌어 놓거나 눌러서 고르세요</label>
+        <div id="schedInfo" aria-live="polite"></div>
+        <details id="offBox"><summary>수업 없는 날 직접 넣기</summary>
+          <div class="row"><input class="in" type="date" id="offFrom" aria-label="첫날"> ~ <input class="in" type="date" id="offTo" aria-label="마지막 날">
+            <select id="offGrade" aria-label="학년"></select><input class="in" id="offWhy" placeholder="사유 (예: 체육대회)"><button class="btn" id="offAdd">넣기</button></div>
+          <div id="offList"></div>
+        </details>
+      </div>
+      <div class="box">
+        <h2><span class="step" id="st2">2</span>내 시간표 올리기</h2>
+        <p class="hint">교사 시간표 엑셀을 올리세요. 여러 선생님 시간표가 한 파일에 있으면 이름을 고르면 됩니다. 아래 칸에 직접 적어도 됩니다.</p>
+        <div class="row" id="ttSem"></div>
+        <div class="row" id="ttVer"></div>
+        <label class="drop" id="dropTT"><input type="file" id="fileTT" accept=".xlsx,.xls,.xlsm">📂 시간표 파일을 끌어 놓거나 눌러서 고르세요</label>
+        <div id="ttMsg" aria-live="polite"></div>
+        <div id="ttEditor"></div>
+      </div>
+      <div class="box">
+        <h2><span class="step" id="st3">3</span>학기 기간 확인하기</h2>
+        <p class="hint">학사일정에서 읽은 첫 수업일과 마지막 수업일이 들어갑니다. 차시는 학기마다 1차시부터 다시 셉니다.</p>
+        <div id="semBox"></div>
+        <div class="row"><button class="btn primary" id="goWeek">진도표 보기</button><button class="btn" id="undoSet" hidden></button></div>
+        <div id="goMsg" class="err" aria-live="polite"></div>
+      </div>
+      <div class="box">
+        <h2>저장과 기기 연결</h2>
+        <p class="hint">적은 내용은 이 기기의 브라우저에 자동으로 저장됩니다. 다른 기기에서도 보려면 내 구글 시트를 연결하세요. 인터넷 사용 기록을 지우면 내용도 지워질 수 있으니 가끔 백업해 두세요.</p>
+        <div class="row">
+          <button class="btn" id="btnSync">☁ 구글 시트 연결</button>
+          <button class="btn" id="btnExport">백업 저장</button>
+          <button class="btn" id="btnImport">백업 불러오기</button>
+          <button class="btn" id="btnInstall" hidden>앱으로 설치</button>
+          <button class="btn" id="btnNewYear">새 학년도 시작</button>
+          <input type="file" id="fileInput" accept=".json,application/json" hidden>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<dialog id="dayDlg"></dialog>
+<dialog id="lostDlg"></dialog>
+<dialog id="syncDlg">
+  <h3>내 구글 시트에 자동 저장</h3>
+  <p class="hint">시트는 처음 한 번만 만들고, 기기마다 주소를 한 번 붙여 넣으면 됩니다.</p>
+  <details id="syncHow"><summary>처음이면: 내 구글 시트 만들기</summary>
+    <ol class="steps">
+      <li><a href="https://sheets.new" target="_blank" rel="noopener">sheets.new</a>에서 새 시트를 만들고 이름을 <b>진도표 저장소</b>로 바꿉니다.</li>
+      <li><b>확장 프로그램 → Apps Script</b>를 열어 안의 내용을 모두 지우고, 아래 단추로 복사한 코드를 붙여 넣은 뒤 저장합니다.<br><button type="button" class="mini" id="copyGs">코드 복사</button> <span id="copyMsg"></span></li>
+      <li><b>배포 → 새 배포</b>에서 유형은 <b>웹 앱</b>, 실행 계정은 <b>나</b>, 액세스 권한은 <b>모든 사용자</b>로 하고 배포합니다.</li>
+      <li>권한 창이 뜨면 내 계정을 고르고 허용합니다. 경고가 나오면 <b>고급</b>을 눌러 이동합니다.</li>
+      <li>나온 <b>웹 앱 URL</b>을 복사해 아래에 붙여 넣습니다.</li>
+    </ol>
+  </details>
+  <label>웹 앱 주소<input class="in" id="syncUrlIn" placeholder="https://script.google.com/macros/s/…/exec"></label>
+  <p class="hint">이 주소를 아는 사람은 내 진도표를 보거나 바꿀 수 있습니다. 다른 사람에게 알려 주지 마세요.</p>
+  <div id="syncTest" class="err" aria-live="polite"></div>
+  <div class="foot"><button class="btn" id="syncOff">연결 끊기</button><button class="btn" id="syncCancel">닫기</button><button class="btn primary" id="syncSave">연결</button></div>
+</dialog>
+<div id="printSheet"></div>
+
+<script src="core.js"></script>
+<script src="excel.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

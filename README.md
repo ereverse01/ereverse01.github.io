@@ -15,6 +15,7 @@
 | class/rolling-paper | 롤링페이퍼 |
 | class/ereverse-city | eReverse (시민 도시·제출·건축) |
 | work/class-progress | 수업 진도표 |
+| work/jindo-share | 모두의 진도표 (배포용: 학사일정·시간표를 올려서 씀) |
 | work/personal-timetable | 개인시간표 |
 | work/teacher-slot | 학력평가 시간표 교체 |
 | work/exam-maker | 시험문제 편집 |
