@@ -25,6 +25,11 @@ var EreverseCore = (function () {
   function N(v) { var n = Number(v); return isFinite(n) ? n : 0; }
   function fail(code) { return { ok: false, error: code }; }
   function pid(plot) { return "p" + plot; }
+  /* 학번에서 반을 읽는다: 10315 → "1-3" (학년 1, 반 03, 번호 15), 1315 → "1-3". 그 밖의 모양은 "" */
+  function classOf(no) {
+    var m = /^([1-3])(\d{1,2})(\d{2})$/.exec(S(no).trim());
+    return m && Number(m[2]) > 0 ? m[1] + "-" + Number(m[2]) : "";
+  }
 
   function students(st) { return st.rows("students").map(function (r) { return { no: S(r.no), nick: S(r.nick), seed: S(r.seed), plot: N(r.plot), pin: S(r.pin), claimedAt: N(r.claimedAt) }; }); }
   function byNo(st, no) { no = S(no); var l = students(st); for (var i = 0; i < l.length; i++) if (l[i].no === no) return l[i]; return null; }
@@ -67,7 +72,7 @@ var EreverseCore = (function () {
     list.forEach(function (s) { idOf[s.no] = pid(s.plot); });
     var out = { ok: true, v: st.version(), role: w.role, now: Date.now() };
     out.students = list.sort(function (a, b) { return a.plot - b.plot; }).map(function (s) {
-      var o = { id: pid(s.plot), nick: s.nick, seed: s.seed, plot: s.plot, claimed: !!s.pin };
+      var o = { id: pid(s.plot), nick: s.nick, seed: s.seed, plot: s.plot, claimed: !!s.pin, cls: classOf(s.no) };
       if (w.role === "teacher") o.no = s.no;
       return o;
     });
@@ -206,5 +211,5 @@ var EreverseCore = (function () {
     catch (e) { return { ok: false, error: "server", msg: String(e && e.message || e) }; }
   }
 
-  return { handle: handle, isWrite: function (a) { return !!WRITES[a]; }, TABLES: TABLES, MK: MK, BUILD: BUILD, LIM: LIM };
+  return { handle: handle, isWrite: function (a) { return !!WRITES[a]; }, classOf: classOf, TABLES: TABLES, MK: MK, BUILD: BUILD, LIM: LIM };
 })();
