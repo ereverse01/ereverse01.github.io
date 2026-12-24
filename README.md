@@ -23,6 +23,7 @@
 | family/family-budget | 우리집 가계부 |
 | family/family-fuel | 우리집 주유카드 |
 | family/one-lock | 바로잠금 (갤럭시용 앱, 누르면 잠금화면) |
+| family/birthday-card | 3D 생신 카드 |
 | church/ieum-prayer | 이음교구 기도제목 |
 | church/mokjang-attendance | 목원 출석부 |
 | church/christmas-slot | 은혜 잭팟 대잔치 — 질문 슬롯머신 (크리스마스 목장 나눔) |

@@ -28,6 +28,7 @@
 | 가계부 | `family/family-budget/` | index.html |
 | 주유카드 | `family/family-fuel/` | index.html |
 | 바로잠금, 폰 잠금, 갤럭시 락 앱 | `family/one-lock/` | index.html(설치 안내), one-lock.apk, android/(소스). 고치면 `android/build.sh`의 VERSION을 올리고, GitHub Actions `one-lock APK`가 만든 APK로 one-lock.apk를 바꾼다. 서명 키는 저장소 Secret에만 있음 |
+| 생일카드, 생신 카드, 3D 생일카드 | `family/birthday-card/` | index.html (원래 Claude 아티팩트용. 글 쓰기·저장은 claude.ai 링크에서만 되고, GitHub 주소에서는 글 쓰기 버튼이 안 나와 빈 편지로 보임. 실제 편지 글은 이 공개 저장소에 올리지 말 것) |
 | 기도제목, 이음교구 | `church/ieum-prayer/` | index.html |
 | 출석부, 목원 출석부, 목장 출석 | `church/mokjang-attendance/` | index.html, apps-script.template.gs |
 | 은혜 잭팟 대잔치, 질문 슬롯머신, 크리스마스 슬롯머신, 산타 슬롯 | `church/christmas-slot/` | index.html(TV), play.html(휴대폰), host.js, data.js, firebase-config.js |
