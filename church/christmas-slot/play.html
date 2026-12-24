@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>퀴즈 참여 · 은혜 잭팟 대잔치</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8E%84%3C/text%3E%3C/svg%3E">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;color:#fff;background:radial-gradient(ellipse at top,#22336a,#0d1430 75%) fixed;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+header{text-align:center;padding:14px 12px 6px;font-weight:800;color:#ffe680;font-size:17px}
+main{flex:1;display:flex;flex-direction:column;justify-content:center;padding:12px 16px 20px;gap:14px;text-align:center}
+h1{margin:0;font-size:26px;line-height:1.35;word-break:keep-all}
+p{margin:0;color:#c9d3f2;font-size:16px;line-height:1.5}
+button{font:inherit;border:0;border-radius:18px;cursor:pointer;color:#fff}
+.names{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.names .cp{grid-column:1/-1;font-size:13px;color:#ffe9a8;margin-top:6px;text-align:left}
+.names button{background:#ffffff1f;padding:16px 8px;font-size:20px;font-weight:800}
+.names button.taken{opacity:.55}
+.choices{display:grid;gap:12px}
+.choice{min-height:84px;font-size:24px;font-weight:900;display:flex;align-items:center;gap:12px;padding:12px 16px;text-align:left;border:4px solid #ffffff44;box-shadow:0 5px 0 #0005}
+.choice:active{transform:translateY(3px);box-shadow:0 2px 0 #0005}
+.choice .no{flex:none;width:44px;height:44px;border-radius:50%;background:#ffffff33;display:flex;align-items:center;justify-content:center}
+.c0{background:#d63c3c}.c1{background:#2f9e5b}.c2{background:#d99a12}.c3{background:#2f6fd6}
+.ox{grid-template-columns:1fr 1fr}
+.ox .choice{justify-content:center;font-size:64px;min-height:150px}
+.ox .c0{background:#2f6fd6}.ox .c1{background:#d63c3c}
+.choice.mine{border-color:#fff;box-shadow:0 0 0 4px #ffe680}
+.choice.dim{opacity:.3}
+.q{font-size:21px;font-weight:800;line-height:1.4;word-break:keep-all}
+.timer{font-size:40px;font-weight:900}
+.big{font-size:54px}
+.me{display:flex;gap:10px;justify-content:center;padding:10px 12px 18px}
+.me div{background:#ffffff14;border:1px solid #ffffff26;border-radius:14px;padding:8px 14px;font-size:14px;color:#ffe9a8}
+.me b{display:block;color:#fff;font-size:22px}
+.res{font-size:30px;font-weight:900}
+.guide{background:#ffffff14;border:1px solid #ffffff2a;border-radius:14px;padding:12px;color:#fff6d8;font-size:15px}
+.guide b{color:#ffe680}
+.notes{display:grid;gap:10px;text-align:left}
+.notes label{display:grid;gap:4px;font-weight:800;font-size:15px;color:#ffe9a8}
+.notes input{font:inherit;font-size:16px;padding:12px;border-radius:12px;border:1px solid #ffffff40;background:#0b1230;color:#fff;width:100%;-webkit-user-select:text;user-select:text}
+.save{background:linear-gradient(#5fd38b,#2f9e5b);padding:16px;font-size:20px;font-weight:900;box-shadow:0 5px 0 #1f6b3d}
+.ghost{background:#ffffff1f;padding:12px;font-size:16px;font-weight:700}
+.small{font-size:14px;color:#ffffff99;background:none;text-decoration:underline;padding:6px}
+</style>
+</head>
+<body>
+<header>🎰 은혜 잭팟 대잔치</header>
+<main id="main"><p>연결 중…</p></main>
+<div class="me" id="me"></div>
+<script type="module">
+import { connect, parseDb } from './net.js?v=20261219n';
+
+const qs = new URLSearchParams(location.search);
+const room = (qs.get('r') || '').toUpperCase();
+const local = qs.has('local');
+const db = parseDb(qs.get('db'));
+const $ = s => document.querySelector(s);
+const main = $('#main');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ME_KEY = 'xmas-slot-me-' + room;
+const store = local ? sessionStorage : localStorage; // 연습 모드는 탭마다 다른 사람
+let me = store.getItem(ME_KEY);
+let net, players = {}, quiz = null, scores = {}, joined = {}, allNotes = {};
+const DONE_KEY = 'xmas-slot-notes-done-' + room;
+let writing = false, drafts = null;
+let answered = JSON.parse(sessionStorage.getItem('xmas-ans-' + room) || '{}');
+let tick = null, lastQuizId = null, recvAt = 0;
+
+const path = p => `rooms/${room}/${p}`;
+const nameOf = p => players[p]?.name || p;
+
+async function start() {
+  if (!room || (!db && !local)) { main.innerHTML = '<h1>QR코드를 다시 찍어 주세요</h1><p>TV 화면의 QR코드로 들어와야 해요.</p>'; return; }
+  try { net = await connect(db, { local }); }
+  catch (e) { main.innerHTML = '<h1>연결하지 못했어요</h1><p>인터넷 연결을 확인하고 새로고침해 주세요.</p>'; return; }
+  net.on(path('players'), v => { players = v || {}; draw(); });
+  net.on(path('joined'), v => { joined = v || {}; if (!me) draw(); });
+  net.on(path('scores'), v => { scores = v || {}; drawMe(); });
+  net.on(path('notes'), v => { allNotes = v || {}; });
+  net.on(path('quiz'), v => { quiz = v; draw(); });
+  if (me && !store.getItem(DONE_KEY)) writing = true;
+  if (me) net.update(path('joined/' + me), { at: net.TS() });
+  try { if ('wakeLock' in navigator) await navigator.wakeLock.request('screen'); } catch {}
+}
+
+function drawMe() {
+  const el = $('#me');
+  if (!me || !players[me]) { el.innerHTML = ''; return; }
+  el.innerHTML = `<div>나 (${esc(nameOf(me))})<b>⭐ ${scores[me] || 0}</b></div>`; // 부부 합산은 마지막 시상식에서만 공개
+}
+
+function draw() {
+  clearInterval(tick);
+  drawMe();
+  if (!Object.keys(players).length) { main.innerHTML = '<h1>TV 화면이 준비되기를 기다리는 중…</h1>'; return; }
+  if (!me || !players[me]) return drawPick();
+  const st = quiz?.state;
+  if (st === 'open') {
+    if (quiz.id !== lastQuizId) { lastQuizId = quiz.id; navigator.vibrate?.(250); recvAt = Date.now(); }
+    const px = quiz.type === 'text' && quiz.proxy?.[me];
+    if (answered[quiz.id] != null && (!px || answered[quiz.id + '_' + px.pid] != null)) { main.dataset.view = ''; return drawSent(); }
+    return drawQuiz();
+  }
+  if (writing && st !== 'end') return drawWrite();
+  main.dataset.view = '';
+  if (st === 'closed') return (main.innerHTML = '<div class="big">⏰</div><h1>마감!</h1><p>TV에서 정답을 확인하세요</p>');
+  if (st === 'reveal') return drawReveal();
+  if (st === 'end') return (main.innerHTML = '<div class="big">🎄</div><h1>Merry Christmas!</h1><p>함께해서 행복했어요</p>');
+  main.innerHTML = `<div class="big">🎅</div><h1>${esc(nameOf(me))} 님, 입장 완료!</h1>
+    <p>트리 세 개가 나오면 여기에 퀴즈 버튼이 떠요.<br>화면을 켜 둔 채로 기다려 주세요.</p>
+    <button class="ghost" id="edit">✏️ 한마디 다시 보기 · 고치기</button>
+    <button class="small" id="re">내 이름이 아니에요</button>`;
+  $('#edit').onclick = () => { writing = true; drafts = null; draw(); };
+  $('#re').onclick = () => { me = null; store.removeItem(ME_KEY); store.removeItem(DONE_KEY); writing = false; drafts = null; draw(); };
+}
+
+// 게임 전에 다른 사람들에게 한마디씩 (칭찬 릴레이 때 TV에 뜸)
+function drawWrite() {
+  if (main.dataset.view === 'write') return; // 적는 중에는 다시 그리지 않음
+  main.dataset.view = 'write';
+  const others = Object.keys(players).filter(p => p !== me && !players[p].absent).sort((a, b) => players[a].seat - players[b].seat);
+  if (!drafts) { drafts = {}; others.forEach(p => drafts[p] = allNotes?.[p]?.[me] || ''); }
+  main.innerHTML = `<h1>✍️ 한마디씩 적어 주세요</h1>
+    <p class="guide">칭찬, 하고 싶은 말, 격려의 한마디 <b>모두 좋아요!</b><br><b>키워드 또는 문구 또는 문장</b>으로 적어 주세요.<br>그 사람이 칭찬 릴레이를 받을 때 TV에 <b>이름 없이</b> 말풍선으로 떠요. 누가 썼는지 맞혀 봐요!</p>
+    <div class="notes">${others.map(p => `<label><span>${esc(players[p].name)}</span><input data-to="${p}" maxlength="60" value="${esc(drafts[p])}" placeholder="예: 늘 먼저 웃어 주는 사람"></label>`).join('')}</div>
+    <button class="save" id="save">다 적었어요 ✓</button>
+    <p style="font-size:13px">나중에 다시 고칠 수 있어요</p>`;
+  main.querySelectorAll('[data-to]').forEach(i => i.oninput = () => (drafts[i.dataset.to] = i.value));
+  $('#save').onclick = async () => {
+    const b = $('#save'); b.disabled = true; b.textContent = '저장 중…';
+    const upd = {};
+    others.forEach(p => upd[`notes/${p}/${me}`] = (drafts[p] || '').trim() || null);
+    try { await net.update(`rooms/${room}`, upd); } catch (e) { b.disabled = false; b.textContent = '다시 저장하기'; alert('저장하지 못했어요. 다시 눌러 주세요.'); return; }
+    store.setItem(DONE_KEY, '1'); writing = false; drafts = null; main.dataset.view = ''; draw();
+  };
+}
+
+function drawPick() {
+  const ids = Object.keys(players).sort((a, b) => players[a].seat - players[b].seat);
+  let html = '<h1>내 이름을 눌러 주세요</h1><div class="names">', lastC = -1;
+  ids.filter(p => !players[p].absent).forEach(p => {
+    if (players[p].couple !== lastC) { lastC = players[p].couple; html += `<div class="cp">${lastC + 1}번째 부부</div>`; }
+    html += `<button data-p="${p}" class="${joined[p] ? 'taken' : ''}">${esc(players[p].name)}${joined[p] ? ' ✓' : ''}</button>`;
+  });
+  main.innerHTML = html + '</div>';
+  main.querySelectorAll('[data-p]').forEach(b => b.onclick = () => {
+    const p = b.dataset.p;
+    if (joined[p] && !confirm(`${players[p].name} 님은 이미 입장했어요. 이 휴대폰으로 바꿀까요?`)) return;
+    me = p; store.setItem(ME_KEY, p);
+    if (!store.getItem(DONE_KEY)) { writing = true; drafts = null; }
+    net.update(path('joined/' + p), { at: net.TS() });
+    draw();
+  });
+}
+
+function choicesHtml(extra = () => '') {
+  const ox = quiz.choices.length === 2;
+  return `<div class="choices ${ox ? 'ox' : ''}">${quiz.choices.map((c, i) => `<button class="choice c${i} ${extra(i)}" data-c="${i}">${ox ? esc(c) : `<span class="no">${i + 1}</span>${esc(c)}`}</button>`).join('')}</div>`;
+}
+
+function drawQuiz() {
+  const end = (recvAt || Date.now()) + quiz.sec * 1000;
+  const startTick = () => { tick = setInterval(() => { const t = $('#t'); if (t) t.textContent = Math.max(0, Math.ceil((end - Date.now()) / 1000)); }, 250); };
+  if (quiz.type === 'text') {
+    const px = quiz.proxy?.[me]; // 못 온 배우자 몫까지 대신 답하기
+    const parts = [{ key: quiz.id, who: me, title: px ? '내 답' : '' }];
+    if (px) parts.push({ key: quiz.id + '_' + px.pid, who: px.pid, title: `${px.name} 님 몫 (대신 답하기)` });
+    const left = parts.filter(x => answered[x.key] == null);
+    if (!left.length) return drawSent();
+    const view = 'tq' + left.map(x => x.key).join(',');
+    if (main.dataset.view === view) { startTick(); return; } // 쓰는 중에는 다시 그리지 않음
+    main.dataset.view = view;
+    const field = (x, l, k) => `<label><span>${esc(l)}</span><input data-g="${x.key}" data-k="${k}" ${quiz.num ? 'inputmode="numeric"' : ''} autocomplete="off" maxlength="20"></label>`;
+    main.innerHTML = `<div class="timer" id="t">${quiz.sec}</div><div class="q">${esc(quiz.q)}</div>
+      ${left.map(x => `<div class="tpart">${x.title ? `<div class="cp" style="margin:12px 0 4px">${esc(x.title)}</div>` : ''}<div class="notes">${(quiz.labels || ['답']).map((l, k) => field(x, l, k)).join('')}</div>
+      <button class="save" data-send="${x.key}">${px ? (x.who === me ? '내 답 제출 ✓' : '대신 답 제출 ✓') : '제출하기 ✓'}</button></div>`).join('')}`;
+    main.querySelector('input')?.focus();
+    main.querySelectorAll('[data-send]').forEach(b => b.onclick = () => {
+      const x = parts.find(y => y.key === b.dataset.send);
+      const t = [...main.querySelectorAll(`[data-g="${x.key}"]`)].map(i => i.value.trim());
+      if (!t.some(Boolean)) return alert('답을 적어 주세요');
+      // 아직 안 낸 다른 칸에 적던 글자는 지키고, 낸 칸만 없앤다
+      submit(t, x);
+      if (answered[quiz.id] != null && parts.every(y => answered[y.key] != null)) return;
+      b.closest('.tpart').remove(); main.dataset.view = 'tq' + parts.filter(y => answered[y.key] == null).map(y => y.key).join(',');
+      main.querySelector('input')?.focus();
+    });
+    startTick(); return;
+  }
+  main.dataset.view = '';
+  main.innerHTML = `<div class="timer" id="t">${quiz.sec}</div><div class="q">${esc(quiz.q)}</div>${choicesHtml()}`;
+  main.querySelectorAll('[data-c]').forEach(b => b.onclick = () => submit(+b.dataset.c));
+  startTick();
+}
+
+function submit(c, part = { key: quiz.id, who: me }) {
+  if (answered[part.key] != null) return;
+  answered[part.key] = c;
+  sessionStorage.setItem('xmas-ans-' + room, JSON.stringify(answered));
+  navigator.vibrate?.(60);
+  net.set(path(`answers/${quiz.id}/${part.who}`), Array.isArray(c) ? { t: c, at: net.TS() } : { c, at: net.TS() });
+  const px = quiz.proxy?.[me];
+  if (!px || answered[quiz.id + '_' + px.pid] != null && answered[quiz.id] != null) drawSent();
+}
+
+function drawSent() {
+  clearInterval(tick);
+  main.dataset.view = '';
+  const a = answered[quiz.id], px = quiz.proxy?.[me], b = px && answered[quiz.id + '_' + px.pid];
+  main.innerHTML = `<div class="big">📮</div><h1>제출 완료!</h1><p>TV에서 정답이 공개될 때까지 기다려 주세요</p>${Array.isArray(a) ? `<div class="q">내 답: ${esc(a.join(' / '))}</div>${Array.isArray(b) ? `<div class="q">${esc(px.name)} 님 몫: ${esc(b.join(' / '))}</div>` : ''}` : choicesHtml(i => i === a ? 'mine' : 'dim')}`;
+}
+
+function pxLine() {
+  const px = quiz.proxy?.[me]; if (!px) return '';
+  const r = quiz.results?.[px.pid];
+  return `<p>${esc(px.name)} 님 몫: ${!r || r.none ? '제출 안 함' : `${esc(r.c)} ${r.ok ? `⭕ +${r.pts}점` : '❌'}`}</p>`;
+}
+function drawReveal() {
+  const r = quiz.results?.[me];
+  let head;
+  if (!r || r.none || r.c === -1) head = '<div class="big">😴</div><div class="res">제출하지 못했어요</div>';
+  else if (r.ok) head = `<div class="big">${r.rank === 1 ? '🥇' : r.rank === 2 ? '🥈' : r.rank === 3 ? '🥉' : '⭕'}</div><div class="res">정답! +${r.pts}점</div>${r.rank === 1 ? '<div class="res" style="color:#ffe680">🎁 1등! 작은 선물을 받으세요</div>' : ''}<p>${r.ms != null ? (r.ms / 1000).toFixed(2) + '초 · ' : ''}정답자 중 ${r.rank}등</p>`;
+  else head = '<div class="big">❌</div><div class="res">아쉬워요!</div>';
+  main.dataset.view = '';
+  main.innerHTML = `${head}<div class="q">${esc(quiz.q)}</div>${quiz.type === 'text' ? `<div class="q" style="color:#ffe680">정답: ${esc(quiz.answerText || '')}</div>${r && !r.none ? `<p>내 답: ${esc(r.c)}</p>` : ''}${pxLine()}` : choicesHtml(i => i === quiz.answer ? 'mine' : 'dim')}${quiz.note ? `<p>${esc(quiz.note)}</p>` : ''}`;
+}
+
+start();
+</script>
+</body>
+</html>

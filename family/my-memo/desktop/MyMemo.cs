@@ -1,5 +1,5 @@
-// 내 메모장 — Windows 전용 프로그램
-// 웹 앱(https://ereyang.github.io/my-memo/)을 창에 띄우고, 폭을 마음대로 줄이고, 항상 위에 띄울 수 있게 합니다.
+﻿// 내 메모장 — Windows 전용 프로그램
+// 웹 앱(https://ereverse01.github.io/family/my-memo/)을 창에 띄우고, 폭을 마음대로 줄이고, 항상 위에 띄울 수 있게 합니다.
 // 빌드: build.cmd (Windows에 들어 있는 C# 컴파일러 + WebView2)
 using System;
 using System.Collections.Generic;
@@ -16,7 +16,7 @@ using Microsoft.Web.WebView2.WinForms;
 
 static class Program
 {
-    public const string AppUrl = "https://ereyang.github.io/my-memo/";
+    public const string AppUrl = "https://ereverse01.github.io/family/my-memo/";
     public static readonly int ShowMsg = Native.RegisterWindowMessage("MYMEMO_DESKTOP_SHOW");
 
     [STAThread]
@@ -83,6 +83,15 @@ class MemoApp : ApplicationContext
         saveTimer.Tick += delegate { saveTimer.Stop(); SaveSession(); };
         Microsoft.Win32.SystemEvents.SessionEnding += delegate { ending = true; saveTimer.Stop(); };
         foreach (var s in WinState.LoadAll()) Open(s);
+    }
+
+    // WebView2 바탕 프로세스가 죽었을 때 새로 만들어 씀 (여러 창이 함께 실패해도 한 번만)
+    DateTime envRenewed;
+    public void RenewEnv()
+    {
+        if ((DateTime.Now - envRenewed).TotalSeconds < 5) return;
+        envRenewed = DateTime.Now;
+        Env = CoreWebView2Environment.CreateAsync(null, Path.Combine(Cfg.Dir, "WebView2"));
     }
 
     public MemoForm Main { get { return Forms.Count > 0 ? Forms[0] : null; } }
@@ -233,10 +242,7 @@ class MemoForm : Form
         wasMax = s.Max;
         TopMost = s.Top;
 
-        web = new WebView2();
-        web.Dock = DockStyle.Fill;
-        web.DefaultBackgroundColor = Color.White;
-        Controls.Add(web);
+        NewWeb();
         Load += OnLoad;
         // 옮기거나 크기를 바꾸면 창 목록 저장
         Move += delegate { MemoApp.Current.SaveSoon(); };
@@ -268,8 +274,37 @@ class MemoForm : Form
         Native.AppendMenu(sm, 0, (IntPtr)SC_RESET, "창 크기 기본값으로");
         Native.AppendMenu(sm, 0, (IntPtr)SC_NEWWIN, "새 창 열기	Ctrl+Shift+N");
         UpdatePinMenu();
+        await InitWeb();
+    }
 
+    // 화면을 그리는 WebView2 가 죽으면(절전 해제·오래 숨겨 둔 뒤 등) 하얀 창만 남으므로 다시 띄움
+    void NewWeb()
+    {
+        if (web != null) { Controls.Remove(web); try { web.Dispose(); } catch { } }
+        web = new WebView2();
+        web.Dock = DockStyle.Fill;
+        web.DefaultBackgroundColor = Color.White;
+        Controls.Add(web);
+    }
 
+    bool recovering;
+    async void Recover(bool browserDied)
+    {
+        if (recovering || IsDisposed) return;
+        recovering = true;
+        try
+        {
+            if (!browserDied && web.CoreWebView2 != null) { LoadApp(); return; }
+            MemoApp.Current.RenewEnv();
+            NewWeb();
+            await InitWeb();
+        }
+        catch (Exception ex) { Program.LogError(ex); }
+        finally { recovering = false; }
+    }
+
+    async System.Threading.Tasks.Task InitWeb()
+    {
         try
         {
             var env = await MemoApp.Current.Env;
@@ -296,6 +331,27 @@ class MemoForm : Form
             bool isUrl = t.StartsWith("http", StringComparison.OrdinalIgnoreCase) || t.Contains("github.io/");
             Text = (t.Length == 0 || isUrl) ? "내 메모장" : t;
         };
+        core.ProcessFailed += (s, a) =>
+        {
+            Program.LogError(new Exception("webview " + a.ProcessFailedKind));
+            bool browserDied = a.ProcessFailedKind == CoreWebView2ProcessFailedKind.BrowserProcessExited;
+            BeginInvoke((Action)(() => Recover(browserDied)));
+        };
+        // 메모장 화면이 다 뜨면 페이지가 "ready" 를 보냄. 그 전까지(인터넷이 늦게 붙음, 불러오기가 멈춤,
+        // 실패 화면) 는 감시 타이머가 계속 다시 불러옴 → 하얀 창으로 남지 않게
+        if (watch == null)
+        {
+            watch = new System.Windows.Forms.Timer { Interval = 4000 };
+            watch.Tick += delegate
+            {
+                if (pageReady || recovering || DateTime.Now < holdUntil || (DateTime.Now - navAt).TotalSeconds <= 12) return;
+                // 다시 불러오기를 3번 해도 안 뜨면(불러오기 자체가 멈춘 경우 — 2026-11-12 아침) WebView2 를 통째로 새로 띄움
+                if (navTries >= 3) { Program.LogError(new Exception("stuck after " + navTries + " loads, restarting webview")); RestartBrowser(); }
+                else LoadApp();
+            };
+            watch.Start();
+            FormClosed += delegate { watch.Stop(); watch.Dispose(); };
+        }
         core.NewWindowRequested += (s, a) => { a.Handled = true; OpenExternal(a.Uri); };
         core.NavigationStarting += (s, a) =>
         {
@@ -306,7 +362,11 @@ class MemoForm : Form
         {
             string m = a.TryGetWebMessageAsString();
             if (m == "pin") SetPin(!TopMost);
-            else if (m == "ready") SendPin();
+            else if (m == "ready")
+            {
+                if (navTries > 1 || restarts > 0) Program.LogError(new Exception("ready after " + navTries + " loads, " + restarts + " restarts"));
+                pageReady = true; navTries = 0; restarts = 0; SendPin();
+            }
             else if (m == "zoom:+") web.ZoomFactor = Math.Min(5, Math.Round(web.ZoomFactor * 1.1, 2));
             else if (m == "zoom:-") web.ZoomFactor = Math.Max(0.25, Math.Round(web.ZoomFactor / 1.1, 2));
             else if (m == "zoom:0") web.ZoomFactor = 1;
@@ -323,8 +383,31 @@ class MemoForm : Form
         };
         web.ZoomFactor = zoom;
         web.ZoomFactorChanged += delegate { zoom = web.ZoomFactor; MemoApp.Current.SaveSoon(); };
+        LoadApp();
+    }
+
+    System.Windows.Forms.Timer watch;
+    bool pageReady;
+    DateTime navAt;
+    int navTries, restarts;
+    DateTime holdUntil;
+
+    // 본체(브라우저) 프로세스를 끝내면 ProcessFailed(BrowserProcessExited) → Recover(true) 가 새로 만듦.
+    // 못 끝내면 직접 Recover. 너무 자주 하지 않게: 5번째부터는 2분 간격
+    void RestartBrowser()
+    {
+        navTries = 0; restarts++; holdUntil = DateTime.Now.AddSeconds(restarts > 4 ? 120 : 0);
+        try { Process.GetProcessById((int)web.CoreWebView2.BrowserProcessId).Kill(); }
+        catch (Exception ex) { Program.LogError(ex); Recover(true); }
+    }
+
+    void LoadApp()
+    {
+        if (web == null || web.CoreWebView2 == null) return;
+        pageReady = false; navAt = DateTime.Now; navTries++;
         string id = pageId ?? "";
-        core.Navigate(Program.AppUrl + (id.Length > 0 && WinState.IsPageId(id) ? "#" + id : ""));
+        try { web.CoreWebView2.Navigate(Program.AppUrl + (id.Length > 0 && WinState.IsPageId(id) ? "#" + id : "")); }
+        catch (Exception ex) { Program.LogError(ex); }
     }
 
     void OpenExternal(string uri)
@@ -371,6 +454,8 @@ class MemoForm : Form
     {
         if (!Visible) Show();
         if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+        // 숨어 있는 동안 화면이 제대로 안 떴으면 바로 다시 불러옴
+        if (!pageReady && (DateTime.Now - navAt).TotalSeconds > 3) LoadApp();
         Activate();
         Native.SetForegroundWindow(Handle);
         if (web != null) web.Focus();

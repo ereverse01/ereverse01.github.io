@@ -184,7 +184,7 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--star)}
 (function(){
 "use strict";
 /* 구글 시트 연결: Apps Script 웹 앱 주소(…/exec)를 넣으세요. 비워 두면 이 기기에서만 저장되는 연습 모드예요. */
-const SHEET_URL = "https://script.google.com/macros/s/AKfycbznwvGazoiNBhhA4ZgfuisTBUfVG9LdJ4jaCZLQozIiPepN103SX8GEheyVJ5oRqGQ/exec";
+const SHEET_URL = "https://script.google.com/macros/s/AKfycbx-oiYmaQMlADccKrnf_vJxAhl88SJoE9r2zrj5qBHD57NH-uhR-0WfckdabnlHOExngA/exec";
 const $app=document.getElementById('app');
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const linkify=s=>esc(s).replace(/https:\/\/[^\s<]+/g,u=>'<a href="'+u+'" target="_blank" rel="noopener noreferrer">'+u+'</a>');
@@ -226,14 +226,18 @@ function landSVG(tiles,label){
 
 /* ---------- 아바타와 닉네임 ---------- */
 function h32(s){let h=2166136261;s=String(s);for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;}
-function avatarSVG(seed){
+/* 아바타 모습: 그림(avatarSVG)과 3D 마을 캐릭터가 같이 쓴다 */
+function avatarLook(seed){
   const R=i=>h32(seed+':'+i);
   const pick=(a,i)=>a[R(i)%a.length];
   const bg=pick(['#cfe8ff','#ffe3c2','#e1f3d1','#f6d6ea','#fff1b8','#d9d7f7','#c9efe9'],1);
   const skin=pick(['#f6d3b4','#e9b88f','#c98f63','#8d5a3a','#f1c9a5'],2);
   const hair=pick(['#2b1d14','#5a3a22','#c58b3a','#171717','#8a3b2a','#6c6f78'],3);
   const shirt=pick(['#d95f4b','#3f7fc4','#2e9d6b','#e0a82f','#7b5bc4','#e17aa5'],4);
-  const style=R(5)%4, glasses=R(6)%3===0;
+  return {bg,skin,hair,shirt,style:R(5)%4,glasses:R(6)%3===0};
+}
+function avatarSVG(seed){
+  const {bg,skin,hair,shirt,style,glasses}=avatarLook(seed);
   let s='<circle cx="32" cy="32" r="32" fill="'+bg+'"/>';
   if(style===1)s+='<rect x="18" y="16" width="28" height="31" rx="12" fill="'+hair+'"/>';
   s+='<path d="M10 66 C10 49 22 45 32 45 C42 45 54 49 54 66Z" fill="'+shirt+'"/>';
@@ -310,7 +314,7 @@ function introHTML(){
 }
 function header(){
   const no=me(), st=no&&S.students[no];
-  const tabs=[['world','세계지도'],['city','도시'],['activity','활동 게시판'],['homework','과제 제출'],[S.teacher?'roster':'land',S.teacher?'시민 관리':'내 땅']];
+  const tabs=[['world','세계지도'],['village','마을'],['city','도시'],['activity','활동 게시판'],['homework','과제 제출'],[S.teacher?'roster':'land',S.teacher?'시민 관리':'내 땅']];
   let who='';
   if(S.teacher)who='<div class="who"><div><b>선생님</b><small>도시 관리자</small></div><button class="btn sm" data-act="logout">나가기</button></div>';
   else if(st){const opened=!!landOf(no);who='<div class="who">'+av(st.seed||st.nick,34,!opened)+'<div><b>'+esc(st.nick)+'</b><small>'+(opened?'시민':'땅을 기다리는 중')+'</small></div><button class="btn sm" data-act="logout">나가기</button></div>';}
@@ -324,6 +328,7 @@ function body(){
   let v='';
   if(S.tab==='city')v=cityView();
   else if(S.tab==='world')v=worldView();
+  else if(S.tab==='village')v=villageView();
   else if(S.tab==='activity')v=boardView('activity');
   else if(S.tab==='homework')v=boardView('homework');
   else if(S.tab==='roster'&&S.teacher)v=rosterView();
@@ -478,6 +483,13 @@ function rosterView(){
 function costHTML(b,w){
   return '<span class="cost">'+MK.filter(k=>b.cost[k]).map(k=>'<i class="'+(w&&w[k]<b.cost[k]?'lack':'')+'"><span class="sw" style="background:var(--m-'+k+')"></span>'+MATS[k]+' '+b.cost[k]+'</i>').join('')+'</span>';
 }
+function matsHTML(w){return '<div class="mats">'+MK.map(m=>'<span class="mat"><span class="sw" style="background:var(--m-'+m+')"></span>'+MATS[m]+' <b>'+w[m]+'</b></span>').join('')+'</div>';}
+function paletteHTML(w){
+  return Object.keys(BUILD).map(k=>{
+    const b=BUILD[k], ok=MK.every(m=>!b.cost[m]||w[m]>=b.cost[m]);
+    return '<button class="tool" data-act="tool" data-tool="'+k+'" aria-pressed="'+(S.tool===k)+'"'+(ok?'':' disabled')+'>'+tileSVG(k,0,0)+'<span><b>'+b.n+'</b>'+costHTML(b,w)+'</span></button>';
+  }).join('')+'<button class="tool" data-act="tool" data-tool="erase" aria-pressed="'+(S.tool==='erase')+'"><span style="width:38px;height:38px;display:grid;place-items:center;font-size:22px">×</span><span><b>철거</b><span class="cost">재료가 돌아와요</span></span></button>';
+}
 function landView(){
   const no=me();
   if(!no)return '<div class="head"><div><h2>내 땅</h2></div></div>'+(roster().length?registerCard():'<div class="card muted">선생님이 시민 명단을 등록하면 입장할 수 있어요.</div>');
@@ -496,11 +508,7 @@ function landView(){
     const t=tiles[r+','+c];
     grid+='<button class="tile" data-act="tile" data-r="'+r+'" data-c="'+c+'" aria-label="'+(r+1)+'행 '+(c+1)+'열 '+(t&&BUILD[t]?BUILD[t].n:'빈 땅')+'">'+tileSVG(t,r,c)+'</button>';
   }
-  let pal=Object.keys(BUILD).map(k=>{
-    const b=BUILD[k], ok=MK.every(m=>!b.cost[m]||w[m]>=b.cost[m]);
-    return '<button class="tool" data-act="tool" data-tool="'+k+'" aria-pressed="'+(S.tool===k)+'"'+(ok?'':' disabled')+'>'+tileSVG(k,0,0)+'<span><b>'+b.n+'</b>'+costHTML(b,w)+'</span></button>';
-  }).join('');
-  pal+='<button class="tool" data-act="tool" data-tool="erase" aria-pressed="'+(S.tool==='erase')+'"><span style="width:38px;height:38px;display:grid;place-items:center;font-size:22px">×</span><span><b>철거</b><span class="cost">재료가 돌아와요</span></span></button>';
+  const pal=paletteHTML(w);
   h+='<div class="land-wrap"><div class="grid8" role="group" aria-label="내 땅 8×8">'+grid+'</div><div class="card"><h3>건물</h3><div class="palette">'+pal+'</div><p class="muted small">'+(S.tool?(S.tool==='erase'?'철거할 건물을 누르세요.':BUILD[S.tool].n+'을(를) 지을 빈 땅을 누르세요.'):'지을 건물을 먼저 고르세요.')+'</p></div></div>';
   return h;
 }
@@ -550,7 +558,7 @@ function applyState(res){
   if(res.same){S.loaded.data=true;return;}
   S.v=res.v;S.role=res.role;S.teacher=res.role==='teacher';S.me=res.me||null;
   const st={};
-  res.students.forEach(x=>{st[x.id]={no:x.id,realNo:x.no||'',nick:x.nick,seed:x.seed,plot:x.plot,claimed:!!x.claimed};});
+  res.students.forEach(x=>{st[x.id]={no:x.id,realNo:x.no||'',nick:x.nick,seed:x.seed,plot:x.plot,claimed:!!x.claimed,cls:x.cls||(x.no?EreverseCore.classOf(x.no):'')};});
   S.students=st;S.posts=res.posts;S.lands=res.lands;S.grants=res.grants;
   S.mySubs={};S.subsAll={};
   res.subs.forEach(x=>{(S.subsAll[x.no]=S.subsAll[x.no]||{})[x.postId]=x;if(x.no===S.me)S.mySubs[x.postId]=x;});
@@ -729,10 +737,55 @@ function citizenList(){
 }
 function worldView(){
   const st=S.world;
-  return '<div class="head"><div><h2>세계지도</h2><p>수업 대륙에 우리 반 시민의 집이 모여 있어요.</p></div></div><div class="worldslot" id="wslot">'+
+  return '<div class="head"><div><h2>세계지도</h2><p>수업 대륙에 우리 반 시민의 집이 모여 있어요.</p></div><button class="btn primary" data-act="tab" data-tab="village">마을로 걸어 들어가기</button></div><div class="worldslot" id="wslot">'+
     (st==='fail'?'<div class="center">이 기기에서는 3D 지도를 열 수 없어요. 도시 탭에서 땅을 볼 수 있어요.</div>':st==='ready'?'':'<div class="center">세계를 불러오는 중…</div>')+'</div>';
 }
+/* ---------- 마을 (걸어 다니는 3D, 반별) ---------- */
+let lastTab='world';
+const clsName=c=>c?c.replace('-','학년 ')+'반 마을':'이레버스 마을';
+function villages(){
+  const set=[...new Set(roster().map(s=>s.cls||''))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+  return (set.length?set:['']).map(c=>({id:c,name:clsName(c)}));
+}
+function villageData(){
+  const vs=villages(), mineNo=me(), my=mineNo&&S.students[mineNo];
+  if(!vs.some(v=>v.id===S.village))S.village=my?my.cls||'':vs[0].id;
+  const list=roster().filter(s=>(s.cls||'')===S.village), worth={};
+  for(const k in BUILD)worth[k]=Object.values(BUILD[k].cost).reduce((a,b)=>a+b,0);
+  const w=mineNo?wallet(mineNo):null;
+  return {cls:S.village,villages:vs,me:mineNo,worth:worth,look:my?avatarLook(my.seed||my.nick):{},
+    citizens:list.map(s=>{const l=landOf(s.no);return {no:s.no,nick:s.nick,look:avatarLook(s.seed||s.nick),opened:!!l,tiles:l?tilesOf(s.no):{}};}),
+    palette:w?matsHTML(w)+paletteHTML(w):''};
+}
+function villageView(){
+  return S.vil==='fail'?'<div class="head"><div><h2>마을</h2></div></div><div class="card">이 기기에서는 3D 마을을 열 수 없어요. 도시 탭에서 땅을 볼 수 있어요.</div>':'<div class="center">마을을 불러오는 중…</div>';
+}
+function leaveVillage(){S.tab=lastTab;S.tool=null;render(true);}
+async function ensureVillage(){
+  if(S.vil)return;
+  S.vil='loading';
+  try{
+    if(!window.THREE)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js');
+    if(!window.EreverseVillage)await loadScript('village.js');
+    S.vil=window.EreverseVillage.mount({
+      exit:leaveVillage,
+      village:id=>{S.village=id;render(true);},
+      pick:no=>{S.modal={type:'plot',no:no};render(true);},
+      tool:k=>{S.tool=S.tool===k?null:k;render(true);},
+      tile:tileClick
+    })?'ready':'fail';
+  }catch(e){S.vil='fail';console.error('village',e&&e.message||e);}
+  render(true);
+}
+function syncVillage(){
+  const V=window.EreverseVillage;
+  if(S.tab==='village'){
+    if(!S.vil)ensureVillage();
+    if(S.vil==='ready'&&ready()){V.setData(villageData());V.start();}
+  }else{lastTab=S.tab;if(S.vil==='ready')V.stop();}
+}
 function syncWorld(){
+  syncVillage();
   const W=window.EreverseWorld;
   if(S.tab==='world'){
     if(!S.world)ensureWorld();
