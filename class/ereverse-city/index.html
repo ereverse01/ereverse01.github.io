@@ -267,7 +267,7 @@ function newNick(taken){
 /* ---------- 상태 ---------- */
 const S={
   cred:null,role:'guest',me:null,teacher:false,v:null,
-  tab:'world',loaded:{},timeout:false,offline:false,err:'',intro:(function(){try{return sessionStorage.getItem('ereverse-intro')==='1';}catch(e){return false;}})(),
+  tab:'world',loaded:{},timeout:false,offline:false,err:'',
   students:{},posts:[],grants:[],lands:{},homes:{},mySubs:{},subsAll:{},
   myTiles:null,tool:null,
   draft:{},packs:{},sel:{},editing:{},openPost:null,openGrant:null,
@@ -306,6 +306,7 @@ function render(force){
   S.dirty=false;
   const y=window.scrollY;
   document.body.classList.toggle('home',S.tab==='world');
+  if(S.tab!=='explore')S.demo=false; // 미리보기의 가짜 시민은 탐험 탭에서만 보인다
   $app.innerHTML=header()+'<main>'+body()+'</main>'+(S.modal?modalHTML():'')+(S.toast?'<div class="toast" role="status">'+esc(S.toast)+'</div>':'');
   window.scrollTo(0,y);
   syncWorld();syncExplore();
