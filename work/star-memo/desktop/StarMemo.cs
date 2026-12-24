@@ -1,5 +1,5 @@
 ﻿// 별메모장 — Windows 전용 프로그램
-// 웹 앱(https://ereverse01.github.io/star-memo/)을 창에 띄우고, 폭을 마음대로 줄이고, 항상 위에 띄울 수 있게 합니다.
+// 웹 앱(https://ereverse01.github.io/work/star-memo/)을 창에 띄우고, 폭을 마음대로 줄이고, 항상 위에 띄울 수 있게 합니다.
 // 빌드: build.cmd (Windows에 들어 있는 C# 컴파일러 + WebView2)
 using System;
 using System.Collections.Generic;
@@ -19,7 +19,7 @@ using Microsoft.Web.WebView2.WinForms;
 
 static class Program
 {
-    public const string AppUrl = "https://ereverse01.github.io/star-memo/";
+    public const string AppUrl = "https://ereverse01.github.io/work/star-memo/";
     public static readonly int ShowMsg = Native.RegisterWindowMessage("STARMEMO_DESKTOP_SHOW");
 
     [STAThread]
