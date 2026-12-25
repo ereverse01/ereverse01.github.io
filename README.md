@@ -29,7 +29,7 @@
 | church/ieum-prayer | 이음교구 기도제목 |
 | church/mokjang-attendance | 목원 출석부 |
 | church/christmas-slot | 은혜 잭팟 대잔치 — 질문 슬롯머신 (크리스마스 목장 나눔) |
-| church/devotion-summary | 묵상 요약 — 책 사진을 450자로 요약, 복사·엑셀 저장 |
+| church/devotion-summary | 예수님과 동행하는 하루 — 책 사진을 450자로 요약, 복사·엑셀 저장 |
 
 - 앱 주소 = `https://ereverse01.github.io/폴더/` (예: `.../church/ieum-prayer/`)
 - `404.html`: 예전 주소(`/앱이름/`)로 들어오면 분류 폴더 주소로 넘겨줌. 앱을 옮기면 이 파일의 표도 고칠 것.
