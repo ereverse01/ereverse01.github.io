@@ -189,39 +189,60 @@ async function pickModels() {
     .sort((a, b) => b[1] - a[1]).slice(0, 3).map((m) => m[0]);
   return (models = found.length ? found : ['gemini-flash-latest']);
 }
-// 붐비거나 45초 안에 답이 없으면 다음 모델로 넘어감. 동시에 여러 모델에 묻지 않아 무료 한도를 아낌
-async function ask(parts, schema) {
-  let last;
-  for (const model of await pickModels()) {
-    const generationConfig = { responseMimeType: 'application/json', responseSchema: schema, maxOutputTokens: 16384,
-      thinkingConfig: /^gemini-2/.test(model) ? { thinkingBudget: 0 } : { thinkingLevel: 'low' } };
-    const call = () => fetch(`${API}models/${model}:generateContent`, {
-      method: 'POST', headers: headers(), signal: AbortSignal.timeout(45000),
-      body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig }),
-    });
-    try {
-      let r = await call();
-      if (r.status === 400) { // 생각 설정을 모르는 모델이면 빼고 다시
-        const e = await readError(r);
-        if (e.stop) throw e;
-        delete generationConfig.thinkingConfig;
-        r = await call();
-      }
-      if (!r.ok) { last = await readError(r); if (last.stop && r.status !== 429) throw last; continue; }
-      const c = (await r.json()).candidates?.[0];
-      if (c?.finishReason !== 'STOP') throw new ApiError(`AI가 답을 끝내지 못했습니다 (${c?.finishReason || '이유 없음'}).`, false, c?.finishReason);
-      const text = (c.content?.parts || []).filter((p) => p.text && !p.thought).map((p) => p.text).join('');
-      const out = JSON.parse(text);
-      models = [model, ...models.filter((m) => m !== model)]; // 답한 모델을 다음에도 먼저 씀
-      return out;
-    } catch (e) {
-      if (e instanceof ApiError) throw e;
-      last = e instanceof SyntaxError ? new ApiError('AI 답을 읽지 못했습니다. 다시 시도해 주세요.')
-        : e.name === 'TimeoutError' ? new ApiError('Gemini 답이 너무 늦습니다. 잠시 뒤 다시 시도해 주세요.')
-        : new ApiError('인터넷 연결을 확인해 주세요.');
+// 한 모델에 한 번 묻기. e.next가 있으면 다른 모델로 넘어가도 되는 오류
+async function askModel(model, parts, schema, signal) {
+  const next = (e) => Object.assign(e, { next: true });
+  const generationConfig = { responseMimeType: 'application/json', responseSchema: schema, maxOutputTokens: 16384,
+    thinkingConfig: /^gemini-2/.test(model) ? { thinkingBudget: 0 } : { thinkingLevel: 'low' } };
+  const call = () => fetch(`${API}models/${model}:generateContent`, {
+    method: 'POST', headers: headers(), signal, body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig }),
+  });
+  try {
+    let r = await call();
+    if (r.status === 400) { // 생각 설정을 모르는 모델이면 빼고 다시
+      const e = await readError(r);
+      if (e.stop) throw e;
+      delete generationConfig.thinkingConfig;
+      r = await call();
     }
+    if (!r.ok) { const e = await readError(r); throw e.stop && r.status !== 429 ? e : next(e); }
+    const c = (await r.json()).candidates?.[0];
+    if (c?.finishReason !== 'STOP') throw new ApiError(`AI가 답을 끝내지 못했습니다 (${c?.finishReason || '이유 없음'}).`, false, c?.finishReason);
+    return JSON.parse((c.content?.parts || []).filter((p) => p.text && !p.thought).map((p) => p.text).join(''));
+  } catch (e) {
+    if (e instanceof ApiError) throw e;
+    throw next(new ApiError(e instanceof SyntaxError ? 'AI 답을 읽지 못했습니다. 다시 시도해 주세요.'
+      : e.name === 'AbortError' ? 'Gemini 답이 너무 늦습니다. 잠시 뒤 다시 시도해 주세요.' : '인터넷 연결을 확인해 주세요.'));
   }
-  throw last;
+}
+// 붐비면 바로, 12초 안에 답이 없으면 기다리는 채로 다음 모델에도 물어보고 먼저 온 답을 씀
+const HEDGE_MS = 12000, LIMIT_MS = 60000;
+async function ask(parts, schema) {
+  const list = [...await pickModels()];
+  const ctl = new AbortController();
+  const limit = setTimeout(() => ctl.abort(), LIMIT_MS);
+  let hedge;
+  try {
+    return await new Promise((ok, no) => {
+      let i = 0, running = 0;
+      const start = () => {
+        clearTimeout(hedge);
+        if (i >= list.length) return;
+        const model = list[i++];
+        running++;
+        hedge = setTimeout(start, HEDGE_MS);
+        askModel(model, parts, schema, ctl.signal).then((out) => {
+          if (models) models = [model, ...models.filter((m) => m !== model)]; // 답한 모델을 다음에도 먼저 씀
+          ok(out);
+        }, (e) => {
+          running--;
+          if (!e.next || ctl.signal.aborted) return no(e);
+          if (i < list.length) start(); else if (!running) no(e);
+        });
+      };
+      start();
+    });
+  } finally { clearTimeout(hedge); clearTimeout(limit); ctl.abort(); }
 }
 const obj = (props) => ({ type: 'OBJECT', properties: props, required: Object.keys(props), propertyOrdering: Object.keys(props) });
 const STR = { type: 'STRING' }, INT = { type: 'INTEGER' };
@@ -236,28 +257,31 @@ ${withText ? 'text: 제목 아래 본문 전체를 그대로 옮긴 글. 문단 
 
 ${rule()}` }], obj(props));
 }
-// 글자 수는 앱이 직접 세고, 벗어나면 고쳐 달라고 최대 4번 다시 요청. 가장 가까운 것을 남김
-async function fitLength(first, source) {
-  let best = first, cur = first;
+// 글자 수는 앱이 직접 셈. 벗어나면 길이가 조금씩 다른 4가지를 한 번에 받아 가장 가까운 것을 고름 (최대 2번)
+async function fitLength(best, source) {
   const off = (s) => Math.abs(count(s) - cfg.len);
-  for (let i = 0; i < 4 && !inRange(best); i++) {
-    const n = count(cur), d = cfg.len - n;
+  let tries = 0;
+  while (tries < 2 && !inRange(best)) {
+    tries++;
+    const n = count(best), d = cfg.len - n;
     try {
       const r = await ask([...source, { text: `아래 요약문은 공백 포함 ${n}자이다. ${Math.abs(d)}자를 ${d > 0 ? '늘려' : '줄여'} 공백 포함 ${cfg.len}자(${cfg.len - cfg.tol}~${cfg.len + cfg.tol}자)로 고쳐라. 되도록 많은 문장을 그대로 두고 필요한 만큼만 고친다.
+길이가 조금씩 다른 완성본 4개를 summaries에 넣는다. 차례로 약 ${cfg.len - 15}자, ${cfg.len - 5}자, ${cfg.len + 5}자, ${cfg.len + 15}자를 목표로 한다.
 
 [지시]
 ${rule()}
 
 [요약문]
-${cur}` }], obj({ summary: STR }));
-      cur = oneLine(r.summary) || cur;
+${best}` }], obj({ summaries: { type: 'ARRAY', items: STR } }));
+      for (const s of (r.summaries || []).map(oneLine)) if (s && off(s) < off(best)) best = s;
     } catch { break; } // 이미 만든 요약은 살림
-    if (off(cur) < off(best)) best = cur;
-    else cur = best;
   }
-  return best;
+  return { best, tries };
 }
+const fitting = new Set(); // 글자 수를 맞추는 중인 카드
+const secs = (t) => Math.round((performance.now() - t) / 1000);
 async function summarize(p) {
+  const t0 = performance.now();
   const image = { inlineData: { mimeType: 'image/jpeg', data: await toJpeg(p) } };
   let r;
   try { r = await readPage(image, true); }
@@ -267,11 +291,22 @@ async function summarize(p) {
     r = await readPage(image, false);
   }
   const text = String(r.text || '').trim();
-  const first = oneLine(r.summary);
-  if (!first) throw new ApiError('사진에서 글을 찾지 못했습니다.');
-  const summary = await fitLength(first, text ? [{ text: `[원문]\n${text}` }] : [image]);
+  const summary = oneLine(r.summary);
+  if (!summary) throw new ApiError('사진에서 글을 찾지 못했습니다.');
   const ok = (n, max) => (n >= 1 && n <= max ? n : '');
-  return { id: p.id, year: cfg.year, month: ok(r.month, 12), day: ok(r.day, 31), title: oneLine(r.title), summary, text };
+  const it = { id: p.id, year: cfg.year, month: ok(r.month, 12), day: ok(r.day, 31), title: oneLine(r.title), summary, text, time: `사진 읽기 ${secs(t0)}초` };
+  // 첫 요약을 바로 보여 주고, 글자 수는 그다음에 맞춤
+  items.push(it);
+  if (!inRange(summary)) fitting.add(it.id);
+  saveItems(); render();
+  if (!fitting.has(it.id)) return;
+  const t1 = performance.now();
+  const { best, tries } = await fitLength(summary, text ? [{ text: `[원문]\n${text}` }] : [image]);
+  it.summary = best;
+  it.time += ` · 글자 수 맞추기 ${secs(t1)}초(${tries}번)`;
+  fitting.delete(it.id);
+  saveItems();
+  [...$('list').children].find((el) => el.dataset.id === it.id)?.replaceWith(card(it));
 }
 
 $('go').onclick = async () => {
@@ -284,8 +319,8 @@ $('go').onclick = async () => {
     p.error = ''; p.working = true; renderPhotos();
     say(`${queue.length}장 중 ${done + 1}번째 사진을 요약하고 있습니다.`);
     try {
-      items.push(await summarize(p));
-      saveItems(); render(); dropPhoto(p);
+      await summarize(p);
+      dropPhoto(p);
     } catch (e) {
       p.error = failed = e instanceof ApiError || !(e instanceof TypeError || e.name === 'TimeoutError') ? e.message : '인터넷 연결을 확인해 주세요.';
       if (e.stop) { p.working = false; break; }
@@ -307,19 +342,21 @@ function field(tag, label, value, onInput, attrs = {}) {
   return f;
 }
 function card(it) {
-  const el = document.createElement('article'); el.className = 'card';
+  const el = document.createElement('article'); el.className = 'card'; el.dataset.id = it.id;
   const num = (k, label, max) => field('input', label, it[k], (v) => { const n = Math.round(Number(v)); it[k] = n >= 1 && n <= max ? n : ''; }, { inputMode: 'numeric' });
   const date = document.createElement('div'); date.className = 'date';
   date.append(num('year', '연도', 9999), '년', num('month', '월', 12), '월', num('day', '일', 31), '일');
   const title = field('input', '제목', it.title, (v) => { it.title = v; }, { className: 'title' });
   const cnt = document.createElement('p');
   const showCount = () => {
+    if (fitting.has(it.id)) { cnt.textContent = `${count(it.summary)}자 · 글자 수를 맞추고 있습니다…`; cnt.className = 'count'; return; }
     cnt.textContent = `${count(it.summary)}자 (공백 포함)` + (inRange(it.summary) ? '' : ` · 목표 ${cfg.len - cfg.tol}~${cfg.len + cfg.tol}자`);
     cnt.className = 'count' + (inRange(it.summary) ? '' : ' off');
   };
-  const sum = field('textarea', '요약문', it.summary, (v) => { it.summary = v; showCount(); }, { rows: 11 });
+  const sum = field('textarea', '요약문', it.summary, (v) => { it.summary = v; showCount(); }, { rows: 11, readOnly: fitting.has(it.id) });
   showCount();
   el.append(date, title, sum, cnt);
+  if (it.time) { const t = document.createElement('p'); t.className = 'hint'; t.textContent = it.time; el.append(t); }
   if (it.text) {
     const d = document.createElement('details'), s = document.createElement('summary');
     s.textContent = '원문 보기';
