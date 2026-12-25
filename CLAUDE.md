@@ -34,6 +34,7 @@
 | 기도제목, 이음교구 | `church/ieum-prayer/` | index.html |
 | 출석부, 목원 출석부, 목장 출석 | `church/mokjang-attendance/` | index.html, apps-script.template.gs |
 | 은혜 잭팟 대잔치, 질문 슬롯머신, 크리스마스 슬롯머신, 산타 슬롯 | `church/christmas-slot/` | index.html(TV), play.html(휴대폰), host.js, data.js, firebase-config.js |
+| 묵상 요약, 묵상집 요약, 책 사진 요약 | `church/devotion-summary/` | index.html (사진을 Gemini로 바로 보냄. API 키는 기기에만 저장하고 코드에 넣지 말 것. 책 원문·요약문도 이 공개 저장소에 올리지 말 것. `sermon-notes`(설교 녹음 요약)와 다른 앱) |
 | 이레버스, ereverse, 연수 발표 3D 세계 | `ereverse/` | index.html, img/ (Claude 아티팩트에서 만든 정적 사본) |
 
 - "시간표"처럼 두 앱에 걸치는 이름이면 어느 앱인지 사용자에게 한 번 확인한다.
