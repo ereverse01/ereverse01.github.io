@@ -45,7 +45,7 @@ var EreverseCore = (function () {
     gifts: { name: "특별지급", cols: ["id", "no", "nick", "item", "note", "at"], labels: ["지급 번호", "학번", "닉네임", "받은 벽", "사유", "지급 시각"] },
     houses: { name: "내집", cols: ["no", "nick", "wall", "updatedAt"], labels: ["학번", "닉네임", "지금 쓰는 벽", "마지막 수정"] }
   };
-  var HOME_R = 92, HOME_GAP = 12, TOWN_X = 40, TOWN_Z = -17, TOWN_KEEP = 54; // 대륙 안쪽 반지름, 집터 사이 최소 거리(미터)
+  var HOME_R = 92 * 1.8, HOME_GAP = 26, TOWN_X = 40, TOWN_Z = -17, TOWN_KEEP = 54; // 대륙 안쪽 반지름, 집터 사이 최소 거리(미터)
   var LIM = { text: 3000, body: 5000, title: 100, note: 300 };
 
   function S(v) { return v == null ? "" : String(v); }

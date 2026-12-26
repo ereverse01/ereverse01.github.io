@@ -4,8 +4,10 @@
 var EreverseExplore = (function () {
 "use strict";
 const coarse = matchMedia("(pointer: coarse)").matches, reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-const HALF = 110, WATER = -0.3, EYE = 1.7, PLOT = 10, TILE = 1.2, GAP = 12, HOME_R = 92;
-const BZS = [-18, 14, 42, 66];             // 큰 강의 다리 위치(z)
+/* 개척지 넓이: 자연 지형(산·강·호수·바다)을 SPREAD 배로 넓게 편다. 광장 마을 크기는 그대로. */
+const SPREAD = 1.8, HALF = 110 * SPREAD, WATER = -0.3, EYE = 1.7, PLOT = 20, TILE = 2.4, GAP = 26, HOME_R = 92 * SPREAD;
+const LAKE1 = [58 * SPREAD, 48 * SPREAD], LAKE2 = [-62 * SPREAD, -20 * SPREAD];
+const BZS = [-18, 14, 42, 66, 90, 114];             // 큰 강의 다리 위치(z)
 const Town = EreverseTown, Mo = EreverseModels, M = Mo.M, part = Mo.part, sm = Mo.sm;
 
 /* ---------- 지형 (모든 기기에서 똑같이 만들어지는 규칙) ---------- */
@@ -13,17 +15,17 @@ function hash(i, j) { const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; re
 function vnoise(x, z) { const i = Math.floor(x), j = Math.floor(z), fx = x - i, fz = z - j, u = fx * fx * (3 - 2 * fx), v = fz * fz * (3 - 2 * fz); return (hash(i, j) * (1 - u) + hash(i + 1, j) * u) * (1 - v) + (hash(i, j + 1) * (1 - u) + hash(i + 1, j + 1) * u) * v; }
 function fbm(x, z) { let s = 0, a = 0.5, f = 1; for (let o = 0; o < 4; o++) { s += a * vnoise(x * f, z * f); f *= 2.03; a *= 0.5; } return s / 0.9375; }
 function smooth(a, b, x) { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
-function rc(z) { return -22 + 26 * Math.sin(z * 0.028 + 0.6) + z * 0.12; }
+function rc(z) { const v = z / SPREAD; return (-22 + 26 * Math.sin(v * 0.028 + 0.6) + v * 0.12) * SPREAD; }
 function baseH(x, z) {
   const d = Math.hypot(x, z);
   let h = 1.4 + (fbm(x * 0.011 + 3, z * 0.011 + 7) - 0.5) * 7 + (fbm(x * 0.04, z * 0.04) - 0.5) * 1.2;
-  const north = smooth(-35, -100, z), side = smooth(68, 100, Math.abs(x)), ring = Math.max(north, side);
+  const u = x / SPREAD, v = z / SPREAD, north = smooth(-35, -100, v), side = smooth(68, 100, Math.abs(u)), ring = Math.max(north, side);
   if (ring > 0) { const ridge = 1 - Math.abs(fbm(x * 0.022 + 9, z * 0.022 + 2) * 2 - 1); h += ring * (14 + ridge * 38 + fbm(x * 0.05, z * 0.05) * 8); }
-  h -= smooth(72, 102, z) * 10;
-  const dist = Math.abs(x - rc(z)), c = (1 - smooth(3.5, 10, dist)) * smooth(-50, -30, z);
+  h -= smooth(72, 102, v) * 10;
+  const dist = Math.abs(x - rc(z)), c = (1 - smooth(3.5, 10, dist)) * smooth(-50, -30, v);
   if (c > 0) h = h * (1 - c) - 2.2 * c;
-  const pd = Math.hypot(x - 58, z - 48), c2 = 1 - smooth(10, 22, pd); if (c2 > 0) h = h * (1 - c2) - 2.6 * c2;
-  const pd2 = Math.hypot(x + 62, z + 20), c3 = 1 - smooth(8, 16, pd2); if (c3 > 0) h = h * (1 - c3) - 2.4 * c3;
+  const pd = Math.hypot(x - LAKE1[0], z - LAKE1[1]), c2 = 1 - smooth(10, 22, pd); if (c2 > 0) h = h * (1 - c2) - 2.6 * c2;
+  const pd2 = Math.hypot(x - LAKE2[0], z - LAKE2[1]), c3 = 1 - smooth(8, 16, pd2); if (c3 > 0) h = h * (1 - c3) - 2.4 * c3;
   return Town.mod(x, z, h);
 }
 const forestness = (x, z) => smooth(0.5, 0.72, fbm(x * 0.018 + 20, z * 0.018 + 5));
@@ -54,7 +56,7 @@ function placeCheck(x, z, others, meNo) {
   if (Math.hypot(x - Town.TX, z - Town.TZ) < Town.HOME_KEEP) return { ok: false, why: "광장 마을 안에는 집을 지을 수 없어요. 들판에서 골라 주세요." };
   if (Math.hypot(x, z) > HOME_R) return { ok: false, why: "개척지 가장자리에는 집을 지을 수 없어요." };
   let lo = 1e9, hi = -1e9;
-  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const h = baseH(x + i * 4, z + j * 4); lo = Math.min(lo, h); hi = Math.max(hi, h); }
+  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const h = baseH(x + i * 8, z + j * 8); lo = Math.min(lo, h); hi = Math.max(hi, h); }
   if (lo < WATER + 0.7) return { ok: false, why: "물가라 집을 지을 수 없어요." };
   if (hi - lo > 2.4 || hi > 12) return { ok: false, why: "비탈이 심해서 집을 지을 수 없어요." };
   if (BZS.some(b => Math.abs(z - b) < 12 && Math.abs(x - rc(b)) < 22)) return { ok: false, why: "다리 근처는 비워 둬요." };
@@ -64,11 +66,11 @@ function placeCheck(x, z, others, meNo) {
 function biomeName(x, z) {
   if (Town.inTown(x, z, 46)) { let best = null, bd = 17; Town.POIS.forEach(p => { const w = Town.W(p.x, p.z), d = Math.hypot(w[0] - x, w[1] - z); if (d < bd) { bd = d; best = p; } }); return "광장 마을" + (best ? " · " + best.name + " 근처" : ""); }
   const h = baseH(x, z);
-  if (h < WATER) return Math.hypot(x - 58, z - 48) < 24 || Math.hypot(x + 62, z + 20) < 18 ? "호수" : "강";
+  if (h < WATER) return Math.hypot(x - LAKE1[0], z - LAKE1[1]) < 24 || Math.hypot(x - LAKE2[0], z - LAKE2[1]) < 18 ? "호수" : "강";
   if (h > 26) return "산 정상";
   if (h > 11) return "산";
-  if (z > 80) return "바닷가";
-  if (Math.abs(x - rc(z)) < 16 && z > -40) return "강가";
+  if (z > 80 * SPREAD) return "바닷가";
+  if (Math.abs(x - rc(z)) < 16 && z > -40 * SPREAD) return "강가";
   if (h < WATER + 0.8) return "물가";
   if (forestness(x, z) > 0.45) return "숲";
   if (flowerness(x, z) > 0.45) return "꽃밭";
@@ -79,7 +81,7 @@ function demoHomes(n, seed) {
   const r = rng(seed || 7), out = [];
   for (let i = 0; i < n; i++) {
     for (let t = 0; t < 500; t++) {
-      const x = (r() - 0.5) * 170, z = (r() - 0.5) * 150 + 10;
+      const x = (r() - 0.5) * 170 * SPREAD, z = ((r() - 0.5) * 150 + 10) * SPREAD;
       if (placeCheck(x, z, out.map((o, k) => ({ no: "d" + k, nick: "", x: o.x, z: o.z })), "").ok) { out.push({ x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10 }); break; }
     }
   }
@@ -133,7 +135,7 @@ function build() {
   const sun = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), transparent: true, fog: false, depthWrite: false })); sun.scale.set(110, 110, 1); scene.add(sun);
   updaters.push(() => { sun.position.set(px + 260, 330, pz - 220); });
 
-  tgeo = new THREE.PlaneGeometry(HALF * 2, HALF * 2, coarse ? 150 : 220, coarse ? 150 : 220); tgeo.rotateX(-Math.PI / 2);
+  tgeo = new THREE.PlaneGeometry(HALF * 2, HALF * 2, coarse ? 190 : 300, coarse ? 190 : 300); tgeo.rotateX(-Math.PI / 2);
   const n = tgeo.attributes.position.count; baseCol = new Float32Array(n * 3); baseY = new Float32Array(n);
   tgeo.setAttribute("color", new THREE.BufferAttribute(new Float32Array(n * 3), 3));
   terrain = new THREE.Mesh(tgeo, new THREE.MeshLambertMaterial({ vertexColors: true, map: grainTex(70) })); terrain.receiveShadow = true; scene.add(terrain);
@@ -188,7 +190,7 @@ function computeBase() {
     c.copy(grassA).lerp(grassB, vnoise(x * 0.07, z * 0.07));
     c.lerp(flowerC, flowerness(x, z) * 0.8); c.lerp(forestC, forestness(x, z) * 0.9);
     if (h < WATER + 0.9) c.lerp(h < WATER - 0.3 ? bedC : sandC, 1 - smooth(WATER + 0.2, WATER + 0.9, h));
-    if (z > 78) c.lerp(sandC, smooth(78, 90, z));
+    if (z > 78 * SPREAD) c.lerp(sandC, smooth(78, 90, z / SPREAD));
     c.lerp(dirtC, smooth(0.55, 1.0, sl) * 0.6);
     const rk = Math.max(smooth(0.9, 1.5, sl), smooth(13, 20, h)); c.lerp(rockC, rk);
     c.lerp(snowC, smooth(27, 34, h));
@@ -219,9 +221,9 @@ function scenery() {
     const mk = (geo, n, col) => { const m = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial(col == null ? { color: 0xffffff } : { color: col }), n); m.castShadow = !coarse; m.frustumCulled = false; scene.add(m); return m; };
     const tr = (r0, r1, h, y) => new THREE.CylinderGeometry(r0, r1, h, 10).translate(0, y, 0);
     sceneryMeshes = {
-      pineT: mk(tr(0.25, 0.4, 2.2, 1.1), 1100, 0x6b4426), pineC: mk(new THREE.ConeGeometry(2.1, 7.5, 14).translate(0, 5.2, 0), 1100),
-      roundT: mk(tr(0.3, 0.45, 3.2, 1.6), 520, 0x7a4b2a), roundC: mk(Mo.cloudGeo(2.7, 1).translate(0, 4.7, 0), 520),
-      rock: mk(new THREE.DodecahedronGeometry(1, 0), 190, 0x9a949c), flower: mk(new THREE.OctahedronGeometry(0.24, 0).translate(0, 0.3, 0), 2800)
+      pineT: mk(tr(0.25, 0.4, 2.2, 1.1), 2400, 0x6b4426), pineC: mk(new THREE.ConeGeometry(2.1, 7.5, 14).translate(0, 5.2, 0), 2400),
+      roundT: mk(tr(0.3, 0.45, 3.2, 1.6), 1100, 0x7a4b2a), roundC: mk(Mo.cloudGeo(2.7, 1).translate(0, 4.7, 0), 1100),
+      rock: mk(new THREE.DodecahedronGeometry(1, 0), 360, 0x9a949c), flower: mk(new THREE.OctahedronGeometry(0.24, 0).translate(0, 0.3, 0), 5600)
     };
   }
   const S = sceneryMeshes, r = rng(1234), mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), ps = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
@@ -234,19 +236,19 @@ function scenery() {
   };
   let np = 0, nr = 0, nk = 0, nf = 0; treeDots = [];
   const put = (m, i, x, y, z, s, sy) => { q.setFromAxisAngle(up, r() * 6.28); ps.set(x, y, z); sc.set(s, sy || s, s); mtx.compose(ps, q, sc); m.setMatrixAt(i, mtx); };
-  for (let t = 0; t < 26000 && (np < 1100 || nr < 520 || nk < 190 || nf < 2800); t++) {
-    const x = (r() - 0.5) * 205, z = (r() - 0.5) * 205, h = baseH(x, z);
+  for (let t = 0; t < 60000 && (np < 2400 || nr < 1100 || nk < 360 || nf < 5600); t++) {
+    const x = (r() - 0.5) * 205 * SPREAD, z = (r() - 0.5) * 205 * SPREAD, h = baseH(x, z);
     if (h < WATER + 0.55 || h > 24 || blocked(x, z)) continue;
     const sl = Math.abs(baseH(x + 1.5, z) - h) + Math.abs(baseH(x, z + 1.5) - h), f = forestness(x, z), fl = flowerness(x, z), pick = r();
-    if (sl > 1.4 && pick > 0.1) { if (nk < 190 && sl > 1.6) { const s = 1 + r() * 2.2; put(S.rock, nk++, x, h + 0.1, z, s, s * 0.7); } continue; }
+    if (sl > 1.4 && pick > 0.1) { if (nk < 360 && sl > 1.6) { const s = 1 + r() * 2.2; put(S.rock, nk++, x, h + 0.1, z, s, s * 0.7); } continue; }
     const mountainFoot = h > 7 && h < 22;
-    if (np < 1100 && pick < f * 0.55 + (mountainFoot ? 0.4 : 0) && !(fl > 0.6)) {
+    if (np < 2400 && pick < f * 0.55 + (mountainFoot ? 0.4 : 0) && !(fl > 0.6)) {
       const s = 0.8 + r() * 0.9; put(S.pineT, np, x, h - 0.1, z, s); const i = np; q.setFromAxisAngle(up, 0); put(S.pineC, np, x, h - 0.1, z, s); S.pineC.setColorAt(i, col.setHex(pines[Math.floor(r() * 4)])); np++; treeDots.push([x, z, 0]);
-    } else if (nr < 520 && pick < 0.1 + f * 0.25 + (h < 2 ? 0.08 : 0) && fl < 0.5) {
+    } else if (nr < 1100 && pick < 0.1 + f * 0.25 + (h < 2 ? 0.08 : 0) && fl < 0.5) {
       const s = 0.8 + r() * 0.7; put(S.roundT, nr, x, h - 0.1, z, s); put(S.roundC, nr, x, h - 0.1, z, s); S.roundC.setColorAt(nr, col.setHex(rounds[Math.floor(r() * 6)])); nr++; treeDots.push([x, z, 1]);
-    } else if (nf < 2800 && fl > 0.25 && h < 8 && r() < 0.7 + fl * 0.3) {
+    } else if (nf < 5600 && fl > 0.25 && h < 8 && r() < 0.7 + fl * 0.3) {
       put(S.flower, nf, x, h, z, 0.8 + r() * 0.8); S.flower.setColorAt(nf, col.setHex(flowers[Math.floor(r() * 5)])); nf++;
-    } else if (nk < 190 && r() < 0.05) { const s = 0.7 + r() * 1.6; put(S.rock, nk++, x, h + 0.05, z, s, s * 0.7); }
+    } else if (nk < 360 && r() < 0.05) { const s = 0.7 + r() * 1.6; put(S.rock, nk++, x, h + 0.05, z, s, s * 0.7); }
   }
   S.pineT.count = S.pineC.count = np; S.roundT.count = S.roundC.count = nr; S.rock.count = nk; S.flower.count = nf;
   [S.pineT, S.pineC, S.roundT, S.roundC, S.rock, S.flower].forEach(m => { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; });
@@ -270,10 +272,10 @@ function buildHomes() {
       const tm = Mo.tileModel(hm.tiles[k], Mo.h32(hm.seed + k) % 97); tm.position.set((+m[2] - 3.5) * TILE, 0.05, (+m[1] - 3.5) * TILE); tm.scale.set(TILE * 0.9, TILE * 1.5, TILE * 0.9);
       tm.traverse(o => { if (o.isMesh) { o.castShadow = !coarse; } }); g.add(tm);
     });
-    if (hm.wall) { const hs = EreverseHouse.model(hm.wall); hs.scale.set(5.5, 5.5, 5.5); hs.position.set(0, 0.05, -1); g.add(hs); }
+    if (hm.wall) { const hs = EreverseHouse.model(hm.wall); hs.scale.set(8, 8, 8); hs.position.set(0, 0.05, -1); g.add(hs); }
     else if (!keysT.length) {
-      const st = Mo.tileModel("house", Mo.h32(hm.seed) % 97); st.scale.set(3, 3.4, 3); st.position.set(0, 0.05, -1); g.add(st);
-      [[-3, 2], [3, 2.2], [-3.4, -2.6]].forEach(p => { const t = Mo.tileModel("garden", Mo.h32(hm.seed + p[0]) % 97); t.scale.set(1.8, 2, 1.8); t.position.set(p[0], 0.05, p[1]); g.add(t); });
+      const st = Mo.tileModel("house", Mo.h32(hm.seed) % 97); st.scale.set(4, 4.6, 4); st.position.set(0, 0.05, -1); g.add(st);
+      [[-5, 3], [5, 3.5], [-6, -4]].forEach(p => { const t = Mo.tileModel("garden", Mo.h32(hm.seed + p[0]) % 97); t.scale.set(3, 3.4, 3); t.position.set(p[0], 0.05, p[1]); g.add(t); });
     }
     part(g, Mo.sg("fpole", () => new THREE.CylinderGeometry(0.06, 0.06, 3.6, 6)), sm("fpole", 0xdddddd), -PLOT / 2 + 0.8, 1.8, PLOT / 2 - 0.8);
     part(g, box(1.1, 0.65, 0.06), sm("flg" + accent, accent), -PLOT / 2 + 1.4, 3.2, PLOT / 2 - 0.8);
@@ -347,7 +349,7 @@ window.addEventListener("keydown", e => { if (!running || /INPUT|TEXTAREA|SELECT
 window.addEventListener("keyup", e => { keys[e.key.toLowerCase()] = false; });
 
 function tryMove(nx, nz) {
-  if (Math.hypot(nx, nz) > 104 || Town.blocked(nx, nz)) return false;
+  if (Math.hypot(nx, nz) > 104 * SPREAD || Town.blocked(nx, nz)) return false;
   const h = walkH(nx, nz); if (h < -0.95) return false;
   const d = Math.hypot(nx - px, nz - pz) || 1; if ((h - walkH(px, pz)) / d > 1.2) return false;
   px = nx; pz = nz; return true;
@@ -373,7 +375,7 @@ function mapColor(x, z, o) {
   if (h < WATER) { const d = Math.min(1, (WATER - h) / 2.4); o[0] = 150 - d * 40; o[1] = 205 - d * 40; o[2] = 242 - d * 18; return; }
   let r, g, b;
   if (h > 27) { r = 250; g = 251; b = 255; } else if (h > 12) { const k = Math.min(1, (h - 12) / 15); r = 206 + k * 40; g = 200 + k * 48; b = 196 + k * 56; }
-  else if (h < WATER + 0.8 || z > 80) { r = 243; g = 232; b = 190; }
+  else if (h < WATER + 0.8 || z > 80 * SPREAD) { r = 243; g = 232; b = 190; }
   else if (forestness(x, z) > 0.45) { r = 166; g = 210; b = 150; } else if (flowerness(x, z) > 0.45) { r = 226; g = 238; b = 160; } else { r = 205; g = 232; b = 180; }
   const sh = (baseH(x + 1.8, z + 1.8) - baseH(x - 1.8, z - 1.8)) * 7; r -= sh; g -= sh; b -= sh;
   o[0] = Math.max(0, Math.min(255, r)); o[1] = Math.max(0, Math.min(255, g)); o[2] = Math.max(0, Math.min(255, b));

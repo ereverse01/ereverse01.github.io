@@ -481,7 +481,7 @@ async function simSeed(){
   for(const [a,u] of [['three','https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js'],['EreverseModels','models.js'],['EreverseTown','town.js'],['EreverseExplore','explore.js']]){
     if(!window[a==='three'?'THREE':a])await loadScript(u);
   }
-  const spots=window.EreverseExplore.demoHomes(80,11);
+  const spots=window.EreverseExplore.demoHomes(60,11);
   let k=0;
   for(let i=0;i<28;i++){
     const c={no:simId(i),pin:'1111'};
