@@ -278,6 +278,11 @@ function askLogin() {
       <li>별메모장이 드롭박스를 쓰도록 <b>허용</b>해요</li>
     </ol>
     <p style="font-size:13px;color:var(--muted)">💡 그 경고는 안심하셔도 돼요. 개인이 만든 앱이라 드롭박스가 아직 정식 심사를 하지 않아서 뜨는 안내예요. 별메모장은 내 드롭박스의 <b>앱 → StarMemo-ereverse</b> 폴더만 쓰고, 다른 파일은 볼 수 없어요. 메모는 만든 사람에게 전달되지 않고 내 드롭박스에만 저장돼요.</p>
+    <details style="margin:10px 0;font-size:13px;line-height:1.7"><summary style="cursor:pointer;font-weight:700">📲 앱으로 설치하기 (선택)</summary>
+      <p style="margin:6px 0 0"><b>PC (Edge·Chrome)</b>: 주소창 오른쪽 <b>앱 설치</b> 아이콘, 또는 <b>⋯ → 앱 → 이 사이트를 앱으로 설치</b></p>
+      <p style="margin:4px 0 0"><b>갤럭시 (Chrome)</b>: 오른쪽 위 <b>⋮ → 홈 화면에 추가 → 설치</b> · <b>삼성 인터넷</b>: 아래 <b>≡ → 현재 페이지 추가 → 홈 화면</b></p>
+      <p style="margin:4px 0 0"><b>아이폰 (Safari)</b>: 아래 <b>공유 버튼 → 홈 화면에 추가</b></p>
+      <p style="margin:4px 0 0;color:var(--muted)">설치해도 같은 계정으로 로그인하면 메모가 똑같이 보여요. 나중에 ⚙ 설정에서도 안내를 볼 수 있어요.</p></details>
     <div class="btns"><button class="btn primary" id="lgDropbox" style="width:100%">드롭박스 연결</button></div>
     <div class="btns" style="margin-top:14px"><button class="btn" id="lgLocal" style="border:0;color:var(--muted)">로그인 없이 이 기기에서만 쓰기</button></div></div>`);
   $('#lgDropbox', back).onclick = () => startLogin().catch(e => toast(e.message));
