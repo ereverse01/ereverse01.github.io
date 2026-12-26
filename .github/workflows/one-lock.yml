@@ -1,0 +1,58 @@
+name: one-lock APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [one-lock]
+    paths: ['family/one-lock/android/**', '.github/workflows/one-lock.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          ls "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools"
+          bash family/one-lock/android/build.sh
+      - name: 서명
+        env:
+          KEY: ${{ secrets.ONE_LOCK_KEYSTORE }}
+          PASS: ${{ secrets.ONE_LOCK_KEYSTORE_PASS }}
+        run: |
+          cd family/one-lock/android/build
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/3[5-9]* | sort -V | tail -1)
+          printf %s "$KEY" | base64 -d > "$RUNNER_TEMP/key.p12"
+          "$BT/apksigner" sign --ks "$RUNNER_TEMP/key.p12" --ks-type PKCS12 \
+            --ks-pass env:PASS --out one-lock.apk unsigned.apk
+          rm "$RUNNER_TEMP/key.p12"
+          "$BT/apksigner" verify --verbose --print-certs one-lock.apk
+          "$BT/aapt2" dump badging one-lock.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: one-lock
+          path: family/one-lock/android/build/one-lock.apk
+  test:
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [31, 35]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: one-lock, path: apk }
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          script: bash family/one-lock/android/test.sh apk/one-lock.apk shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots-${{ matrix.api }}
+          path: shots

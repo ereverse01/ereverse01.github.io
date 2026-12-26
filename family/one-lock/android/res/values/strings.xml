@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">바로잠금</string>
+    <string name="service_desc">아이콘을 눌렀을 때 화면을 잠그는 데만 씁니다. 화면 내용이나 입력한 글자는 읽지 않습니다.</string>
+    <string name="setup_title">처음 한 번만 켜 주세요</string>
+    <string name="setup_body">1. 아래 [설정 열기]를 누릅니다.\n2. [설치된 앱]에서 [바로잠금]을 켭니다.\n\n그다음부터는 아이콘만 누르면 바로 잠깁니다.</string>
+    <string name="setup_blocked">\'제한된 설정\'이라고 나오면\n[앱 정보 열기] → 오른쪽 위 ⋮ → [제한된 설정 허용]을 누른 뒤 다시 켜 주세요.</string>
+    <string name="open_settings">설정 열기</string>
+    <string name="open_app_info">앱 정보 열기</string>
+</resources>

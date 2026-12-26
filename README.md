@@ -15,15 +15,22 @@
 | class/rolling-paper | 롤링페이퍼 |
 | class/ereverse-city | eReverse (시민 도시·제출·건축) |
 | work/class-progress | 수업 진도표 |
+| work/jindo-share | 모두의 진도표 (배포용: 학사일정·시간표를 올려서 씀) |
 | work/personal-timetable | 개인시간표 |
 | work/teacher-slot | 학력평가 시간표 교체 |
 | work/exam-maker | 시험문제 편집 |
 | work/file-share | QR 파일 교환 |
+| work/star-memo | 별메모장 |
 | family/my-memo | 내 메모장 |
 | family/family-budget | 우리집 가계부 |
 | family/family-fuel | 우리집 주유카드 |
+| family/one-lock | 바로잠금 (갤럭시용 앱, 누르면 잠금화면) |
+| family/birthday-card | 3D 생신 카드 |
+| family/damoum | 다모음 문장 게임 (누가·어떻게·했다 카드로 문장 만들기, 한국어·영어) |
 | church/ieum-prayer | 이음교구 기도제목 |
 | church/mokjang-attendance | 목원 출석부 |
+| church/christmas-slot | 은혜 잭팟 대잔치 — 질문 슬롯머신 (크리스마스 목장 나눔) |
+| church/devotion-summary | 예수님과 동행하는 하루 — 책 사진을 450자로 요약, 복사·엑셀 저장 |
 
 - 앱 주소 = `https://ereverse01.github.io/폴더/` (예: `.../church/ieum-prayer/`)
 - `404.html`: 예전 주소(`/앱이름/`)로 들어오면 분류 폴더 주소로 넘겨줌. 앱을 옮기면 이 파일의 표도 고칠 것.
