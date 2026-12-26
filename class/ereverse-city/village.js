@@ -134,7 +134,7 @@ function wire() {
   el.addEventListener("wheel", e => { e.preventDefault(); setZoom(zoom * Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
 }
 return {
-  LOTS: LOTS.length,
+  LOTS: LOTS.length, lotList: LOTS, kit: { mat, mesh, box, tree, car, cloud, boat, plane, C, N, isRoad, at },
   mount(el, pick) {
     if (built) return true; host = el; onPick = pick;
     try { renderer = new THREE.WebGLRenderer({ antialias: true }); } catch (e) { return false; }

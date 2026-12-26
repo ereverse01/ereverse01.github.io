@@ -122,6 +122,9 @@ select{font:inherit;color:var(--paper);background:var(--night-2);border:1px soli
 }
 .vslot{position:relative;border-radius:22px;overflow:hidden;background:#3fb0dd;height:calc(100dvh - var(--top,100px) - 190px);min-height:380px}
 .vhost,.vslot>.center{position:absolute;inset:0}
+.bar{height:10px;border-radius:999px;background:rgba(255,255,255,.14);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--star)}
+.tw{width:100%;border-radius:8px;display:block}
 body.village main{max-width:1280px;gap:10px;padding-bottom:12px}
 .av{border-radius:50%;overflow:hidden;flex:none;display:block;border:2px solid var(--paper)}
 .av svg{display:block;width:100%;height:100%}
@@ -346,7 +349,7 @@ function newNick(taken){
 /* ---------- 상태 ---------- */
 const S={
   cred:null,role:'guest',me:null,teacher:false,v:null,
-  tab:'world',loaded:{},timeout:false,offline:false,err:'',
+  tab:'hub',place:'command',went:{},config:{},progress:{},loaded:{},timeout:false,offline:false,err:'',
   students:{},posts:[],grants:[],lands:{},homes:{},mySubs:{},subsAll:{},
   boards:[],picks:[],lots:{},viewCls:0,gifts:[],houses:{},oldServer:false,
   myTiles:null,tool:null,
@@ -389,23 +392,23 @@ function render(force){
   document.body.classList.toggle('explore',S.tab==='explore');
   document.body.classList.toggle('land',S.tab==='land');
   document.body.classList.toggle('command',S.tab==='command');
-  document.body.classList.toggle('village',S.tab==='village');
+  document.body.classList.toggle('village',S.tab==='village'||S.tab==='hub');
   $app.innerHTML=header()+'<main>'+body()+'</main>'+(S.modal?modalHTML():'')+(S.toast?'<div class="toast" role="status">'+esc(S.toast)+'</div>':'');
   window.scrollTo(0,y);
   const top=$app.querySelector('.top');if(top)document.documentElement.style.setProperty('--top',top.offsetHeight+'px');
-  syncWorld();syncExplore();syncVillage();
+  syncWorld();syncExplore();syncVillage();syncHub();
 }
 
 /* ---------- 화면 ---------- */
 function header(){
   const no=me(), st=no&&S.students[no];
-  const tabs=[['world','세계지도'],['base',NAMES.work.name],['explore',NAMES.class.name],['village','마을'],['house','집 짓기'],['city','도시'],[S.teacher?'roster':'land',S.teacher?'시민 관리':'내 땅']];
+  const tabs=[['hub','지도'],['village','우리 섬'],['house','집 짓기']].concat(S.teacher?[['roster','시민 관리']]:[]);
   let who='';
   if(S.teacher)who='<div class="who"><div><b>선생님</b><small>도시 관리자</small></div><button class="btn sm" data-act="logout">나가기</button></div>';
   else if(st){const opened=!!landOf(no);who='<div class="who">'+av(st.seed||st.nick,34,!opened)+'<div><b>'+esc(st.nick)+'</b><small>'+(opened?'시민':'땅을 기다리는 중')+'</small></div><button class="btn sm" data-act="logout">나가기</button></div>';}
   else who='<div class="who"><button class="btn sm" data-act="open-login">로그인</button></div>';
-  return '<header class="top"><div class="top-in"><button class="brand" type="button" data-act="tab" data-tab="world" aria-label="eReverse 홈"><b>e</b>Reverse</button><nav class="tabs" aria-label="메뉴">'+
-    tabs.map(t=>'<button class="tab" data-act="tab" data-tab="'+t[0]+'"'+(S.tab===t[0]||(t[0]==='base'&&['command','activity','training','homework'].includes(S.tab))?' aria-current="page"':'')+'>'+t[1]+'</button>').join('')+
+  return '<header class="top"><div class="top-in"><button class="brand" type="button" data-act="tab" data-tab="hub" aria-label="eReverse 홈"><b>e</b>Reverse</button><nav class="tabs" aria-label="메뉴">'+
+    tabs.map(t=>'<button class="tab" data-act="tab" data-tab="'+t[0]+'"'+(S.tab===t[0]||(t[0]==='hub'&&S.tab==='place')?' aria-current="page"':'')+'>'+t[1]+'</button>').join('')+
     '</nav>'+(document.fullscreenEnabled?'<button class="btn sm" data-act="full" aria-label="전체화면 켜기/끄기">⛶<span class="full-t"> 전체화면</span></button>':'')+who+'</div></header>';
 }
 function body(){
@@ -416,6 +419,8 @@ function body(){
   else if(S.tab==='explore')v=exploreView();
   else if(S.tab==='house')v=houseView();
   else if(S.tab==='village')v=villageView();
+  else if(S.tab==='hub')v=hubView();
+  else if(S.tab==='place')v=placeView();
   else if(S.tab==='base')v=worldView();
   else if(S.tab==='command')v=baseView();
   else if(S.tab==='activity')v=boardView('activity');
@@ -534,13 +539,114 @@ function syncVillage(){
   }else if(S.village==='ready'&&V)V.stop();
 }
 
+/* ---------- 본도: 사령탑과 활동 건물 ---------- */
+const PL={command:['🗼','사령탑','오늘 열린 활동과 안내를 확인해요.'],school:['🏫','학교','어휘 퀴즈 게임을 해요.'],library:['📚','도서관','짧은 글을 쓰고 자료를 봐요.'],plaza:['⛲','광장','생각을 모으는 브레인스토밍을 해요.'],gym:['🎯','체육관','여러 가지 게임과 훈련을 해요.'],post:['📮','우체국','과제를 제출해요.']};
+/* 건물을 정하지 않은 예전 글: 과제는 우체국, 훈련 글은 체육관, 나머지는 도서관 */
+const placeOf=p=>PL[p.place]?p.place:p.board==='homework'?'post':isTrain(p)?'gym':'library';
+const myCls=()=>me()&&S.students[me()]?S.students[me()].cls:0;
+const forMe=p=>S.teacher||!p.cls||p.cls===myCls();
+const DAY=864e5;
+/* 아직 안 한 열린 활동: 제출할 것은 낼 때까지, 안내만 있는 것은 7일 동안 */
+function openActs(){
+  const today=new Date().toLocaleDateString('sv-SE');
+  return S.posts.filter(p=>forMe(p)&&placeOf(p)!=='command'&&(p.board==='homework'?!S.mySubs[p.id]&&(!p.due||p.due>=today):Date.now()-p.at<7*DAY));
+}
+/* 문명 단계: 건물별 누적 제출 수 ÷ 전체 학생 수. 1인당 0.5번이면 2단계, 2번이면 3단계, 4번이면 4단계. 사령탑은 전체 합으로. */
+const STEPS=[0.5,2,4], TOWER_STEPS=[2,9,18];
+function growth(id){
+  const n=Math.max(1,roster().length), steps=id==='command'?TOWER_STEPS:STEPS;
+  const have=id==='command'?Object.values(S.progress).reduce((a,b)=>a+b,0):(S.progress[id]||0);
+  const lv=1+steps.filter(x=>have>=x*n).length;
+  return {lv:lv,have:have,need:lv<4?Math.ceil(steps[lv-1]*n):0,prev:lv>1?Math.ceil(steps[lv-2]*n):0};
+}
+const ERA=['개척 시대','마을 시대','도시 시대','빛의 문명'];
+function growthHTML(id){
+  const g=growth(id), pct=g.need?Math.min(100,Math.round((g.have-g.prev)/(g.need-g.prev)*100)):100;
+  return '<div class="card"><div class="row"><b class="grow">'+ERA[g.lv-1]+' · Lv.'+g.lv+'</b><span class="muted small">'+(g.need?'다음 발전까지 활동 '+(g.need-g.have)+'번 남음':'최고 단계!')+'</span></div><div class="bar"><i style="width:'+pct+'%"></i></div></div>';
+}
+function hubData(){
+  const lots={}, marks={};
+  roster().forEach(s=>{if(S.lots[s.no])(lots[s.cls]=lots[s.cls]||{})[S.lots[s.no]]={wall:wallOfNo(s.no),mine:s.no===me()};});
+  openActs().forEach(p=>{const id=placeOf(p);marks[id]=(marks[id]||0)+1;});
+  return {classes:classes(),lots:lots,tower:Number(S.config.tower)||1,marks:marks,levels:Object.fromEntries(Object.keys(PL).map(id=>[id,growth(id).lv]))};
+}
+function hubView(){
+  if(S.oldHub)return '<div class="card muted">아직 구글 시트 쪽이 예전 버전이에요. 선생님이 새 Apps Script를 배포하면 열려요.</div>'+registerCard();
+  const acts=me()?openActs():[];
+  let h=acts.slice(0,3).map(p=>{const id=placeOf(p);return '<div class="banner row"><span class="grow">📢 <b>'+PL[id][1]+'</b>에서 「'+esc(titleOf(p))+'」 활동이 열렸어요!</span><button class="btn primary sm" data-act="enter" data-place="'+id+'">입장하기</button></div>';}).join('');
+  h+=registerCard()+growthHTML('command');
+  h+='<div class="row">'+Object.keys(PL).map(id=>'<button class="btn sm" data-act="enter" data-place="'+id+'">'+PL[id][0]+' '+PL[id][1]+'</button>').join('')+'</div>';
+  h+='<div class="vslot" id="hslot">'+(S.hub==='fail'?'<div class="center">이 기기에서는 3D 지도를 열 수 없어요. 위의 건물 단추로 들어가세요.</div>':S.hub==='ready'?'':'<div class="center">지도를 불러오는 중…</div>')+'</div>';
+  if(S.teacher&&S.hub==='ready'){
+    const cur=Number(S.config.tower)||1, pics=window.EreverseHub.towerPreviews();
+    h+='<div class="card"><h3>사령탑 디자인 고르기</h3><div class="walls">'+pics.map((src,i)=>'<button class="wcard'+(cur===i+1?' on':'')+'" data-act="tower" data-n="'+(i+1)+'"><img class="tw" alt="" src="'+src+'"><b>'+(i+1)+'. '+window.EreverseHub.TOWERS[i]+'</b><span class="muted small">'+(cur===i+1?'사용 중':'이걸로 바꾸기')+'</span></button>').join('')+'</div></div>';
+  }
+  return h;
+}
+function placeView(){
+  const id=S.place, pl=PL[id];
+  let h='<div class="row" style="justify-content:space-between"><h2>'+pl[0]+' '+pl[1]+'</h2><button class="btn sm" data-act="tab" data-tab="hub">← 지도로</button></div><p class="muted">'+pl[2]+'</p>'+registerCard()+growthHTML(id);
+  if(id==='command'){
+    const acts=openActs();
+    h+='<div class="card"><h3>지금 열린 활동</h3>'+(acts.length?acts.map(p=>{const at=placeOf(p);return '<div class="row"><span class="grow">'+PL[at][0]+' <b>'+esc(titleOf(p))+'</b>'+(p.due?' <span class="chip gray">마감 '+esc(p.due)+'</span>':'')+'</span><button class="btn primary sm" data-act="enter" data-place="'+at+'">입장하기</button></div>';}).join(''):'<p class="muted small">지금은 열린 활동이 없어요.</p>')+'</div>';
+  }
+  if(S.teacher){
+    const all=classes(), c=Number(S.draft.pC||0);
+    h+='<div class="card"><h3>'+(id==='command'?'새 안내 올리기':'이 건물에 활동 열기')+'</h3>'+
+      '<div class="field"><label for="pT">제목</label><input type="text" id="pT" data-draft="pT" value="'+esc(S.draft.pT||'')+'"></div>'+
+      '<div class="field"><label for="pB">내용 (게임 링크를 넣어도 돼요)</label><textarea id="pB" data-draft="pB">'+esc(S.draft.pB||'')+'</textarea></div>'+
+      '<div class="row"><label for="pC" style="margin:0">참여할 반</label><select id="pC" data-draft="pC"><option value="0">모든 반</option>'+all.map(x=>'<option value="'+x+'"'+(c===x?' selected':'')+'>'+x+'반</option>').join('')+'</select>'+
+      (id==='command'?'':'<label class="row" style="margin:0;gap:6px"><input type="checkbox" id="pS" data-act="need-sub"'+(S.draft.pS!==false?' checked':'')+'>답안 제출 받기</label>')+
+      '<button class="btn primary" data-act="act-add">올리기</button></div></div>';
+  }
+  const posts=S.posts.filter(p=>placeOf(p)===id&&forMe(p));
+  h+=posts.length?'<div class="list">'+posts.map(p=>p.board==='homework'?hwCard(p):actCard(p)).join('')+'</div>':'<div class="card muted">'+(id==='command'?'새 안내가 없어요.':'아직 열린 활동이 없어요.')+'</div>';
+  return h;
+}
+async function addAct(){
+  const title=(S.draft.pT||'').trim(), id=S.place;
+  if(!title)return toast('제목을 입력하세요.');
+  await call('addPost',{board:id!=='command'&&S.draft.pS!==false?'homework':'activity',title:title,body:(S.draft.pB||'').trim(),place:id,cls:Number(S.draft.pC||0)});
+  S.draft.pT='';S.draft.pB='';toast('올렸어요.');
+}
+let hubHost=null;
+async function ensureHub(){
+  if(S.hub)return;S.hub='loading';
+  try{
+    if(!window.THREE)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js');
+    for(const [g,u] of [['EreverseModels','models.js'],['EreverseVillage','village.js'],['EreverseHub','hub.js']])if(!window[g])await loadScript(u);
+    hubHost=document.createElement('div');hubHost.className='vhost';
+    S.hub=window.EreverseHub.mount(hubHost,{onPlace:enterPlace,onIsland:c=>{S.viewCls=c;S.tab='village';render(true);window.scrollTo(0,0);}})?'ready':'fail';
+  }catch(e){S.hub='fail';console.error('hub',e&&e.message||e);}
+  render(true);
+}
+function openPlace(id){S.tab='place';S.place=id;render(true);window.scrollTo(0,0);}
+/* 학생: 내 집에서 우주선을 타고 건물까지 간 뒤 들어간다. 같은 건물은 두 번째부터 짧게 */
+function enterPlace(id){
+  const H=window.EreverseHub;
+  if(!me()||S.teacher||S.hub!=='ready'||!H)return openPlace(id);
+  if(S.tab!=='hub'){S.tab='hub';render(true);}
+  if(H.busy())return;
+  const slot=document.getElementById('hslot');if(slot)slot.scrollIntoView({block:'center'});
+  const sec=S.went[id]?1.8:5;S.went[id]=true;
+  H.travel(myCls(),S.lots[me()]||0,id,sec,()=>openPlace(id));
+}
+function syncHub(){
+  const H=window.EreverseHub;
+  if(S.tab==='hub'&&!S.oldHub){
+    if(!S.hub)ensureHub();
+    const slot=document.getElementById('hslot');
+    if(S.hub==='ready'&&slot&&hubHost){if(hubHost.parentNode!==slot)slot.appendChild(hubHost);H.resize();H.setData(hubData());H.start();}
+  }else if(S.hub==='ready'&&H)H.stop();
+}
+
 /* ---------- 시험 교실 (?sim=1) ---------- */
 const SIMPW='teacher';
-const simCodes=()=>getLocal().rows('students').sort((a,b)=>a.plot-b.plot).map(s=>s.no);
+const simCodes=()=>getLocal().rows('students').filter(s=>s.no.startsWith('1-')).sort((a,b)=>a.plot-b.plot).map(s=>s.no);
 function simBar(){
   const b=(a,t,extra)=>'<button class="btn sm" data-act="'+a+'"'+(extra||'')+'>'+t+'</button>';
-  return '<div class="banner warn"><b>시험 교실</b> · 가짜 학생 28명, 이 기기에만 저장돼요. 실제 구글 시트는 바뀌지 않아요.<div class="row" style="margin-top:6px">'+
-    b('sim-teacher','선생님으로 보기')+b('sim-student','학생으로 보기')+b('sim-fill','학생들이 벽 고르기 (자동)')+b('sim-reset','초기화')+'<a class="btn sm" href="'+location.pathname+'">실제 교실로</a></div></div>';
+  return '<div class="banner warn"><b>시험 교실</b> · 1~6반 가짜 학생들(1반을 체험), 이 기기에만 저장돼요. 실제 구글 시트는 바뀌지 않아요.<div class="row" style="margin-top:6px">'+
+    b('sim-teacher','선생님으로 보기')+b('sim-student','학생으로 보기')+b('sim-fill','학생들이 벽 고르기 (자동)')+b('sim-grow','문명 발전시키기')+b('sim-reset','초기화')+'<a class="btn sm" href="'+location.pathname+'">실제 교실로</a></div></div>';
 }
 async function simSeed(){
   const st=getLocal(), run=req=>EreverseCore.handle(st,req);
@@ -560,6 +666,13 @@ async function simSeed(){
     k++;
   }
   codes.forEach((code,i)=>{if(i)run({action:'setLot',code:code,lot:i+1});});
+  const ex=[['school','어휘 퀴즈 1회','퀴즈를 풀고 점수를 적어 내세요.'],['library','세 문장 글쓰기','오늘의 주제: 내가 살고 싶은 집'],['plaza','브레인스토밍: 우리 마을에 필요한 것','떠오르는 것을 3가지 적어 보세요.']];
+  ex.forEach(x=>run({action:'addPost',tpw:SIMPW,board:'homework',place:x[0],title:x[1],body:x[2]}));
+  const walls=EreverseCore.WALLS.filter(w=>!w.special);
+  for(let c=2;c<=6;c++){
+    run({action:'addStudents',tpw:SIMPW,cls:c,count:28});
+    st.rows('students').filter(s=>s.no.startsWith(c+'-')).forEach((s,i)=>{run({action:'setLot',code:s.no,lot:i+1});run({action:'gift',tpw:SIMPW,ids:['p'+s.plot],item:walls[(i*5+c)%walls.length].id});});
+  }
   run({action:'addBoard',tpw:SIMPW,title:'첫 번째 벽 고르기',limit:3});
 }
 function simFill(){
@@ -576,7 +689,12 @@ function simFill(){
   }
   toast(n+'명이 벽을 골랐어요.'+(S.me?' (나는 직접 골라 보세요)':''));
 }
-function simAs(cred){S.cred=cred;saveCred();S.v=null;S.me=null;S.landSeen=null;S.myTiles=null;S.sel={};S.viewCls=0;return refresh(true).then(()=>{S.tab='village';render(true);});}
+function simGrow(){
+  const st=getLocal(), list=st.rows('students'), round=Date.now();
+  ['school','library','plaza','gym','post'].forEach(id=>{for(let i=0;i<Math.ceil(list.length*1.5);i++){const s=list[i%list.length];st.add('subs',{postId:'sim-'+round+'-'+id+'-'+Math.floor(i/list.length),no:s.no,nick:s.nick,text:'(시험)',at:round,updatedAt:round,place:id});}});
+  st.bump();
+}
+function simAs(cred){S.cred=cred;saveCred();S.v=null;S.me=null;S.landSeen=null;S.myTiles=null;S.sel={};S.viewCls=0;return refresh(true).then(()=>{S.tab='hub';render(true);});}
 
 function cityView(){
   const list=roster();
@@ -815,7 +933,7 @@ function applyState(res){
   const st={};
   res.students.forEach(x=>{st[x.id]={no:x.id,realNo:x.no||'',nick:x.nick,seed:x.seed,plot:x.plot,cls:x.cls||0,claimed:!!x.claimed};});
   S.students=st;S.posts=res.posts;S.lands=res.lands;S.homes=res.homes||{};S.grants=res.grants;
-  S.oldServer=!res.boards;S.boards=res.boards||[];S.picks=res.picks||[];S.gifts=res.gifts||[];S.houses=res.houses||{};S.lots=res.lots||{};S.oldLots=!res.lots;
+  S.oldServer=!res.boards;S.boards=res.boards||[];S.picks=res.picks||[];S.gifts=res.gifts||[];S.houses=res.houses||{};S.config=res.config||{};S.progress=res.progress||{};S.oldHub=!res.config;S.lots=res.lots||{};S.oldLots=!res.lots;
   S.mySubs={};S.subsAll={};
   res.subs.forEach(x=>{(S.subsAll[x.no]=S.subsAll[x.no]||{})[x.postId]=x;if(x.no===S.me)S.mySubs[x.postId]=x;});
   const l=S.me&&S.lands[S.me];
@@ -865,7 +983,7 @@ async function loginTeacher(){
 }
 function logout(forced){
   S.cred=null;saveCred();S.v=null;S.me=null;S.landSeen=null;S.myTiles=null;S.celebrate=false;S.teacher=false;S.role='guest';
-  if(S.tab==='land'||S.tab==='roster')S.tab='world';
+  if(S.tab==='land'||S.tab==='roster')S.tab='hub';
   if(forced)toast('로그인 정보가 맞지 않아 로그아웃했어요. 다시 로그인해 주세요.');
   refresh(true);
 }
@@ -1096,10 +1214,14 @@ $app.addEventListener('click',e=>{
   const el=e.target.closest('[data-act]');if(!el)return;
   const a=el.dataset.act,d=el.dataset;
   if(a==='modal-bg'){if(e.target!==el)return;S.modal=null;render(true);return;}
+  if(a==='need-sub'){S.draft.pS=el.checked;return;}
   if(el.tagName==='INPUT'&&a==='sel'){S.sel[d.no]=el.checked;render(true);return;}
   if(el.tagName==='INPUT')return;
   switch(a){
     case 'cls':S.viewCls=Number(d.cls);render(true);break;
+    case 'enter':enterPlace(d.place);break;
+    case 'act-add':guard(addAct);break;
+    case 'tower':guard(()=>call('setTower',{tower:Number(d.n)}));break;
     case 'pick':guard(()=>call('pick',{boardId:d.id,item:d.item}));break;
     case 'use-wall':guard(()=>call('setWall',{item:d.item}));break;
     case 'board-add':guard(async()=>{const t=(S.draft.bdT||'').trim();if(!t)return toast('제목을 입력하세요.');await call('addBoard',{title:t,limit:S.draft.bdL!=null?S.draft.bdL:3,postId:S.draft.bdP||''});S.draft.bdT='';toast('선택판을 열었어요.');});break;
@@ -1111,6 +1233,7 @@ $app.addEventListener('click',e=>{
     case 'see-home':S.tab='explore';S.wantHome=true;render(true);window.scrollTo(0,0);break;
     case 'sim-teacher':guard(()=>simAs({role:'teacher',tpw:SIMPW}));break;
     case 'sim-student':guard(()=>simAs({role:'student',code:simCodes()[0]}));break;
+    case 'sim-grow':guard(async()=>{simGrow();await refresh(true);toast('모두가 활동을 했어요. 문명이 발전해요!');});break;
     case 'sim-fill':guard(async()=>{simFill();await refresh(true);});break;
     case 'sim-reset':if(confirm('시험 교실을 처음 상태로 되돌릴까요?')){localStorage.removeItem(STORE_KEY);localStorage.removeItem(CRED_KEY);location.reload();}break;
     case 'full':if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen().catch(()=>toast('이 기기에서는 전체화면을 켤 수 없어요.'));break;
@@ -1153,7 +1276,7 @@ $app.addEventListener('click',e=>{
 async function init(){
   render();
   S.cred=loadCred();
-  if(SIM){await simSeed();if(!S.cred){S.cred={role:'teacher',tpw:SIMPW};saveCred();}S.tab='village';}
+  if(SIM){await simSeed();if(!S.cred){S.cred={role:'teacher',tpw:SIMPW};saveCred();}S.tab='hub';}
   setTimeout(()=>{if(!ready()){S.timeout=true;render();}},12000);
   await refresh(true);
   setInterval(()=>{if(document.visibilityState==='visible'&&!S.busy&&!saving)refresh(false);},20000);
