@@ -25,7 +25,8 @@ function inTown(x, z, r) { return Math.hypot(x - TX, z - TZ) < (r || FLAT + 4); 
 /* 다리 (월드 좌표): 높이를 데크로 올려 걸어서 건널 수 있게 한다 */
 const BRIDGES = [
   { x: TX + 31, z: TZ + 0, len: 11, wid: 8, deck: TH + 0.15 },
-  { x: TX + 31, z: TZ - 22, len: 9, wid: 3.4, deck: TH + 0.15 }
+  { x: TX + 31, z: TZ - 22, len: 9, wid: 3.4, deck: TH + 0.15 },
+  { x: TX + 31, z: TZ + 25, len: 11, wid: 4.5, deck: TH + 0.15 }
 ];
 function deckAt(x, z) {
   for (const b of BRIDGES) { const k = (1 - smooth(b.len / 2 - 1.5, b.len / 2, Math.abs(x - b.x))) * (1 - smooth(b.wid / 2 - 0.4, b.wid / 2, Math.abs(z - b.z))); if (k > 0) return { k, y: b.deck }; }
@@ -36,12 +37,12 @@ function deckAt(x, z) {
 const SHOP = [0xff8a65, 0x4fc3f7, 0xf06292, 0x81c784, 0xffd54f, 0xba68c8];
 const BUILDINGS = [
   // 상점가 (남쪽 큰길)
-  { name: "빵집", icon: "🥐", x: -12, z: 21, w: 7, d: 8, h: 5.5, wall: 0xffe0b2, roof: 0xc0763a, face: "+x", aw: SHOP[0], kind: "shop" },
-  { name: "편의점", icon: "🏪", x: -12, z: 29, w: 7, d: 8, h: 5.5, wall: 0xeaf4ff, roof: 0x3d7fd1, face: "+x", aw: SHOP[1], kind: "shop" },
-  { name: "꽃집", icon: "💐", x: -12, z: 37, w: 7, d: 8, h: 5.5, wall: 0xffe3ec, roof: 0xd6638a, face: "+x", aw: SHOP[2], kind: "shop" },
-  { name: "문구점", icon: "✏️", x: 12, z: 21, w: 7, d: 8, h: 5.5, wall: 0xe6f4d8, roof: 0x4f9f5f, face: "-x", aw: SHOP[3], kind: "shop" },
-  { name: "카페", icon: "☕", x: 12, z: 29, w: 7, d: 8, h: 5.5, wall: 0xf1e1cf, roof: 0x7a4b2a, face: "-x", aw: SHOP[4], kind: "shop" },
-  { name: "서점", icon: "📚", x: 12, z: 37, w: 7, d: 8, h: 5.5, wall: 0xe8defc, roof: 0x6f55b8, face: "-x", aw: SHOP[5], kind: "shop" },
+  { name: "빵집", icon: "🥐", x: -12, z: 20, w: 5.5, d: 8, h: 5.5, wall: 0xffe0b2, roof: 0xc0763a, face: "+x", aw: SHOP[0], kind: "shop" },
+  { name: "편의점", icon: "🏪", x: -12, z: 30, w: 5.5, d: 8, h: 5.5, wall: 0xeaf4ff, roof: 0x3d7fd1, face: "+x", aw: SHOP[1], kind: "shop" },
+  { name: "꽃집", icon: "💐", x: -12, z: 40, w: 5.5, d: 8, h: 5.5, wall: 0xffe3ec, roof: 0xd6638a, face: "+x", aw: SHOP[2], kind: "shop" },
+  { name: "문구점", icon: "✏️", x: 12, z: 20, w: 5.5, d: 8, h: 5.5, wall: 0xe6f4d8, roof: 0x4f9f5f, face: "-x", aw: SHOP[3], kind: "shop" },
+  { name: "카페", icon: "☕", x: 12, z: 30, w: 5.5, d: 8, h: 5.5, wall: 0xf1e1cf, roof: 0x7a4b2a, face: "-x", aw: SHOP[4], kind: "shop" },
+  { name: "서점", icon: "📚", x: 12, z: 40, w: 5.5, d: 8, h: 5.5, wall: 0xe8defc, roof: 0x6f55b8, face: "-x", aw: SHOP[5], kind: "shop" },
   // 공공기관
   { name: "시청", icon: "🏛", x: 0, z: -36, w: 24, d: 10, h: 9, wall: 0xf3efe3, roof: 0x5c6f8a, face: "+z", kind: "hall" },
   { name: "주민센터", icon: "🏢", x: -14, z: -21, w: 8, d: 10, h: 6.5, wall: 0xf6e7c8, roof: 0xa2593a, face: "+x", kind: "plain" },
@@ -49,8 +50,8 @@ const BUILDINGS = [
   { name: "소방서", icon: "🚒", x: -33, z: -12, w: 11, d: 9, h: 7, wall: 0xf2d6d0, roof: 0xc94a3d, face: "+z", kind: "fire" },
   { name: "도서관", icon: "📖", x: 19, z: -12, w: 12, d: 9, h: 7.5, wall: 0xf0e6d2, roof: 0x7a5a3a, face: "+z", kind: "library" },
   { name: "우체국", icon: "✉️", x: 18, z: 12, w: 9, d: 8, h: 6, wall: 0xfff0d0, roof: 0xe0553d, face: "-z", kind: "post" },
-  { name: "마트", icon: "🛒", x: -20, z: 12, w: 11, d: 8, h: 6, wall: 0xe9f3df, roof: 0x3f9a5c, face: "-z", aw: 0x4caf50, kind: "shop" },
-  { name: "학교", icon: "🏫", x: -28, z: 22, w: 20, d: 10, h: 9.5, wall: 0xf3d98b, roof: 0xb34a33, face: "+z", kind: "school" }
+  { name: "마트", icon: "🛒", x: -25, z: 12, w: 11, d: 8, h: 6, wall: 0xe9f3df, roof: 0x3f9a5c, face: "-z", aw: 0x4caf50, kind: "shop" },
+  { name: "학교", icon: "🏫", x: -29, z: 21, w: 18, d: 10, h: 9.5, wall: 0xf3d98b, roof: 0xb34a33, face: "+z", kind: "school" }
 ];
 const POIS = [
   { key: "plaza", name: "광장", icon: "⛲", x: 0, z: 0 },
@@ -72,7 +73,7 @@ function blocked(wx, wz) {
 }
 /* 지도에 그릴 도로와 구역 (로컬) */
 const ROADS = [[-4, -30, 4, 40], [-40, -4, 40, 4]].map(r => [r[0], r[1], r[2], r[3]]);
-const ZONES = [{ c: "#e9dcbf", r: [-13, -13, 13, 13] }, { c: "#a6e08a", r: [8, -30, 28, -15] }, { c: "#c98b5e", r: [-38, 30, -18, 39] }];
+const ZONES = [{ c: "#e9dcbf", r: [-13, -13, 13, 13] }, { c: "#a6e08a", r: [8, -30, 28, -15] }, { c: "#c98b5e", r: [-38, 30, -18, 39] }, ...[[-19.2, 4, -16.4, 42], [-19.2, 23.2, -4, 26.8], [-19.2, 33.2, -4, 36.8], [4, 23.2, 36, 26.8], [4, 33.2, 18, 36.8]].map(r => ({ c: "#d9a85c", r }))];
 
 /* ---------- 3D ---------- */
 function build(THREE, Mo, scene, ctx) {
@@ -91,6 +92,8 @@ function build(THREE, Mo, scene, ctx) {
   for (let i = -6; i < 6; i++) for (let j = -6; j < 6; j++) if ((i + j) % 2 === 0) flat(i * 2.2, j * 2.2, i * 2.2 + 2.2, j * 2.2 + 2.2, 0xd8c9a6, 0.11, 0.02);
   [[-4, -30, 4, -13], [-4, 13, 4, 41], [13, -4, 36, 4], [-40, -4, -13, 4]].forEach(r => flat(r[0], r[1], r[2], r[3], 0x4b5058, 0.07, 0.1));
   [[-7, -30, -4, -13], [4, -30, 7, -13], [-7, 13, -4, 41], [4, 13, 7, 41], [13, -7, 26, -4], [13, 4, 26, 7], [-40, -7, -13, -4], [-40, 4, -13, 7]].forEach(r => flat(r[0], r[1], r[2], r[3], 0xd2cabb, 0.1, 0.16));
+  /* 골목: 상점 사이로 학교·운동장(서쪽)과 하천 다리(동쪽)까지 */
+  ZONES.slice(3).forEach(({ r }) => flat(r[0], r[1], r[2], r[3], 0xeadbb5, 0.13, 0.1));
   for (let z = 14; z < 40; z += 4) B(root, 0.25, 0.02, 2, 0xf4f0d8, 0, 0.13, z);
   for (let z = -28; z < -14; z += 4) B(root, 0.25, 0.02, 2, 0xf4f0d8, 0, 0.13, z);
   for (let x = 14; x < 26; x += 4) B(root, 2, 0.02, 0.25, 0xf4f0d8, x, 0.13, 0);
@@ -188,7 +191,7 @@ function build(THREE, Mo, scene, ctx) {
   for (let x = 16; x <= 36; x += 10) { lamp(x, -7.2); lamp(x, 7.2); } for (let x = -16; x >= -38; x -= 11) { lamp(x, -7.2); lamp(x, 7.2); }
   [[-13.5, -13.5], [13.5, -13.5], [-13.5, 13.5], [13.5, 13.5]].forEach(p => lamp(p[0], p[1]));
   const treeAt = (x, z, s) => { const t = Mo.tileModel("garden", Mo.h32("t" + x + z) % 97); t.scale.set(s || 3.6, (s || 3.6) * 1.15, s || 3.6); t.position.set(x, 0.1, z); root.add(t); };
-  for (let z = -26; z <= 40; z += 8) if (Math.abs(z) > 17) { treeAt(-7.6, z + 3, 3.4); treeAt(7.6, z + 3, 3.4); }
+  [-23, -15, 20, 30, 41].forEach(z => { treeAt(-7.6, z, 3.4); treeAt(7.6, z, 3.4); });   // 골목 입구(z=25, 35)는 비워 둔다
   for (let x = -37; x <= -15; x += 8) { treeAt(x, -7.7, 3.4); treeAt(x, 7.7, 3.4); } treeAt(33, -7.5, 3.4); treeAt(33, 7.5, 3.4);
 
   /* 정류장 */
@@ -224,7 +227,7 @@ function build(THREE, Mo, scene, ctx) {
 
   /* 버스·자동차·마을 사람들 */
   const car = (x, z, rot, col) => { const c = new THREE.Group(); c.position.set(x, 0.1, z); c.rotation.y = rot; root.add(c); B(c, 2, 0.9, 4, col, 0, 0.75, 0); B(c, 1.8, 0.8, 2, 0xcdeefc, 0, 1.55, -0.2); [-1, 1].forEach(s => [-1.3, 1.3].forEach(zz => C(c, 0.4, 0.4, 0.3, 0x222222, s * 1.0, 0.4, zz, 10).rotation.z = Math.PI / 2)); return c; };
-  car(-5.6, 24, 0, 0xe53935); car(5.6, 33, Math.PI, 0x1e88e5); car(-5.6, 36, 0, 0xfdd835); car(20, 5.4, Math.PI / 2, 0x43a047);
+  car(-5.6, 19, 0, 0xe53935); car(5.6, 30, Math.PI, 0x1e88e5); car(-5.6, 30, 0, 0xfdd835); car(20, 5.4, Math.PI / 2, 0x43a047);
   const bus = new THREE.Group(); root.add(bus); B(bus, 2.6, 2.6, 8, 0xfbc02d, 0, 1.7, 0); B(bus, 2.65, 0.9, 7.4, 0x263238, 0, 2.1, 0); B(bus, 2.65, 0.3, 8.02, 0xe53935, 0, 1.0, 0);
   [-1, 1].forEach(s => [-2.6, 2.6].forEach(z => C(bus, 0.55, 0.55, 0.3, 0x222222, s * 1.25, 0.55, z, 12).rotation.z = Math.PI / 2));
   const bsp = Mo.nameSprite("🚌 마을버스", 4, 1); bsp.position.set(0, 4, 0); bus.add(bsp);

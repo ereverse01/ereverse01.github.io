@@ -4,7 +4,8 @@
 var EreverseExplore = (function () {
 "use strict";
 const coarse = matchMedia("(pointer: coarse)").matches, reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-const HALF = 110, WATER = -0.3, EYE = 1.7, PLOT = 20, TILE = 2.4, GAP = 26, HOME_R = 92, BZ = 14;
+const HALF = 110, WATER = -0.3, EYE = 1.7, PLOT = 20, TILE = 2.4, GAP = 26, HOME_R = 92;
+const BZS = [-18, 14, 42, 66];             // 큰 강의 다리 위치(z)
 const Town = EreverseTown, Mo = EreverseModels, M = Mo.M, part = Mo.part, sm = Mo.sm;
 
 /* ---------- 지형 (모든 기기에서 똑같이 만들어지는 규칙) ---------- */
@@ -28,7 +29,9 @@ function baseH(x, z) {
 const forestness = (x, z) => smooth(0.5, 0.72, fbm(x * 0.018 + 20, z * 0.018 + 5));
 const flowerness = (x, z) => smooth(0.55, 0.7, fbm(x * 0.025 + 40, z * 0.025 + 11));
 let homes = [];                       // {no,nick,seed,x,z,h,count,tiles,mine}
-let DECK = 1.0;
+const decks = [];                     // {z, x, y, group}
+/* 친구 집터와 겹치는 다리는 놓지 않는다 */
+const bridgeOpen = d => !homes.some(p => Math.abs(p.x - d.x) < 15 + PLOT / 2 && Math.abs(p.z - d.z) < 2.4 + PLOT / 2);
 function plotBlend(x, z, h) {
   for (let i = 0; i < homes.length; i++) {
     const p = homes[i], dx = Math.abs(x - p.x), dz = Math.abs(z - p.z), m = Math.max(dx, dz);
@@ -40,8 +43,11 @@ function plotBlend(x, z, h) {
 function H(x, z) { return plotBlend(x, z, baseH(x, z)); }
 function walkH(x, z) {
   let h = H(x, z); const dk = Town.deckAt(x, z); if (dk) h = h + (Math.max(h, dk.y) - h) * dk.k;
-  const dz = Math.abs(z - BZ);
-  if (dz < 2.4) { const k = (1 - smooth(11, 15, Math.abs(x - rc(BZ)))) * (1 - smooth(1.8, 2.4, dz)); if (k > 0) return h + (Math.max(h, DECK) - h) * k; }
+  for (const d of decks) {
+    const dz = Math.abs(z - d.z);
+    if (dz >= 2.4 || !bridgeOpen(d)) continue;
+    const k = (1 - smooth(11, 15, Math.abs(x - d.x))) * (1 - smooth(1.8, 2.4, dz)); if (k > 0) return h + (Math.max(h, d.y) - h) * k;
+  }
   return h;
 }
 function placeCheck(x, z, others, meNo) {
@@ -51,7 +57,7 @@ function placeCheck(x, z, others, meNo) {
   for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const h = baseH(x + i * 8, z + j * 8); lo = Math.min(lo, h); hi = Math.max(hi, h); }
   if (lo < WATER + 0.7) return { ok: false, why: "물가라 집을 지을 수 없어요." };
   if (hi - lo > 2.4 || hi > 12) return { ok: false, why: "비탈이 심해서 집을 지을 수 없어요." };
-  if (Math.abs(z - BZ) < 14 && Math.abs(x - rc(BZ)) < 22) return { ok: false, why: "다리 근처는 비워 둬요." };
+  if (BZS.some(b => Math.abs(z - b) < 12 && Math.abs(x - rc(b)) < 22)) return { ok: false, why: "다리 근처는 비워 둬요." };
   for (const o of others) if (o.no !== meNo && Math.hypot(o.x - x, o.z - z) < GAP) return { ok: false, why: o.nick + "의 집과 너무 가까워요." };
   return { ok: true, why: "집을 지을 수 있는 평평한 땅이에요!" };
 }
@@ -132,13 +138,16 @@ function build() {
   updaters.push(t => { waterTex.offset.x = t * 0.004; waterTex.offset.y = t * 0.0025; });
 
   /* 다리 */
-  const bx = rc(BZ); DECK = Math.max((baseH(bx - 16, BZ) + baseH(bx + 16, BZ)) / 2 + 0.25, WATER + 1.0);
-  const br = new THREE.Group(); br.position.set(bx, DECK, BZ);
   const wood = M(0xb98a52), dark = M(0x7a5230);
-  br.add(mesh(new THREE.BoxGeometry(30, 0.3, 4.8), wood, 0, -0.15, 0));
-  [-2.3, 2.3].forEach(z => { br.add(mesh(new THREE.BoxGeometry(30, 0.15, 0.2), dark, 0, 1.0, z)); for (let i = -14; i <= 14; i += 2) br.add(mesh(new THREE.BoxGeometry(0.25, 1.1, 0.25), dark, i, 0.5, z)); });
-  for (let i = -14; i <= 14; i += 1.2) br.add(mesh(new THREE.BoxGeometry(0.1, 0.02, 4.7), dark, i, 0.02, 0));
-  scene.add(br);
+  decks.length = 0;
+  BZS.forEach(bz => {
+    const bx = rc(bz), y = Math.max((baseH(bx - 16, bz) + baseH(bx + 16, bz)) / 2 + 0.25, WATER + 1.0);
+    const br = new THREE.Group(); br.position.set(bx, y, bz);
+    br.add(mesh(new THREE.BoxGeometry(30, 0.3, 4.8), wood, 0, -0.15, 0));
+    [-2.3, 2.3].forEach(z => { br.add(mesh(new THREE.BoxGeometry(30, 0.15, 0.2), dark, 0, 1.0, z)); for (let i = -14; i <= 14; i += 2) br.add(mesh(new THREE.BoxGeometry(0.25, 1.1, 0.25), dark, i, 0.5, z)); });
+    for (let i = -14; i <= 14; i += 1.2) br.add(mesh(new THREE.BoxGeometry(0.1, 0.02, 4.7), dark, i, 0.02, 0));
+    scene.add(br); decks.push({ x: bx, z: bz, y: y, group: br });
+  });
 
   town = Town.build(THREE, Mo, scene, { coarse }); updaters.push(t => town.update(t));
 
@@ -212,7 +221,7 @@ function scenery() {
   const pines = [0x2f7d4f, 0x3a8f5a, 0x246b45, 0x4a9a5a], rounds = [0x5aae4a, 0x78c257, 0xe8a23a, 0xf08fb0, 0xf4a5c0, 0x4f9d4a], flowers = [0xff7aa8, 0xffd23d, 0xffffff, 0xb58cff, 0xff6a5a];
   const blocked = (x, z) => {
     for (const h of homes) if (Math.abs(x - h.x) < PLOT / 2 + 4 && Math.abs(z - h.z) < PLOT / 2 + 4) return true;
-    if (Math.abs(z - BZ) < 10 && Math.abs(x - rc(BZ)) < 22) return true;
+    if (BZS.some(b => Math.abs(z - b) < 6 && Math.abs(x - rc(b)) < 22)) return true;
     if (Town.inTown(x, z, 50)) return true;
     return false;
   };
@@ -240,6 +249,7 @@ function scenery() {
 function buildHomes() {
   if (homesGroup) { scene.remove(homesGroup); Mo.dispose(homesGroup); }
   homesGroup = new THREE.Group(); scene.add(homesGroup);
+  decks.forEach(d => { d.group.visible = bridgeOpen(d); });
   const box = (w, h, d) => Mo.sg("xb" + w + h + d, () => new THREE.BoxGeometry(w, h, d));
   homes.forEach(hm => {
     const g = new THREE.Group(); g.position.set(hm.x, hm.h, hm.z); g.userData.no = hm.no;
@@ -416,7 +426,7 @@ function mapDraw() {
   c.drawImage(mm.bmp, ox - HALF * k, oz - HALF * k, HALF * 2 * k, HALF * 2 * k);
   const X = x => ox + x * k, Z = z => oz + z * k;
   /* 다리 */
-  c.fillStyle = "#b98a52"; c.fillRect(X(rc(BZ) - 15), Z(BZ - 2.4), 30 * k, 4.8 * k);
+  c.fillStyle = "#b98a52"; decks.filter(bridgeOpen).forEach(d => c.fillRect(X(d.x - 15), Z(d.z - 2.4), 30 * k, 4.8 * k));
   /* 광장 마을 */
   { const tx = Town.TX, tz = Town.TZ, R = (r, col) => { c.fillStyle = col; c.fillRect(X(tx + r[0]), Z(tz + r[1]), (r[2] - r[0]) * k, (r[3] - r[1]) * k); };
     Town.ZONES.forEach(zn => R(zn.r, zn.c)); Town.ROADS.forEach(r => { const ns = r[2] - r[0] < 20; R(ns ? [r[0] - 3, r[1], r[2] + 3, r[3]] : [r[0], r[1] - 3, r[2], r[3] + 3], "#e1dccd"); });
