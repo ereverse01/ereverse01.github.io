@@ -274,9 +274,10 @@ function askLogin() {
     <ol style="padding-left:20px;line-height:1.8">
       <li>아래 <b>드롭박스 연결</b>을 눌러요</li>
       <li>드롭박스 화면에서 <b>Google로 계속하기</b>를 누르면 구글 계정으로 바로 가입·로그인돼요 (학교 계정이 막히면 개인 Gmail)</li>
+      <li>"이 앱을 연결하기 전에…" 경고가 나오면 <b>계속</b>을 눌러요</li>
       <li>별메모장이 드롭박스를 쓰도록 <b>허용</b>해요</li>
     </ol>
-    <p style="font-size:13px;color:var(--muted)">별메모장은 드롭박스의 앱 전용 폴더만 쓰고, 다른 파일은 볼 수 없어요.</p>
+    <p style="font-size:13px;color:var(--muted)">💡 그 경고는 안심하셔도 돼요. 개인이 만든 앱이라 드롭박스가 아직 정식 심사를 하지 않아서 뜨는 안내예요. 별메모장은 내 드롭박스의 <b>앱 → StarMemo-ereverse</b> 폴더만 쓰고, 다른 파일은 볼 수 없어요. 메모는 만든 사람에게 전달되지 않고 내 드롭박스에만 저장돼요.</p>
     <div class="btns"><button class="btn primary" id="lgDropbox" style="width:100%">드롭박스 연결</button></div>
     <div class="btns" style="margin-top:14px"><button class="btn" id="lgLocal" style="border:0;color:var(--muted)">로그인 없이 이 기기에서만 쓰기</button></div></div>`);
   $('#lgDropbox', back).onclick = () => startLogin().catch(e => toast(e.message));
