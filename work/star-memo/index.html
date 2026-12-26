@@ -148,7 +148,7 @@ body.tb-off #toolbar{display:none}
 #empty .big{font-size:44px}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:34px;padding:0 14px;border-radius:7px;font-size:14px;font-weight:500;background:var(--hover);border:1px solid var(--border)}
 .btn:hover{background:var(--active)}
-.btn.primary{background:var(--accent);color:#fff;border-color:transparent}
+.btn.primary{background:var(--accent);color:var(--on-accent,#fff);border-color:transparent}
 .btn.primary:hover{filter:brightness(1.07)}
 .btn.danger{color:var(--danger)}
 
@@ -244,7 +244,7 @@ body.tb-off #toolbar{display:none}
 .btns{display:flex;flex-wrap:wrap;gap:8px}
 .seg{display:flex;gap:4px;flex-wrap:wrap}
 .seg button{height:32px;padding:0 12px;border-radius:7px;border:1px solid var(--border);font-size:13px}
-.seg button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.seg button.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent,#fff)}
 .trow{display:flex;align-items:center;gap:8px;padding:7px 6px;border-radius:6px;font-size:14px}
 .trow:hover{background:var(--hover)}
 .trow .tt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -309,9 +309,39 @@ body.tb-off #toolbar{display:none}
 :root[data-skin="mint"]{--bg:#f2fbf6;--side:#e1f4ea;--border:#c9e8d8;--accent:#1f8a64;--accent-bg:rgba(31,138,100,.14);--callout:#def2e8;--pop:#f9fefb}
 :root[data-skin="lavender"]{--bg:#f8f6fe;--side:#eeeafc;--border:#ddd5f5;--accent:#7256c4;--accent-bg:rgba(114,86,196,.14);--callout:#ede8fc;--pop:#fcfbff}
 :root[data-skin="gray"]{--bg:#f4f4f5;--side:#e9e9eb;--border:#d8d8dc;--accent:#52525b;--accent-bg:rgba(82,82,91,.14);--callout:#e8e8ea;--pop:#fafafa}
-.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
-.skin{width:34px;height:34px;border-radius:50%;border:1px solid rgba(128,128,128,.4)}
-.skin.on{outline:3px solid var(--accent);outline-offset:2px}
+
+/* ================= 파스텔 · 진한 색 · 종이 · 그라데이션 스킨 ================= */
+:root[data-skin="peach"]{--bg:#fff6f1;--side:#ffe9dd;--border:#f6d6c5;--accent:#c4532d;--accent-bg:rgba(196,83,45,.15);--callout:#fde5d8;--pop:#fffaf7}
+:root[data-skin="lemon"]{--bg:#fffdf0;--side:#fbf2bf;--border:#eee09a;--accent:#8a6d05;--accent-bg:rgba(138,109,5,.15);--callout:#faf0b8;--pop:#fffef8}
+:root[data-skin="sage"]{--bg:#f6f8f3;--side:#e7ede0;--border:#d5ddca;--accent:#566f41;--accent-bg:rgba(86,111,65,.15);--callout:#e6ecdd;--pop:#fbfcf9}
+:root[data-skin="cocoa"]{--bg:#f9f4ef;--side:#eadfd5;--border:#dccbbd;--accent:#85573a;--accent-bg:rgba(133,87,58,.15);--callout:#eee3d8;--pop:#fdfaf7}
+:root[data-skin="starnight"]{--bg:#161a33;--side:#1f2445;--border:#31385f;--text:#e8e9f5;--muted:#a3a8c8;--faint:#747a9e;--accent:#ffd75e;--accent-bg:rgba(255,215,94,.2);--callout:#232949;--pop:#222748;--on-accent:#1b1b1b}
+:root[data-skin="plum"]{--bg:#1d1729;--side:#282038;--border:#3b3150;--text:#ece6f6;--muted:#ac9fc2;--faint:#7c708f;--accent:#b89cff;--accent-bg:rgba(184,156,255,.2);--callout:#2b223d;--pop:#2a2240;--on-accent:#1b1b1b}
+:root[data-skin="forest"]{--bg:#14201b;--side:#1b2b24;--border:#2b4036;--text:#e2eee7;--muted:#97afa2;--faint:#6a8276;--accent:#6fcf97;--accent-bg:rgba(111,207,151,.2);--callout:#1f322a;--pop:#1e2f27;--on-accent:#1b1b1b}
+:root[data-skin="chalk"]{--bg:#24392f;--side:#1d2f27;--border:#3d584b;--text:#f1f4ec;--muted:#b4c5ba;--faint:#86998d;--accent:#ffe28a;--accent-bg:rgba(255,226,138,.2);--callout:#2d463a;--pop:#2b4337;--on-accent:#1b1b1b}
+:root[data-skin="lined"]{--bg:#fffef9;--side:#f2efe4;--border:#e3ded0;--accent:#2f66ab;--accent-bg:rgba(47,102,171,.15);--callout:#f1eee3;--pop:#ffffff;--paper:#d3e0f1}
+:root[data-skin="grid"]{--bg:#fdfdfb;--side:#eef1ec;--border:#dbe2d9;--accent:#26705f;--accent-bg:rgba(38,112,95,.15);--callout:#eaefe8;--pop:#ffffff;--paper:#dfe8e3}
+:root[data-skin="dots"]{--bg:#fffdf8;--side:#f3eee3;--border:#e5ddcc;--accent:#9c4f2b;--accent-bg:rgba(156,79,43,.15);--callout:#f1ebde;--pop:#ffffff;--paper:#cdbfa6}
+:root[data-skin="kraft"]{--bg:#e9d8b8;--side:#dcc69f;--border:#c9b083;--accent:#6f4218;--accent-bg:rgba(111,66,24,.15);--callout:#dfcba4;--pop:#f2e6cc;--text:#3d2f1c;--muted:#66543a;--faint:#7f6c4f}
+:root[data-skin="blossom"]{--bg:#fbf0f9;--side:#ffdcea;--border:#f4c6da;--accent:#c2356a;--accent-bg:rgba(194,53,106,.15);--callout:#fbe0ee;--pop:#fff8fc}
+:root[data-skin="sunset"]{--bg:#fff0e6;--side:#ffdcc7;--border:#f5c6ab;--accent:#bd4526;--accent-bg:rgba(189,69,38,.15);--callout:#ffe3d2;--pop:#fff9f5}
+:root[data-skin="ocean"]{--bg:#eaf8fb;--side:#d5eefb;--border:#bbdcee;--accent:#0d6e92;--accent-bg:rgba(13,110,146,.15);--callout:#d9eff6;--pop:#f8fdff}
+:root[data-skin="aurora"]{--bg:#1d2b42;--side:#232a4a;--border:#38466a;--text:#eef0ff;--muted:#a9b4d6;--faint:#7b86a8;--accent:#7ee8c8;--accent-bg:rgba(126,232,200,.2);--callout:#283556;--pop:#27335a;--on-accent:#1b1b1b}
+/* 종이 무늬: 글과 함께 스크롤 */
+:root[data-skin="lined"] #scroller{background-image:repeating-linear-gradient(transparent 0 calc(var(--fs)*1.7 - 1px),var(--paper) calc(var(--fs)*1.7 - 1px) calc(var(--fs)*1.7));background-attachment:local}
+:root[data-skin="grid"] #scroller{background-image:linear-gradient(var(--paper) 1px,transparent 1px),linear-gradient(90deg,var(--paper) 1px,transparent 1px);background-size:20px 20px;background-attachment:local}
+:root[data-skin="dots"] #scroller{background-image:radial-gradient(var(--paper) 1.2px,transparent 1.4px);background-size:18px 18px;background-attachment:local}
+:root[data-skin="blossom"] #main{background:linear-gradient(160deg,#fff0f6,#f2e8ff)}
+:root[data-skin="sunset"] #main{background:linear-gradient(160deg,#fff4dc,#ffe0e6)}
+:root[data-skin="ocean"] #main{background:linear-gradient(160deg,#e6fbf5,#dfedff)}
+:root[data-skin="aurora"] #main{background:linear-gradient(160deg,#1c2142,#1d3b44 55%,#322452)}
+/* 밝은 강조색을 쓰는 어두운 스킨은 체크 표시를 어둡게 */
+:root:is([data-skin="starnight"],[data-skin="plum"],[data-skin="forest"],[data-skin="chalk"],[data-skin="aurora"]) #editor ul.todo>li[data-checked]::before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='%231b1b1b' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent,#fff)}
+.skin{width:56px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;line-height:1.3;color:var(--muted)}
+.skin i{width:34px;height:34px;border-radius:50%;border:1px solid rgba(128,128,128,.4)}
+.skin.on{color:var(--text);font-weight:700}
+.skin.on i{outline:3px solid var(--accent);outline-offset:2px}
 </style>
 </head>
 <body>
@@ -2254,7 +2284,7 @@ function openSettings() {
       : `<div class="btns"><button class="btn primary" id="sLogin">로그인하고 동기화</button></div><p>지금은 이 기기에만 저장돼요.</p>`}
     </div>
     <div class="set-sec"><h4>🎨 화면</h4>
-      <div class="field">스킨<div id="sSkin" style="display:flex;flex-wrap:wrap;gap:10px;padding:6px 2px">${SKINS.map(([v, l, c]) => `<button class="skin${cfg.skin === v ? ' on' : ''}" data-v="${v}" title="${l}" aria-label="${l}" style="background:${c}"></button>`).join('')}</div></div>
+      <div class="field">스킨<div id="sSkin" style="display:flex;flex-wrap:wrap;gap:10px;padding:6px 2px">${SKINS.map(([v, l, c]) => `<button class="skin${cfg.skin === v ? ' on' : ''}" data-v="${v}" title="${l}" aria-label="${l}"><i style="background:${c}"></i><span>${l}</span></button>`).join('')}</div></div>
       <div class="field">기본 글꼴 (모든 페이지)<div class="seg" id="sFont">${FONTS.slice(0, 10).map(([l, f]) => `<button data-v="${f}" class="${(cfg.font || '') === f ? 'on' : ''}" style="font-family:${f ? `'${f}'` : 'inherit'}">${l}</button>`).join('')}</div></div>
       <div class="field">글자 크기<div class="seg" id="sFs">${[[15, '작게'], [16, '보통'], [18, '크게'], [20, '아주 크게']].map(([v, l]) => `<button data-v="${v}" class="${cfg.fs === v ? 'on' : ''}">${l}</button>`).join('')}</div></div>
     </div>
@@ -2293,10 +2323,15 @@ function openSettings() {
   $('#sExport', back).onclick = exportBackup;
   $('#sImport', back).onclick = () => $('#fileImport').click();
 }
-const SKINS = [['white', '흰색', '#ffffff'], ['cream', '크림', '#f6eedb'], ['pink', '연분홍', '#fbd5e1'], ['sky', '하늘', '#cfe6fb'], ['mint', '민트', '#cdeedd'], ['lavender', '라벤더', '#ddd4fa'], ['gray', '회색', '#d4d4d8'], ['dark', '어둡게', '#202020']];
+const SKINS = [['white', '흰색', '#ffffff'], ['cream', '크림', '#f6eedb'], ['pink', '연분홍', '#fbd5e1'], ['sky', '하늘', '#cfe6fb'], ['mint', '민트', '#cdeedd'], ['lavender', '라벤더', '#ddd4fa'], ['gray', '회색', '#d4d4d8'], ['dark', '어둡게', '#202020'],
+  ['peach', '복숭아', '#ffd9c7'], ['lemon', '레몬', '#f8ea8c'], ['sage', '세이지', '#cbd8bc'], ['cocoa', '코코아', '#cfb6a2'],
+  ['starnight', '별밤', 'linear-gradient(135deg,#1f2445 60%,#ffd75e 60%)'], ['plum', '밤보라', 'linear-gradient(135deg,#282038 60%,#b89cff 60%)'], ['forest', '깊은 숲', 'linear-gradient(135deg,#1b2b24 60%,#6fcf97 60%)'], ['chalk', '칠판', 'linear-gradient(135deg,#24392f 60%,#ffe28a 60%)'],
+  ['lined', '줄노트', 'repeating-linear-gradient(#fffef9 0 7px,#9db8de 7px 8px)'], ['grid', '모눈', 'linear-gradient(#b9cbc2 1px,transparent 1px) 0 0/8px 8px,linear-gradient(90deg,#b9cbc2 1px,transparent 1px) 0 0/8px 8px,#fdfdfb'], ['dots', '도트', 'radial-gradient(#a8936f 1.3px,transparent 1.5px) 0 0/8px 8px,#fffdf8'], ['kraft', '크라프트', '#d3b98a'],
+  ['blossom', '벚꽃', 'linear-gradient(135deg,#ffc4dc,#dccbff)'], ['sunset', '노을', 'linear-gradient(135deg,#ffdf94,#ffa3b5)'], ['ocean', '바다', 'linear-gradient(135deg,#a8ecd8,#a9ccff)'], ['aurora', '오로라', 'linear-gradient(135deg,#1c2142,#2a7d72 55%,#553a85)']];
+const DARK_SKINS = ['dark', 'starnight', 'plum', 'forest', 'chalk', 'aurora'];
 function applyTheme() {
   const d = document.documentElement;
-  d.dataset.skin = cfg.skin; d.dataset.theme = cfg.skin === 'dark' ? 'dark' : 'light';
+  d.dataset.skin = cfg.skin; d.dataset.theme = DARK_SKINS.includes(cfg.skin) ? 'dark' : 'light';
   d.style.setProperty('--fs', cfg.fs + 'px');
   if (cfg.font) d.style.setProperty('--font', fontCSS(cfg.font)); else d.style.removeProperty('--font');
   $('meta[name="theme-color"]').content = getComputedStyle(d).getPropertyValue('--side').trim();
