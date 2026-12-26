@@ -4,7 +4,7 @@
 var EreverseExplore = (function () {
 "use strict";
 const coarse = matchMedia("(pointer: coarse)").matches, reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-const HALF = 110, WATER = -0.3, EYE = 1.7, PLOT = 20, TILE = 2.4, GAP = 26, HOME_R = 92;
+const HALF = 110, WATER = -0.3, EYE = 1.7, PLOT = 10, TILE = 1.2, GAP = 12, HOME_R = 92;
 const BZS = [-18, 14, 42, 66];             // 큰 강의 다리 위치(z)
 const Town = EreverseTown, Mo = EreverseModels, M = Mo.M, part = Mo.part, sm = Mo.sm;
 
@@ -54,7 +54,7 @@ function placeCheck(x, z, others, meNo) {
   if (Math.hypot(x - Town.TX, z - Town.TZ) < Town.HOME_KEEP) return { ok: false, why: "광장 마을 안에는 집을 지을 수 없어요. 들판에서 골라 주세요." };
   if (Math.hypot(x, z) > HOME_R) return { ok: false, why: "개척지 가장자리에는 집을 지을 수 없어요." };
   let lo = 1e9, hi = -1e9;
-  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const h = baseH(x + i * 8, z + j * 8); lo = Math.min(lo, h); hi = Math.max(hi, h); }
+  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const h = baseH(x + i * 4, z + j * 4); lo = Math.min(lo, h); hi = Math.max(hi, h); }
   if (lo < WATER + 0.7) return { ok: false, why: "물가라 집을 지을 수 없어요." };
   if (hi - lo > 2.4 || hi > 12) return { ok: false, why: "비탈이 심해서 집을 지을 수 없어요." };
   if (BZS.some(b => Math.abs(z - b) < 12 && Math.abs(x - rc(b)) < 22)) return { ok: false, why: "다리 근처는 비워 둬요." };
@@ -270,12 +270,13 @@ function buildHomes() {
       const tm = Mo.tileModel(hm.tiles[k], Mo.h32(hm.seed + k) % 97); tm.position.set((+m[2] - 3.5) * TILE, 0.05, (+m[1] - 3.5) * TILE); tm.scale.set(TILE * 0.9, TILE * 1.5, TILE * 0.9);
       tm.traverse(o => { if (o.isMesh) { o.castShadow = !coarse; } }); g.add(tm);
     });
-    if (!keysT.length) {
-      const st = Mo.tileModel("house", Mo.h32(hm.seed) % 97); st.scale.set(4, 4.6, 4); st.position.set(0, 0.05, -1); g.add(st);
-      [[-5, 3], [5, 3.5], [-6, -4]].forEach(p => { const t = Mo.tileModel("garden", Mo.h32(hm.seed + p[0]) % 97); t.scale.set(3, 3.4, 3); t.position.set(p[0], 0.05, p[1]); g.add(t); });
+    if (hm.wall) { const hs = EreverseHouse.model(hm.wall); hs.scale.set(5.5, 5.5, 5.5); hs.position.set(0, 0.05, -1); g.add(hs); }
+    else if (!keysT.length) {
+      const st = Mo.tileModel("house", Mo.h32(hm.seed) % 97); st.scale.set(3, 3.4, 3); st.position.set(0, 0.05, -1); g.add(st);
+      [[-3, 2], [3, 2.2], [-3.4, -2.6]].forEach(p => { const t = Mo.tileModel("garden", Mo.h32(hm.seed + p[0]) % 97); t.scale.set(1.8, 2, 1.8); t.position.set(p[0], 0.05, p[1]); g.add(t); });
     }
-    part(g, Mo.sg("fpole", () => new THREE.CylinderGeometry(0.1, 0.1, 7, 6)), sm("fpole", 0xdddddd), -PLOT / 2 + 1.4, 3.5, PLOT / 2 - 1.4);
-    part(g, box(2.2, 1.3, 0.1), sm("flg" + accent, accent), -PLOT / 2 + 2.6, 6.2, PLOT / 2 - 1.4);
+    part(g, Mo.sg("fpole", () => new THREE.CylinderGeometry(0.06, 0.06, 3.6, 6)), sm("fpole", 0xdddddd), -PLOT / 2 + 0.8, 1.8, PLOT / 2 - 0.8);
+    part(g, box(1.1, 0.65, 0.06), sm("flg" + accent, accent), -PLOT / 2 + 1.4, 3.2, PLOT / 2 - 0.8);
     const sp = Mo.nameSprite((hm.mine ? "⭐ " : "") + hm.nick, 9, 2.25); sp.position.set(0, 10.5, 0); g.add(sp);
     if (hm.mine) {
       const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 70, 10, 1, true), new THREE.MeshBasicMaterial({ color: 0xffd54a, transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending, depthWrite: false })); beam.position.y = 35; g.add(beam);
@@ -610,7 +611,7 @@ function frame(now) {
 }
 
 function applyHomes(list) {
-  homes = list.map(h => ({ no: h.no, nick: h.nick, seed: h.seed || h.nick, x: h.x, z: h.z, h: baseH(h.x, h.z), count: h.count || 0, tiles: h.tiles || {}, mine: !!h.mine }));
+  homes = list.map(h => ({ no: h.no, nick: h.nick, seed: h.seed || h.nick, wall: h.wall || "", x: h.x, z: h.z, h: baseH(h.x, h.z), count: h.count || 0, tiles: h.tiles || {}, mine: !!h.mine }));
 }
 function refreshWorld() { if (!built) return; applyPlots(); scenery(); buildHomes(); updateMark(); renderCard(); mapDirty = true; }
 

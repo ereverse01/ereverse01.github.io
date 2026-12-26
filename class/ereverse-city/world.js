@@ -468,6 +468,11 @@ function rebuildCity() {
       part(g, slab, sm("slabE", 0x6f8f64), 0, 0.03, 0);
       part(g, flagPole, sm("fpm", 0xe9e4d6), 0.3, 0.2, 0.3);
       part(g, flagTri, sm("ftm", 0xc9cde6), 0.34, 0.32, 0.3);
+    } else if (c.wall) {
+      part(g, rim, sm("rim", accent), 0, 0.02, 0);
+      part(g, slab, sm("slabO", 0x4fb865), 0, 0.05, 0);
+      const hs = EreverseHouse.model(c.wall); hs.scale.setScalar(0.75); hs.position.set(0, 0.08, 0); g.add(hs);
+      const sp = nameSprite(c.nick); sp.position.set(0, 0.7, 0.6); g.add(sp);
     } else if (c.tiles) {
       part(g, rim, sm("rim", accent), 0, 0.02, 0);
       part(g, slab, sm("slabO", 0x4fb865), 0, 0.05, 0);
@@ -644,7 +649,7 @@ window.EreverseWorld = {
     return true;
   },
   setCitizens(list) {
-    const s = JSON.stringify(list.map(c => [c.no, c.nick, c.seed, c.opened, c.count, c.tiles || null]));
+    const s = JSON.stringify(list.map(c => [c.no, c.nick, c.seed, c.opened, c.count, c.tiles || null, c.wall || null]));
     citizens = list; if (s === sig) return; sig = s; rebuildCity();
   },
   start() { if (!built || running) return; running = true; if (pausedAt && pauseShift) pauseShift(performance.now() - pausedAt); pausedAt = 0; resize(); raf = requestAnimationFrame(frame); },
