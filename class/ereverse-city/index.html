@@ -560,7 +560,7 @@ function growth(id){
   const lv=1+steps.filter(x=>have>=x*n).length;
   return {lv:lv,have:have,need:lv<4?Math.ceil(steps[lv-1]*n):0,prev:lv>1?Math.ceil(steps[lv-2]*n):0};
 }
-const ERA=['개척 시대','마을 시대','도시 시대','빛의 문명'];
+const ERA=['마을 시대','도시 시대','왕국 시대','빛의 문명'];
 function growthHTML(id){
   const g=growth(id), pct=g.need?Math.min(100,Math.round((g.have-g.prev)/(g.need-g.prev)*100)):100;
   return '<div class="card"><div class="row"><b class="grow">'+ERA[g.lv-1]+' · Lv.'+g.lv+'</b><span class="muted small">'+(g.need?'다음 발전까지 활동 '+(g.need-g.have)+'번 남음':'최고 단계!')+'</span></div><div class="bar"><i style="width:'+pct+'%"></i></div></div>';
