@@ -107,6 +107,13 @@ function glowTex() {
   const g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, "rgba(255,250,220,1)"); g.addColorStop(0.18, "rgba(255,240,190,.9)"); g.addColorStop(1, "rgba(255,230,160,0)");
   x.fillStyle = g; x.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(cv);
 }
+/* 잔디·흙의 잔결: 색은 지형이 정하고, 이 무늬는 밝기만 조금씩 흔든다 */
+function grainTex(repeat) {
+  const cv = document.createElement("canvas"); cv.width = cv.height = 256; const x = cv.getContext("2d"), r = rng(99);
+  x.fillStyle = "#f4f4f4"; x.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 5200; i++) { const v = 200 + Math.floor(r() * 56); x.strokeStyle = "rgb(" + v + "," + v + "," + v + ")"; x.lineWidth = 1 + r(); const a = r() * 256, b = r() * 256; x.beginPath(); x.moveTo(a, b); x.lineTo(a + (r() - 0.5) * 3, b - 2 - r() * 5); x.stroke(); }
+  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(repeat, repeat); t.anisotropy = 8; return t;
+}
 function waterTexture() {
   const cv = document.createElement("canvas"); cv.width = cv.height = 256; const x = cv.getContext("2d");
   x.fillStyle = "#3aa7d9"; x.fillRect(0, 0, 256, 256); x.lineCap = "round";
@@ -121,7 +128,7 @@ function build() {
   scene.add(sky); updaters.push(() => sky.position.set(px, 0, pz));
   scene.add(new THREE.HemisphereLight(0xdcecff, 0x6b8a4a, 0.85));
   sunLight = new THREE.DirectionalLight(0xfff0d0, 1.05); sunLight.position.set(60, 90, -50);
-  if (!coarse) { sunLight.castShadow = true; sunLight.shadow.mapSize.set(1024, 1024); Object.assign(sunLight.shadow.camera, { left: -50, right: 50, top: 50, bottom: -50, near: 1, far: 260 }); }
+  const sm0 = coarse ? 1024 : 2048; sunLight.castShadow = true; sunLight.shadow.mapSize.set(sm0, sm0); sunLight.shadow.bias = -0.0006; sunLight.shadow.radius = 3; Object.assign(sunLight.shadow.camera, { left: -42, right: 42, top: 42, bottom: -42, near: 1, far: 260 });
   scene.add(sunLight); scene.add(sunLight.target);
   const sun = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), transparent: true, fog: false, depthWrite: false })); sun.scale.set(110, 110, 1); scene.add(sun);
   updaters.push(() => { sun.position.set(px + 260, 330, pz - 220); });
@@ -129,7 +136,7 @@ function build() {
   tgeo = new THREE.PlaneGeometry(HALF * 2, HALF * 2, coarse ? 150 : 220, coarse ? 150 : 220); tgeo.rotateX(-Math.PI / 2);
   const n = tgeo.attributes.position.count; baseCol = new Float32Array(n * 3); baseY = new Float32Array(n);
   tgeo.setAttribute("color", new THREE.BufferAttribute(new Float32Array(n * 3), 3));
-  terrain = new THREE.Mesh(tgeo, new THREE.MeshLambertMaterial({ vertexColors: true })); terrain.receiveShadow = true; scene.add(terrain);
+  terrain = new THREE.Mesh(tgeo, new THREE.MeshLambertMaterial({ vertexColors: true, map: grainTex(70) })); terrain.receiveShadow = true; scene.add(terrain);
   computeBase(); applyPlots();
 
   waterTex = waterTexture();
@@ -149,7 +156,7 @@ function build() {
     scene.add(br); decks.push({ x: bx, z: bz, y: y, group: br });
   });
 
-  town = Town.build(THREE, Mo, scene, { coarse }); updaters.push(t => town.update(t));
+  town = Town.build(THREE, Mo, scene, { coarse: false }); updaters.push(t => town.update(t));
 
   /* 구름 */
   const cm = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0.92, fog: false }), clouds = [], r = rng(5);
@@ -210,10 +217,10 @@ function applyPlots() {
 function scenery() {
   if (!sceneryMeshes) {
     const mk = (geo, n, col) => { const m = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial(col == null ? { color: 0xffffff } : { color: col }), n); m.castShadow = !coarse; m.frustumCulled = false; scene.add(m); return m; };
-    const tr = (r0, r1, h, y) => new THREE.CylinderGeometry(r0, r1, h, 6).translate(0, y, 0);
+    const tr = (r0, r1, h, y) => new THREE.CylinderGeometry(r0, r1, h, 10).translate(0, y, 0);
     sceneryMeshes = {
-      pineT: mk(tr(0.25, 0.4, 2.2, 1.1), 1100, 0x6b4426), pineC: mk(new THREE.ConeGeometry(2.1, 7.5, 7).translate(0, 5.2, 0), 1100),
-      roundT: mk(tr(0.3, 0.45, 3.2, 1.6), 520, 0x7a4b2a), roundC: mk(new THREE.IcosahedronGeometry(2.5, 1).translate(0, 4.6, 0), 520),
+      pineT: mk(tr(0.25, 0.4, 2.2, 1.1), 1100, 0x6b4426), pineC: mk(new THREE.ConeGeometry(2.1, 7.5, 14).translate(0, 5.2, 0), 1100),
+      roundT: mk(tr(0.3, 0.45, 3.2, 1.6), 520, 0x7a4b2a), roundC: mk(new THREE.IcosahedronGeometry(2.5, 2).translate(0, 4.6, 0), 520),
       rock: mk(new THREE.DodecahedronGeometry(1, 0), 190, 0x9a949c), flower: mk(new THREE.OctahedronGeometry(0.24, 0).translate(0, 0.3, 0), 2800)
     };
   }
@@ -575,9 +582,19 @@ function resize() {
   ui.root.classList.toggle("wide", host.clientWidth / Math.max(1, host.clientHeight) > 1.25);
   renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w / h < 0.9 ? 80 : 70; camera.updateProjectionMatrix(); mapDirty = true;
 }
-let lastCard = 0;
+let lastCard = 0, slowSum = 0, slowN = 0;
+/* 느린 기기에서는 끊기지 않게 해상도를 먼저 낮추고, 그래도 느리면 그림자를 끈다 */
+function adapt(ms) {
+  if (ms <= 0 || ms > 500) return;
+  slowSum += ms; if (++slowN < 90) return;
+  const avg = slowSum / slowN, ratio = renderer.getPixelRatio(); slowSum = slowN = 0;
+  if (avg < 34) return;
+  if (ratio > 1) { renderer.setPixelRatio(Math.max(1, ratio - 0.35)); resize(); }
+  else sunLight.castShadow = false;
+}
 function frame(now) {
   if (!running) return; raf = requestAnimationFrame(frame);
+  adapt(now - (lastT || now));
   const dt = Math.min(0.05, (now - (lastT || now)) / 1000); lastT = now; const t = (now - clock0) / 1000;
   step(dt);
   camera.position.set(px, py, pz); camera.rotation.set(pitch, yaw, 0, "YXZ");
@@ -601,9 +618,9 @@ return {
   mount(el0, o) {
     if (built) return true;
     host = el0; opts = o || {};
-    try { renderer = new THREE.WebGLRenderer({ antialias: !coarse, alpha: false }); } catch (e) { return false; }
-    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, coarse ? 1.5 : 1.75));
-    if (!coarse) { renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; }
+    try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false }); } catch (e) { return false; }
+    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+    renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.domElement.setAttribute("aria-label", "개척지 1인칭 탐험 화면");
     makeDom(); ui.view.insertBefore(renderer.domElement, ui.view.firstChild);
     build(); built = true; wireView(); mapInit(); mm.k = mapMinK() * 1.4;

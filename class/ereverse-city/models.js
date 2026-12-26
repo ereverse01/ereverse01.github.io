@@ -67,11 +67,11 @@ function tileModel(type, v) {
   return g;
 }
 function nameSprite(text, w, h) {
-  const cv = document.createElement("canvas"); cv.width = 256; cv.height = 64;
-  const x = cv.getContext("2d");
+  const cv = document.createElement("canvas"); cv.width = 512; cv.height = 128;
+  const x = cv.getContext("2d"); x.scale(2, 2);   // 글자가 또렷하게 보이도록 두 배로 그린다
   x.fillStyle = "rgba(10,14,40,.72)"; x.beginPath(); if (x.roundRect) x.roundRect(4, 8, 248, 48, 24); else x.rect(4, 8, 248, 48); x.fill();
   x.font = "700 28px 'Jua','Noto Sans KR',sans-serif"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillStyle = "#fff4c2"; x.fillText(text, 128, 33);
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false }));
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: Object.assign(new THREE.CanvasTexture(cv), { anisotropy: 4 }), transparent: true, depthWrite: false }));
   sp.scale.set(w || 0.95, h || 0.24, 1); return sp;
 }
 

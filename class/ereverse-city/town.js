@@ -75,6 +75,41 @@ function blocked(wx, wz) {
 const ROADS = [[-4, -30, 4, 40], [-40, -4, 40, 4]].map(r => [r[0], r[1], r[2], r[3]]);
 const ZONES = [{ c: "#e9dcbf", r: [-13, -13, 13, 13] }, { c: "#a6e08a", r: [8, -30, 28, -15] }, { c: "#c98b5e", r: [-38, 30, -18, 39] }, ...[[-19.2, 4, -16.4, 42], [-19.2, 23.2, -4, 26.8], [-19.2, 33.2, -4, 36.8], [4, 23.2, 36, 26.8], [4, 33.2, 18, 36.8]].map(r => ({ c: "#d9a85c", r }))];
 
+/* 마감 손질: 둥근 것은 매끈하게, 벽·길·지붕에는 옅은 질감을 입힌다 */
+function grain(THREE, kind, rx, ry) {
+  const cv = document.createElement("canvas"); cv.width = cv.height = 128; const x = cv.getContext("2d");
+  let a = 7; const r = () => (a = (a * 16807) % 2147483647) / 2147483647;
+  x.fillStyle = "#fafafa"; x.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 1400; i++) { const v = 208 + Math.floor(r() * 48); x.fillStyle = "rgb(" + v + "," + v + "," + v + ")"; x.fillRect(r() * 128, r() * 128, 1 + r() * 2, 1 + r() * 2); }
+  if (kind === "brick") { x.fillStyle = "rgba(0,0,0,.08)"; for (let y = 0; y < 128; y += 16) { x.fillRect(0, y, 128, 1.5); for (let i = (y / 16 % 2) * 16; i < 128; i += 32) x.fillRect(i, y, 1.5, 16); } }
+  if (kind === "tile") { x.fillStyle = "rgba(0,0,0,.16)"; for (let y = 0; y < 128; y += 16) x.fillRect(0, y, 128, 3); }
+  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = 8; return t;
+}
+function refine(THREE, root) {
+  const geos = {}, mats = {};
+  root.traverse(o => {
+    if (!o.isMesh) return;
+    const g = o.geometry, q = g.parameters || {}; let smooth = false;
+    const key = g.uuid;
+    if (g.type === "SphereGeometry") { geos[key] = geos[key] || new THREE.SphereGeometry(q.radius, 24, 18); smooth = true; }
+    else if (g.type === "CylinderGeometry" && q.radialSegments >= 6) { geos[key] = geos[key] || new THREE.CylinderGeometry(q.radiusTop, q.radiusBottom, q.height, Math.max(28, q.radialSegments)); smooth = true; }
+    else if (g.type === "ConeGeometry" && q.radialSegments >= 7) { geos[key] = geos[key] || new THREE.ConeGeometry(q.radius, q.height, 28, 1, q.openEnded); smooth = true; }
+    else if (g.type === "IcosahedronGeometry") { geos[key] = geos[key] || new THREE.IcosahedronGeometry(q.radius, 2); smooth = true; }
+    if (geos[key]) o.geometry = geos[key];
+    let kind = null, rx = 1, ry = 1;
+    if (g.type === "BoxGeometry") {
+      if (q.height <= 0.2 && q.width > 3 && q.depth > 3) { kind = "plain"; rx = Math.round(q.width / 4); ry = Math.round(q.depth / 4); }
+      else if (q.height >= 4 && q.width >= 5) { kind = "brick"; rx = Math.round(q.width / 3); ry = Math.round(q.height / 3); }
+    } else if (g.type === "CylinderGeometry" && q.radialSegments === 3) { kind = "tile"; rx = 4; ry = 3; }
+    const m = o.material;
+    if (!smooth && !kind) return;
+    if (!m || m.transparent || m.map) return;
+    const mk = m.uuid + "|" + smooth + "|" + kind + "|" + rx + "|" + ry;
+    if (!mats[mk]) { const c = m.clone(); if (smooth) c.flatShading = false; if (kind) c.map = grain(THREE, kind, Math.max(1, rx), Math.max(1, ry)); mats[mk] = c; }
+    o.material = mats[mk];
+  });
+}
+
 /* ---------- 3D ---------- */
 function build(THREE, Mo, scene, ctx) {
   const { part, sm, sg } = Mo, root = new THREE.Group(); root.position.set(TX, TH, TZ); scene.add(root);
@@ -253,6 +288,7 @@ function build(THREE, Mo, scene, ctx) {
     const a = L[k], b = L[(k + 1) % L.length], f = s / segs[k];
     o.g.position.set(a[0] + (b[0] - a[0]) * f, 0.1 + Math.abs(Math.sin(t * 6 + o.off * 9)) * 0.06, a[1] + (b[1] - a[1]) * f); o.g.rotation.y = Math.atan2(b[0] - a[0], b[1] - a[1]);
   }));
+  refine(THREE, root);
   return { group: root, update(t) { upd.forEach(f => f(t)); } };
 }
 return { TX, TZ, TH, FLAT, HOME_KEEP, mod, inTown, deckAt, blocked, BUILDINGS, POIS, ROADS, ZONES, BRIDGES, streamX, W, build };
