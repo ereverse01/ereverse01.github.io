@@ -20,18 +20,13 @@ var EreverseCore = (function () {
     homes: { name: "집터", cols: ["no", "nick", "x", "z", "at"], labels: ["학번", "닉네임", "가로 위치(x)", "세로 위치(z)", "집터 정한 시각"] },
     lands: { name: "땅", cols: ["no", "nick", "tiles", "openedAt", "updatedAt"], labels: ["학번", "닉네임", "건물 배치(JSON)", "땅 받은 시각", "마지막 수정"] }
   };
-  var HOME_R = 92, HOME_GAP = 26; // 대륙 안쪽 반지름, 집터 사이 최소 거리(미터)
+  var HOME_R = 92, HOME_GAP = 26, TOWN_X = 40, TOWN_Z = -17, TOWN_KEEP = 54; // 대륙 안쪽 반지름, 집터 사이 최소 거리(미터)
   var LIM = { text: 3000, body: 5000, title: 100, note: 300 };
 
   function S(v) { return v == null ? "" : String(v); }
   function N(v) { var n = Number(v); return isFinite(n) ? n : 0; }
   function fail(code) { return { ok: false, error: code }; }
   function pid(plot) { return "p" + plot; }
-  /* 학번에서 반을 읽는다: 10315 → "1-3" (학년 1, 반 03, 번호 15), 1315 → "1-3". 그 밖의 모양은 "" */
-  function classOf(no) {
-    var m = /^([1-3])(\d{1,2})(\d{2})$/.exec(S(no).trim());
-    return m && Number(m[2]) > 0 ? m[1] + "-" + Number(m[2]) : "";
-  }
 
   function students(st) { return st.rows("students").map(function (r) { return { no: S(r.no), nick: S(r.nick), seed: S(r.seed), plot: N(r.plot), pin: S(r.pin), claimedAt: N(r.claimedAt) }; }); }
   function byNo(st, no) { no = S(no); var l = students(st); for (var i = 0; i < l.length; i++) if (l[i].no === no) return l[i]; return null; }
@@ -74,7 +69,7 @@ var EreverseCore = (function () {
     list.forEach(function (s) { idOf[s.no] = pid(s.plot); });
     var out = { ok: true, v: st.version(), role: w.role, now: Date.now() };
     out.students = list.sort(function (a, b) { return a.plot - b.plot; }).map(function (s) {
-      var o = { id: pid(s.plot), nick: s.nick, seed: s.seed, plot: s.plot, claimed: !!s.pin, cls: classOf(s.no) };
+      var o = { id: pid(s.plot), nick: s.nick, seed: s.seed, plot: s.plot, claimed: !!s.pin };
       if (w.role === "teacher") o.no = s.no;
       return o;
     });
@@ -168,7 +163,7 @@ var EreverseCore = (function () {
       var ln = st.rows("lands").filter(function (l) { return S(l.no) === w.stu.no; })[0];
       if (!ln) return fail("noland");
       var hx = Math.round(N(req.x) * 10) / 10, hz = Math.round(N(req.z) * 10) / 10;
-      if (!isFinite(hx) || !isFinite(hz) || Math.hypot(hx, hz) > HOME_R) return fail("badspot");
+      if (!isFinite(hx) || !isFinite(hz) || Math.hypot(hx, hz) > HOME_R || Math.hypot(hx - TOWN_X, hz - TOWN_Z) < TOWN_KEEP) return fail("badspot");
       var clash = st.rows("homes").some(function (h) { return S(h.no) !== w.stu.no && Math.hypot(N(h.x) - hx, N(h.z) - hz) < HOME_GAP; });
       if (clash) return fail("spotTaken");
       st.put("homes", ["no"], { no: w.stu.no, nick: w.stu.nick, x: hx, z: hz, at: now });
@@ -225,5 +220,5 @@ var EreverseCore = (function () {
     catch (e) { return { ok: false, error: "server", msg: String(e && e.message || e) }; }
   }
 
-  return { HOME_R: HOME_R, HOME_GAP: HOME_GAP, handle: handle, isWrite: function (a) { return !!WRITES[a]; }, classOf: classOf, TABLES: TABLES, MK: MK, BUILD: BUILD, LIM: LIM };
+  return { HOME_R: HOME_R, HOME_GAP: HOME_GAP, handle: handle, isWrite: function (a) { return !!WRITES[a]; }, TABLES: TABLES, MK: MK, BUILD: BUILD, LIM: LIM };
 })();

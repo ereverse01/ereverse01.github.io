@@ -1,0 +1,423 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>예수님과 동행하는 하루</title>
+<meta name="application-name" content="동행하는 하루">
+<meta name="apple-mobile-web-app-title" content="동행하는 하루">
+<style>
+  :root { --bg:#f4f6f8; --card:#fff; --ink:#22303c; --muted:#66727d; --line:#dbe1e6; --accent:#2f5d8a; --ok:#2b7050; --bad:#b3401f; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); line-height:1.6; font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic",sans-serif; }
+  [hidden] { display:none !important; }
+  button, input, textarea { font:inherit; color:inherit; }
+  button { cursor:pointer; min-height:44px; border:1px solid var(--line); background:var(--card); border-radius:10px; padding:8px 14px; }
+  button:disabled { opacity:.45; cursor:default; }
+  button.main { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:700; }
+  :focus-visible { outline:3px solid #8db4da; outline-offset:2px; }
+  .wrap { max-width:720px; margin:0 auto; padding:20px 16px 80px; }
+  header { display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; }
+  h1 { margin:0; font-size:1.35rem; letter-spacing:-.02em; word-break:keep-all; }
+  #setBtn { flex:none; }
+  .panel, .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; margin-bottom:14px; }
+  .panel label { display:block; font-weight:700; margin-top:12px; }
+  .panel label:first-child { margin-top:0; }
+  input, textarea { width:100%; border:1px solid var(--line); border-radius:8px; padding:9px 11px; background:#fff; }
+  textarea { resize:vertical; }
+  .check { display:flex !important; align-items:center; gap:8px; min-height:44px; }
+  .check input { width:20px; height:20px; }
+  .hint { color:var(--muted); font-size:.88rem; margin:4px 0 0; }
+  .nums { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+  .nums label { margin-top:12px !important; }
+  .row { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+  .pick { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .pick button { min-height:60px; }
+  #thumbs { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+  .thumb { position:relative; }
+  .thumb img { width:76px; height:96px; object-fit:cover; border-radius:8px; border:1px solid var(--line); display:block; }
+  .thumb button { position:absolute; top:0; right:0; min-height:32px; width:32px; padding:0; border-radius:0 8px 0 8px; }
+  .thumb p { margin:2px 0 0; font-size:.8rem; text-align:center; }
+  #go { width:100%; margin-top:12px; min-height:52px; }
+  #status { min-height:1.6em; margin:8px 0 0; }
+  .err { color:var(--bad); }
+  .tools { display:flex; gap:8px; margin:20px 0 12px; }
+  .tools button { flex:1; }
+  .date { display:flex; align-items:center; gap:6px; }
+  .date input { width:4.2em; text-align:center; }
+  .card .title { font-weight:700; margin:8px 0; }
+  .count { font-size:.9rem; color:var(--ok); margin:4px 0 0; }
+  .count.off { color:var(--bad); }
+  details { margin-top:10px; }
+  summary { cursor:pointer; color:var(--muted); padding:6px 0; }
+  .card .row button:last-child { margin-left:auto; color:var(--bad); }
+  #empty { text-align:center; color:var(--muted); padding:24px 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><h1>예수님과 동행하는 하루</h1><button id="setBtn" aria-expanded="false">설정</button></header>
+
+  <section class="panel" id="settings" hidden>
+    <label for="key">Gemini API 키</label>
+    <input id="key" type="password" autocomplete="off" spellcheck="false">
+    <p class="hint"><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>에서 키를 만들어 붙여 넣으세요. 이 기기에만 저장되고, 요약할 때 구글로만 보냅니다. 여럿이 쓰는 컴퓨터에서는 쓰고 나서 지우세요.</p>
+    <div class="nums">
+      <div><label for="year">연도</label><input id="year" type="number" inputmode="numeric"></div>
+      <div><label for="len">글자 수</label><input id="len" type="number" inputmode="numeric" min="100" max="2000"></div>
+      <div><label for="tol">오차(±)</label><input id="tol" type="number" inputmode="numeric" min="1" max="200"></div>
+    </div>
+    <label class="check"><input id="keepText" type="checkbox"> 원문도 저장</label>
+    <p class="hint">켜면 책 글 전체를 옮겨 적어 엑셀에도 넣습니다. 대신 요약이 느려집니다.</p>
+    <label for="prompt">요약 프롬프트</label>
+    <textarea id="prompt" rows="6"></textarea>
+    <p class="hint">{글자수} 자리에는 위에서 정한 글자 수가 들어갑니다. 날짜와 제목은 앱이 자동으로 맨 앞에 붙입니다.</p>
+    <div class="row"><button class="main" id="save">저장</button><button id="resetPrompt">처음 프롬프트로</button></div>
+  </section>
+
+  <section class="panel">
+    <div class="pick"><button id="cam">사진 찍기</button><button id="album">앨범에서 고르기</button></div>
+    <input id="camIn" type="file" accept="image/*" capture="environment" hidden>
+    <input id="albumIn" type="file" accept="image/*" multiple hidden>
+    <p class="hint">사진 한 장에 하루치가 다 나오게 찍어 주세요.</p>
+    <div id="thumbs"></div>
+    <button class="main" id="go" disabled>요약하기</button>
+    <p id="status" role="status"></p>
+  </section>
+
+  <div class="tools"><button id="copyAll">전체 복사</button><button id="xlsx">엑셀로 저장</button></div>
+  <main id="list"></main>
+  <p id="empty">아직 요약이 없습니다.</p>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const API = 'https://generativelanguage.googleapis.com/v1beta/';
+const DEFAULT_PROMPT = `사진 속 묵상 글을 공백 포함 {글자수}자로 요약한다.
+- 원문의 흐름(도입, 성경 말씀, 적용, 권면)을 따라 자연스럽게 이어지는 한 문단으로 쓴다.
+- 원문과 같은 '-습니다'체로 쓴다.
+- 성경 구절의 출처(책 이름, 장, 절)를 넣는다.
+- 원문에 없는 내용을 보태지 않는다.
+- 날짜와 제목은 요약문에 다시 쓰지 않는다.`;
+
+/* ---------- 저장 (이 기기에만) ---------- */
+function load(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }
+function store(k, v) {
+  try { localStorage.setItem(k, JSON.stringify(v)); return true; }
+  catch { say('기기 저장 공간이 부족해 저장하지 못했습니다. 엑셀로 저장해 두세요.', true); return false; }
+}
+let cfg = { key: '', year: 2027, len: 450, tol: 15, prompt: DEFAULT_PROMPT, keepText: false, ...load('devotion.cfg', {}) };
+// 예전 기본 오차 ±5로 저장된 기기는 한 번만 ±15로 바꿈
+if (!cfg.v) { if (cfg.tol === 5) cfg.tol = 15; cfg.v = 2; if (cfg.key) store('devotion.cfg', cfg); }
+let items = load('devotion.items', []);
+let photos = []; // { id, file, url, error }
+let busy = false;
+const saveItems = () => store('devotion.items', items);
+
+function say(msg, bad) { $('status').textContent = msg; $('status').className = bad ? 'err' : ''; }
+const count = (s) => [...s].length; // 공백 포함
+const oneLine = (s) => String(s || '').replace(/\s+/g, ' ').trim();
+const inRange = (s) => Math.abs(count(s) - cfg.len) <= cfg.tol;
+const dateText = (it) => it.month && it.day ? `${it.year}년 ${it.month}월 ${it.day}일` : '';
+const fullText = (it) => [dateText(it), it.title].filter(Boolean).join('\n') + '\n\n' + it.summary;
+const sorted = () => [...items].sort((a, b) => a.year - b.year || (a.month || 99) - (b.month || 99) || (a.day || 99) - (b.day || 99));
+
+/* ---------- 설정 ---------- */
+function fillSettings() { for (const k of ['key', 'year', 'len', 'tol', 'prompt']) $(k).value = cfg[k]; $('keepText').checked = cfg.keepText; }
+function openSettings(open) { $('settings').hidden = !open; $('setBtn').setAttribute('aria-expanded', open); if (open) fillSettings(); }
+$('setBtn').onclick = () => openSettings($('settings').hidden);
+$('resetPrompt').onclick = () => { $('prompt').value = DEFAULT_PROMPT; };
+$('save').onclick = () => {
+  const num = (id, min, max, d) => { const n = Math.round(Number($(id).value)); return n >= min && n <= max ? n : d; };
+  cfg = {
+    key: $('key').value.trim(),
+    year: num('year', 2000, 2100, cfg.year), len: num('len', 100, 2000, cfg.len), tol: num('tol', 1, 200, cfg.tol),
+    prompt: $('prompt').value.trim() || DEFAULT_PROMPT,
+    keepText: $('keepText').checked, v: 2,
+  };
+  models = null;
+  if (store('devotion.cfg', cfg)) { openSettings(false); say('설정을 저장했습니다.'); render(); }
+};
+
+/* ---------- 사진 ---------- */
+$('cam').onclick = () => $('camIn').click();
+$('album').onclick = () => $('albumIn').click();
+for (const id of ['camIn', 'albumIn']) $(id).onchange = (e) => {
+  for (const file of e.target.files) photos.push({ id: crypto.randomUUID(), file, url: URL.createObjectURL(file) });
+  e.target.value = '';
+  say('');
+  renderPhotos();
+};
+function dropPhoto(p) { URL.revokeObjectURL(p.url); photos = photos.filter((x) => x !== p); renderPhotos(); }
+function renderPhotos() {
+  $('thumbs').replaceChildren(...photos.map((p) => {
+    const box = document.createElement('div'); box.className = 'thumb';
+    const img = new Image(); img.src = p.url; img.alt = '고른 사진';
+    const x = document.createElement('button'); x.textContent = '×'; x.setAttribute('aria-label', '사진 빼기'); x.disabled = busy; x.onclick = () => dropPhoto(p);
+    box.append(img, x);
+    const note = p.working ? '요약 중' : p.error ? '실패' : '';
+    if (note) { const t = document.createElement('p'); t.textContent = note; if (p.error) t.className = 'err'; box.append(t); }
+    return box;
+  }));
+  $('go').disabled = busy || !photos.length;
+  $('go').textContent = busy ? '요약하는 중…' : photos.length ? `${photos.length}장 요약하기` : '요약하기';
+}
+// 긴 쪽 1800px로 줄여 보냄 (전송이 빨라지고 글자는 충분히 읽힘)
+async function toJpeg(p) {
+  const img = new Image(); img.src = p.url;
+  try { await img.decode(); } catch { throw new Error('이 사진 형식은 열 수 없습니다. JPG나 PNG로 넣어 주세요.'); }
+  const s = Math.min(1, 1800 / Math.max(img.naturalWidth, img.naturalHeight));
+  const c = document.createElement('canvas');
+  c.width = Math.round(img.naturalWidth * s); c.height = Math.round(img.naturalHeight * s);
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', 0.85).split(',')[1];
+}
+
+/* ---------- Gemini ---------- */
+let models = null;
+class ApiError extends Error { constructor(msg, stop, code) { super(msg); this.stop = stop; this.code = code; } } // stop: 다음 사진도 해 볼 필요 없음
+const headers = () => ({ 'Content-Type': 'application/json', 'x-goog-api-key': cfg.key });
+async function readError(r) {
+  const msg = (await r.json().catch(() => ({}))).error?.message || '';
+  if (r.status === 401 || r.status === 403 || /api key/i.test(msg)) return new ApiError('API 키가 올바르지 않습니다. 설정에서 확인해 주세요.', true);
+  if (r.status === 429) return new ApiError('Gemini 사용 한도를 넘었습니다. 잠시 뒤 다시 해 보고, 그래도 안 되면 내일 이어서 해 주세요.', true);
+  if (r.status >= 500) return new ApiError('Gemini가 붐벼 답하지 못했습니다. 1~2분 뒤 다시 시도해 주세요.');
+  return new ApiError(`Gemini 오류 (${r.status}) ${msg.slice(0, 150)}`);
+}
+// 정식 flash 모델을 최신순으로 3개까지
+async function pickModels() {
+  if (models) return models;
+  const r = await fetch(API + 'models?pageSize=1000', { headers: headers(), signal: AbortSignal.timeout(20000) });
+  if (!r.ok) throw await readError(r);
+  const found = ((await r.json()).models || [])
+    .filter((m) => (m.supportedGenerationMethods || []).includes('generateContent'))
+    .map((m) => m.name.replace('models/', '').match(/^gemini-(\d+(?:\.\d+)?)-flash$/)).filter(Boolean)
+    .sort((a, b) => b[1] - a[1]).slice(0, 3).map((m) => m[0]);
+  return (models = found.length ? found : ['gemini-flash-latest']);
+}
+// 한 모델에 한 번 묻기. e.next가 있으면 다른 모델로 넘어가도 되는 오류
+async function askModel(model, parts, schema, signal) {
+  const next = (e) => Object.assign(e, { next: true });
+  const generationConfig = { responseMimeType: 'application/json', responseSchema: schema, maxOutputTokens: 16384,
+    thinkingConfig: /^gemini-2/.test(model) ? { thinkingBudget: 0 } : { thinkingLevel: 'low' } };
+  const call = () => fetch(`${API}models/${model}:generateContent`, {
+    method: 'POST', headers: headers(), signal, body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig }),
+  });
+  try {
+    let r = await call();
+    if (r.status === 400) { // 생각 설정을 모르는 모델이면 빼고 다시
+      const e = await readError(r);
+      if (e.stop) throw e;
+      delete generationConfig.thinkingConfig;
+      r = await call();
+    }
+    if (!r.ok) { const e = await readError(r); throw e.stop && r.status !== 429 ? e : next(e); }
+    const c = (await r.json()).candidates?.[0];
+    if (c?.finishReason !== 'STOP') throw new ApiError(`AI가 답을 끝내지 못했습니다 (${c?.finishReason || '이유 없음'}).`, false, c?.finishReason);
+    return JSON.parse((c.content?.parts || []).filter((p) => p.text && !p.thought).map((p) => p.text).join(''));
+  } catch (e) {
+    if (e instanceof ApiError) throw e;
+    throw next(new ApiError(e instanceof SyntaxError ? 'AI 답을 읽지 못했습니다. 다시 시도해 주세요.'
+      : e.name === 'AbortError' ? 'Gemini 답이 너무 늦습니다. 잠시 뒤 다시 시도해 주세요.' : '인터넷 연결을 확인해 주세요.'));
+  }
+}
+// 붐비면 바로, 12초 안에 답이 없으면 기다리는 채로 다음 모델에도 물어보고 먼저 온 답을 씀
+const HEDGE_MS = 12000, LIMIT_MS = 60000;
+async function ask(parts, schema) {
+  const list = [...await pickModels()];
+  const ctl = new AbortController();
+  const limit = setTimeout(() => ctl.abort(), LIMIT_MS);
+  let hedge;
+  try {
+    return await new Promise((ok, no) => {
+      let i = 0, running = 0;
+      const start = () => {
+        clearTimeout(hedge);
+        if (i >= list.length) return;
+        const model = list[i++];
+        running++;
+        hedge = setTimeout(start, HEDGE_MS);
+        askModel(model, parts, schema, ctl.signal).then((out) => {
+          if (models) models = [model, ...models.filter((m) => m !== model)]; // 답한 모델을 다음에도 먼저 씀
+          ok(out);
+        }, (e) => {
+          running--;
+          if (!e.next || ctl.signal.aborted) return no(e);
+          if (i < list.length) start(); else if (!running) no(e);
+        });
+      };
+      start();
+    });
+  } finally { clearTimeout(hedge); clearTimeout(limit); ctl.abort(); }
+}
+const obj = (props) => ({ type: 'OBJECT', properties: props, required: Object.keys(props), propertyOrdering: Object.keys(props) });
+const STR = { type: 'STRING' }, INT = { type: 'INTEGER' };
+const rule = () => cfg.prompt.replaceAll('{글자수}', cfg.len);
+
+async function readPage(image, withText) {
+  const props = { month: INT, day: INT, title: STR, ...(withText ? { text: STR } : {}), summary: STR };
+  return ask([image, { text: `책을 찍은 사진이다. 인쇄된 글자만 읽고 손글씨와 쪽 번호는 무시한다.
+month, day: 인쇄된 날짜의 월과 일. 보이지 않으면 0.
+title: 제목.
+${withText ? 'text: 제목 아래 본문 전체를 그대로 옮긴 글. 문단 사이는 줄바꿈으로 나눈다.\n' : ''}summary: 아래 지시대로 쓴 요약문.
+
+${rule()}` }], obj(props));
+}
+// 글자 수는 앱이 직접 셈. 벗어나면 길이가 조금씩 다른 4가지를 한 번에 받아 가장 가까운 것을 고름 (최대 2번)
+async function fitLength(best, source) {
+  const off = (s) => Math.abs(count(s) - cfg.len);
+  let tries = 0;
+  while (tries < 2 && !inRange(best)) {
+    tries++;
+    const n = count(best), d = cfg.len - n;
+    try {
+      const r = await ask([...source, { text: `아래 요약문은 공백 포함 ${n}자이다. ${Math.abs(d)}자를 ${d > 0 ? '늘려' : '줄여'} 공백 포함 ${cfg.len}자(${cfg.len - cfg.tol}~${cfg.len + cfg.tol}자)로 고쳐라. 되도록 많은 문장을 그대로 두고 필요한 만큼만 고친다.
+길이가 조금씩 다른 완성본 4개를 summaries에 넣는다. 차례로 약 ${cfg.len - 15}자, ${cfg.len - 5}자, ${cfg.len + 5}자, ${cfg.len + 15}자를 목표로 한다.
+
+[지시]
+${rule()}
+
+[요약문]
+${best}` }], obj({ summaries: { type: 'ARRAY', items: STR } }));
+      for (const s of (r.summaries || []).map(oneLine)) if (s && off(s) < off(best)) best = s;
+    } catch { break; } // 이미 만든 요약은 살림
+  }
+  return { best, tries };
+}
+const fitting = new Set(); // 글자 수를 맞추는 중인 카드
+const secs = (t) => Math.round((performance.now() - t) / 1000);
+async function summarize(p) {
+  const t0 = performance.now();
+  const image = { inlineData: { mimeType: 'image/jpeg', data: await toJpeg(p) } };
+  let r;
+  try { r = await readPage(image, cfg.keepText); }
+  catch (e) {
+    // 책 원문을 그대로 옮기는 것을 AI가 막으면 원문 없이 요약만 받음
+    if (e.code !== 'RECITATION' || !cfg.keepText) throw e;
+    r = await readPage(image, false);
+  }
+  const text = cfg.keepText ? String(r.text || '').trim() : '';
+  const summary = oneLine(r.summary);
+  if (!summary) throw new ApiError('사진에서 글을 찾지 못했습니다.');
+  const ok = (n, max) => (n >= 1 && n <= max ? n : '');
+  const it = { id: p.id, year: cfg.year, month: ok(r.month, 12), day: ok(r.day, 31), title: oneLine(r.title), summary, text, time: `사진 읽기 ${secs(t0)}초` };
+  // 첫 요약을 바로 보여 주고, 글자 수는 그다음에 맞춤
+  items.push(it);
+  if (!inRange(summary)) fitting.add(it.id);
+  saveItems(); render();
+  if (!fitting.has(it.id)) return;
+  const t1 = performance.now();
+  const { best, tries } = await fitLength(summary, text ? [{ text: `[원문]\n${text}` }] : [image]);
+  it.summary = best;
+  it.time += ` · 글자 수 맞추기 ${secs(t1)}초(${tries}번)`;
+  fitting.delete(it.id);
+  saveItems();
+  [...$('list').children].find((el) => el.dataset.id === it.id)?.replaceWith(card(it));
+}
+
+$('go').onclick = async () => {
+  if (!cfg.key) { openSettings(true); say('먼저 설정에 Gemini API 키를 넣어 주세요.', true); $('key').focus(); return; }
+  busy = true;
+  const queue = [...photos];
+  let done = 0, failed = '';
+  const lock = await navigator.wakeLock?.request('screen').catch(() => null);
+  for (const p of queue) {
+    p.error = ''; p.working = true; renderPhotos();
+    say(`${queue.length}장 중 ${done + 1}번째 사진을 요약하고 있습니다.`);
+    try {
+      await summarize(p);
+      dropPhoto(p);
+    } catch (e) {
+      p.error = failed = e instanceof ApiError || !(e instanceof TypeError || e.name === 'TimeoutError') ? e.message : '인터넷 연결을 확인해 주세요.';
+      if (e.stop) { p.working = false; break; }
+    }
+    p.working = false; done++;
+  }
+  lock?.release().catch(() => {});
+  busy = false; renderPhotos();
+  if (failed) say(`${failed} 남은 사진 ${photos.length}장은 그대로 있으니 다시 누르면 됩니다.`, true);
+  else say(`${queue.length}장을 요약했습니다.`);
+};
+window.addEventListener('beforeunload', (e) => { if (busy) e.preventDefault(); });
+
+/* ---------- 결과 카드 ---------- */
+function field(tag, label, value, onInput, attrs = {}) {
+  const f = document.createElement(tag);
+  Object.assign(f, attrs); f.value = value; f.setAttribute('aria-label', label);
+  f.oninput = () => { onInput(f.value); saveItems(); };
+  return f;
+}
+function card(it) {
+  const el = document.createElement('article'); el.className = 'card'; el.dataset.id = it.id;
+  const num = (k, label, max) => field('input', label, it[k], (v) => { const n = Math.round(Number(v)); it[k] = n >= 1 && n <= max ? n : ''; }, { inputMode: 'numeric' });
+  const date = document.createElement('div'); date.className = 'date';
+  date.append(num('year', '연도', 9999), '년', num('month', '월', 12), '월', num('day', '일', 31), '일');
+  const title = field('input', '제목', it.title, (v) => { it.title = v; }, { className: 'title' });
+  const cnt = document.createElement('p');
+  const showCount = () => {
+    if (fitting.has(it.id)) { cnt.textContent = `${count(it.summary)}자 · 글자 수를 맞추고 있습니다…`; cnt.className = 'count'; return; }
+    cnt.textContent = `${count(it.summary)}자 (공백 포함)` + (inRange(it.summary) ? '' : ` · 목표 ${cfg.len - cfg.tol}~${cfg.len + cfg.tol}자`);
+    cnt.className = 'count' + (inRange(it.summary) ? '' : ' off');
+  };
+  const sum = field('textarea', '요약문', it.summary, (v) => { it.summary = v; showCount(); }, { rows: 11, readOnly: fitting.has(it.id) });
+  showCount();
+  el.append(date, title, sum, cnt);
+  if (it.time) { const t = document.createElement('p'); t.className = 'hint'; t.textContent = it.time; el.append(t); }
+  if (it.text) {
+    const d = document.createElement('details'), s = document.createElement('summary');
+    s.textContent = '원문 보기';
+    d.append(s, field('textarea', '원문', it.text, (v) => { it.text = v; }, { rows: 12 }));
+    el.append(d);
+  }
+  const row = document.createElement('div'); row.className = 'row';
+  const cp = document.createElement('button'); cp.textContent = '복사'; cp.className = 'main'; cp.onclick = () => copy(fullText(it), cp);
+  const rm = document.createElement('button'); rm.textContent = '지우기';
+  rm.onclick = () => { if (confirm(`${dateText(it) || '이'} 요약을 지울까요?`)) { items = items.filter((x) => x !== it); saveItems(); render(); } };
+  row.append(cp, rm); el.append(row);
+  return el;
+}
+function render() {
+  $('list').replaceChildren(...sorted().map(card));
+  $('empty').hidden = !!items.length;
+  $('copyAll').disabled = $('xlsx').disabled = !items.length;
+}
+async function copy(text, btn) {
+  let ok = true;
+  try { await navigator.clipboard.writeText(text); }
+  catch {
+    const t = document.createElement('textarea'); t.value = text; document.body.append(t); t.select();
+    ok = document.execCommand('copy'); t.remove();
+  }
+  const old = btn.dataset.label ||= btn.textContent;
+  btn.textContent = ok ? '복사했습니다' : '복사하지 못했습니다';
+  setTimeout(() => { btn.textContent = old; }, 1500);
+}
+$('copyAll').onclick = (e) => copy(sorted().map(fullText).join('\n\n\n'), e.currentTarget);
+
+/* ---------- 엑셀 ---------- */
+function loadXlsx() {
+  if (window.XLSX) return Promise.resolve();
+  return new Promise((ok, no) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js';
+    s.onload = ok; s.onerror = () => { s.remove(); no(); };
+    document.head.append(s);
+  });
+}
+$('xlsx').onclick = async () => {
+  try { await loadXlsx(); } catch { say('엑셀 기능을 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.', true); return; }
+  const rows = [['날짜', '제목', '요약문', '글자 수', '원문'], ...sorted().map((it) => [dateText(it), it.title, it.summary, count(it.summary), it.text])];
+  const ws = XLSX.utils.aoa_to_sheet(rows);
+  ws['!cols'] = [18, 34, 70, 9, 70].map((wch) => ({ wch }));
+  for (const a in ws) if (a[0] !== '!') ws[a].s = { alignment: { wrapText: true, vertical: 'top' }, ...(/^[A-Z]1$/.test(a) ? { font: { bold: true }, fill: { fgColor: { rgb: 'DCE6F0' } } } : {}) };
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, '묵상 요약');
+  XLSX.writeFile(wb, `묵상요약_${cfg.year}.xlsx`);
+};
+
+render(); renderPhotos();
+if (!cfg.key) openSettings(true);
+</script>
+</body>
+</html>

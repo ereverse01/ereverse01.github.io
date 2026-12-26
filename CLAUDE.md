@@ -18,7 +18,7 @@
 | 몽타주 | `class/montage-maker/` | index.html, parts.js |
 | 보상카드, 강화카드 | `class/reinforcement-cards/` | index.html, cards.js |
 | 롤링페이퍼 | `class/rolling-paper/` | index.html, apps-script.gs |
-| eReverse, 이레버스, 시민 도시, 땅 | `class/ereverse-city/` | index.html, core.js, world.js, village.js(걸어 다니는 마을), explore.js·models.js(1인칭 대륙 탐험), apps-script.gs(core.js에서 `node build.js`로 만듦) |
+| eReverse, 이레버스, 시민 도시, 땅 | `class/ereverse-city/` | index.html, core.js, world.js, apps-script.gs |
 | 진도표, 수업 진도표 | `work/class-progress/` | index.html, google-apps-script.gs |
 | 모두의 진도표, 배포용 진도표 | `work/jindo-share/` | index.html, app.js(화면), core.js(계산), excel.js(엑셀 읽기), google-apps-script.gs. 여러 선생님이 쓰는 앱이라 개인 시간표·주소를 코드에 넣지 말 것. core.js를 고치면 `node test.js`로 시험. 위의 `class-progress`는 개인용으로 따로임 |
 | 개인시간표, 시간표, 학급시간표 | `work/personal-timetable/` | index.html, parser.js, gas/ |
@@ -31,9 +31,11 @@
 | 주유카드 | `family/family-fuel/` | index.html |
 | 바로잠금, 폰 잠금, 갤럭시 락 앱 | `family/one-lock/` | index.html(설치 안내), one-lock.apk, android/(소스). 고치면 `android/build.sh`의 VERSION을 올리고, GitHub Actions `one-lock APK`가 만든 APK로 one-lock.apk를 바꾼다. 서명 키는 저장소 Secret에만 있음 |
 | 생일카드, 생신 카드, 3D 생일카드 | `family/birthday-card/` | index.html (원래 Claude 아티팩트용. 글 쓰기·저장은 claude.ai 링크에서만 되고, GitHub 주소에서는 글 쓰기 버튼이 안 나와 빈 편지로 보임. 실제 편지 글은 이 공개 저장소에 올리지 말 것) |
+| 다모음, 다모음 문장 게임, 문장 만들기 보드게임 | `family/damoum/` | index.html(화면·규칙), cards.js(카드 그림·한국어·영어 단어. 저장된 게임이 순서를 기억하니 새 카드는 맨 끝에만 더할 것). 3장 모드와 4장 모드(목적어 + 타동사 `tr`)가 있음. 누구나 쓰는 공개 게임이라 가족 이름을 코드에 넣지 말 것. 이름·미션·진행 기록은 각자 기기에만 저장됨. 종이 카드용 말판(Claude 아티팩트)과는 다른 앱 |
 | 기도제목, 이음교구 | `church/ieum-prayer/` | index.html |
 | 출석부, 목원 출석부, 목장 출석 | `church/mokjang-attendance/` | index.html, apps-script.template.gs |
 | 은혜 잭팟 대잔치, 질문 슬롯머신, 크리스마스 슬롯머신, 산타 슬롯 | `church/christmas-slot/` | index.html(TV), play.html(휴대폰), host.js, data.js, firebase-config.js |
+| 예수님과 동행하는 하루, 동행하는 하루, 묵상 요약, 묵상집 요약, 책 사진 요약 | `church/devotion-summary/` | index.html (사진을 Gemini로 바로 보냄. API 키는 기기에만 저장하고 코드에 넣지 말 것. 책 원문·요약문도 이 공개 저장소에 올리지 말 것. `sermon-notes`(설교 녹음 요약)와 다른 앱) |
 | 이레버스, ereverse, 연수 발표 3D 세계 | `ereverse/` | index.html, img/ (Claude 아티팩트에서 만든 정적 사본) |
 
 - "시간표"처럼 두 앱에 걸치는 이름이면 어느 앱인지 사용자에게 한 번 확인한다.
