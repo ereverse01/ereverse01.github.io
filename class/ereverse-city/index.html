@@ -504,7 +504,7 @@ function villageView(){
   if(S.oldLots)return '<div class="card muted">아직 구글 시트 쪽이 예전 버전이에요. 선생님이 새 Apps Script를 배포하면 열려요.</div>';
   const no=me(), cls=viewCls(), st=no&&S.students[no], own=st&&st.cls===cls;
   const msg=own?(S.lots[no]?'내 집터는 '+S.lots[no]+'번이에요. 다른 빈 집터를 누르면 옮길 수 있어요.':'화살표가 있는 빈 집터를 눌러 내 집터를 골라요.'):st?'다른 반 마을을 구경 중이에요.':'끌어서 움직이고, 두 손가락이나 휠로 확대해요.';
-  return '<div class="row"><h2 class="grow">🏝 '+cls+'반 섬 마을</h2><span class="muted small">'+msg+'</span></div>'+classChips()+registerCard()+
+  return '<div class="row" style="justify-content:space-between"><h2>🏝 '+cls+'반 섬 마을</h2><span class="muted small">'+msg+'</span></div>'+classChips()+registerCard()+
     '<div class="vslot" id="vslot">'+(S.village==='fail'?'<div class="center">이 기기에서는 3D 마을을 열 수 없어요.</div>':S.village==='ready'?'':'<div class="center">마을을 불러오는 중…</div>')+'</div>';
 }
 let villageHost=null;
