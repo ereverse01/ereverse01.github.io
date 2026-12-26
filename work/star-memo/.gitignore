@@ -1,4 +1,5 @@
 desktop/bin/
 desktop/lib/
 *.zip
+!download/StarMemo.zip
 import-tmp.json

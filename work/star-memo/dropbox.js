@@ -285,6 +285,7 @@ function askLogin() {
       <p style="margin:4px 0 0"><b>갤럭시 (Chrome)</b>: 오른쪽 위 <b>⋮ → 홈 화면에 추가 → 설치</b> · <b>삼성 인터넷</b>: 아래 <b>≡ → 현재 페이지 추가 → 홈 화면</b></p>
       <p style="margin:4px 0 0"><b>아이폰 (Safari)</b>: 아래 <b>공유 버튼 → 홈 화면에 추가</b></p>
       <p style="margin:4px 0 0;color:var(--muted)">설치해도 같은 계정으로 로그인하면 메모가 똑같이 보여요. 나중에 ⚙ 설정에서도 안내를 볼 수 있어요.</p></details>
+    <p style="margin:8px 0"><a href="guide.html" target="_blank" rel="noopener">📖 사용 안내 전체 보기 (휴대폰 · 컴퓨터 · 프로그램)</a></p>
     <div class="btns"><button class="btn primary" id="lgDropbox" style="width:100%">드롭박스 연결</button></div>
     <div class="btns" style="margin-top:14px"><button class="btn" id="lgLocal" style="border:0;color:var(--muted)">로그인 없이 이 기기에서만 쓰기</button></div></div>`);
   $('#lgDropbox', back).onclick = () => startLogin().catch(e => toast(e.message));

@@ -1,5 +1,5 @@
 // 별메모장 — 오프라인에서도 열리도록 앱 파일을 저장해 둡니다.
-const CACHE = 'smemo-v2';
+const CACHE = 'smemo-v3';
 const ASSETS = ['./', './index.html', './config.js', './dropbox.js', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable.png'];
 
 self.addEventListener('install', e => {
@@ -14,8 +14,16 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
   if (!new URL(req.url).pathname.startsWith(new URL(self.registration.scope).pathname)) return;
   // 화면(HTML)은 인터넷이 되면 최신 것을, 안 되면 저장해 둔 것을 씁니다.
-  if (req.url.endsWith('/config.js')) { e.respondWith(fetch(req).catch(() => caches.match(req))); return; }
-  if (req.url.includes('/oauth.html')) return;
+  // 로그인 화면, 사용 안내, 프로그램 파일은 저장하지 않고 그대로 받음 (안내 화면이 메모장 첫 화면으로 저장되지 않게)
+  if (/\/(oauth|guide)\.html|\/download\//.test(req.url)) return;
+  // 코드(.js)는 인터넷이 되면 최신 것을 → 고친 내용이 설치한 앱에도 바로 반영됨
+  if (new URL(req.url).pathname.endsWith('.js')) {
+    e.respondWith(fetch(req).then(res => {
+      if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
+      return res;
+    }).catch(() => caches.match(req, { cacheName: CACHE })));
+    return;
+  }
   if (req.mode === 'navigate') {
     e.respondWith((async () => {
       const cache = await caches.open(CACHE);
