@@ -5,16 +5,20 @@
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const SEA = 0.2, R_WORLD = 15, TOP = 0.6;
 const CONT = {
-  work: { name: "업무 대륙", sub: "선생님의 일터", center: [-6.2, 0, 0.2] },
-  class: { name: "수업 대륙", sub: "우리 반 시민이 사는 땅", center: [6.2, 0, 0.2] }
+  work: { name: "수도", sub: "자료·활동·게임", center: [-6.8, 0, -3.4], scale: 1 },
+  class: { name: "건설 대륙", sub: "나의 세계를 짓는 땅", center: [6.8, 0, -3.4], scale: 1 },
+  task: { name: "제출항", sub: "과제를 부치는 곳", center: [0, 0, 6.8], scale: 0.9 }
 };
 const WORK_SPOTS = [[-2.75, 0.75], [-1.4, 2.05], [0.05, 1.45], [2.75, 0.15]];
+const TASK_SPOTS = [[-2.0, 0.3], [0.0, -0.7], [2.0, 0.3]];
+const SPOTS = { work: WORK_SPOTS, task: TASK_SPOTS };
 const COLS = 6, GX = 1.2, GZ = 1.2;
 
 let host, renderer, scene, camera, controls, world, ro;
 let built = false, running = false, raf = 0, onPick = null, onEnter = null;
 let HOUSE, TREE, ship, shipIre, updateShip = null, shipGoTo = null, pauseShift = null, bubble = null, pausedAt = 0;
 const say = { text: "", until: 0 };
+const barEls = {};
 let citizens = [], sig = "", cityGroup = null, hover = null, tip, labelEls = {}, frameN = 0;
 const updaters = [];
 const contGroups = {};
@@ -193,15 +197,15 @@ function build() {
 
   /* ---------- 대륙 ---------- */
   const VILLAGE = []; for (let x = -3.6; x <= 3.61; x += 1.2) for (let z = -3.6; z <= 3.61; z += 1.2) VILLAGE.push([x, z]);
-  function blobR(t, seed) { return 4.6 * (1 + 0.1 * Math.sin(3 * t + seed) + 0.06 * Math.sin(5 * t + seed * 2) + 0.035 * Math.sin(8 * t + seed * 3)); }
+  function blobR(t, seed, k) { return 4.6 * (k || 1) * (1 + 0.1 * Math.sin(3 * t + seed) + 0.06 * Math.sin(5 * t + seed * 2) + 0.035 * Math.sin(8 * t + seed * 3)); }
   function segDist(px, pz, ax, az, bx, bz) { const dx = bx - ax, dz = bz - az, l = dx * dx + dz * dz; let k = l ? ((px - ax) * dx + (pz - az) * dz) / l : 0; k = Math.max(0, Math.min(1, k)); return Math.hypot(px - ax - k * dx, pz - az - k * dz); }
   function makeHeight(id) {
-    const seed = id === "work" ? 0.7 : 2.4, sx = 1.12, sz = 0.92, off = id === "work" ? 3.1 : 17.3;
-    const pts = id === "work" ? WORK_SPOTS : VILLAGE;
-    const segs = []; if (id === "work") for (let i = 0; i < pts.length - 1; i++) segs.push([pts[i], pts[i + 1]]);
+    const seed = { work: 0.7, class: 2.4, task: 4.1 }[id], sx = 1.12, sz = 0.92, off = { work: 3.1, class: 17.3, task: 31.7 }[id], ks = CONT[id].scale;
+    const pts = SPOTS[id] || VILLAGE;
+    const segs = []; if (SPOTS[id]) for (let i = 0; i < pts.length - 1; i++) segs.push([pts[i], pts[i + 1]]);
     return function (x, z) {
       const u = x / sx, v = -z / sz, d = Math.hypot(u, v), t = Math.atan2(v, u);
-      const edge = blobR(t, seed) - d;
+      const edge = blobR(t, seed, ks) - d;
       if (edge < 0) return SEA - 0.25 + edge * 0.6;
       let y = SEA - 0.25 + (TOP - SEA + 0.25) * smooth(0, 0.8, edge);
       let near = 99; pts.forEach(p => near = Math.min(near, Math.hypot(x - p[0], z - p[1])));
@@ -232,8 +236,9 @@ function build() {
     const h = makeHeight(id);
     const geo = new THREE.PlaneGeometry(14, 12, 150, 128); geo.rotateX(-Math.PI / 2);
     const p = geo.attributes.position, col = new Float32Array(p.count * 3), c = new THREE.Color();
-    const grass = new THREE.Color(id === "work" ? 0x9cbf55 : 0x5cc08e), grass2 = new THREE.Color(id === "work" ? 0xc9b25a : 0x3e9e78);
-    const sand = new THREE.Color(0xf0d9a4), rock = new THREE.Color(0x8b7f9c), snow = new THREE.Color(0xf6f4ff), soil = new THREE.Color(id === "work" ? 0xd98a4a : 0x2a9d8f);
+    const PAL = { work: [0x9cbf55, 0xc9b25a, 0xd98a4a, 0x8a9a3a], class: [0x5cc08e, 0x3e9e78, 0x2a9d8f, 0x2a8a7a], task: [0xb9a4f2, 0x8f7bd8, 0x6f55b8, 0x7a6ac8] }[id];
+    const grass = new THREE.Color(PAL[0]), grass2 = new THREE.Color(PAL[1]);
+    const sand = new THREE.Color(0xf0d9a4), rock = new THREE.Color(0x8b7f9c), snow = new THREE.Color(0xf6f4ff), soil = new THREE.Color(PAL[2]);
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i), z = p.getZ(i), y = h(x, z); p.setY(i, y);
       if (y < SEA + 0.12) c.copy(y < SEA - 0.1 ? soil : sand);
@@ -251,14 +256,14 @@ function build() {
     const crowns = new THREE.InstancedMesh(crownG, new THREE.MeshStandardMaterial({ color: 0xffffff, flatShading: true }), N);
     trunks.castShadow = crowns.castShadow = true;
     const mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), ps = new THREE.Vector3();
-    const tc = [new THREE.Color(0x2f7d4f), new THREE.Color(0x3f9a5c), new THREE.Color(0x5aae5f), new THREE.Color(id === "work" ? 0x8a9a3a : 0x2a8a7a)];
+    const tc = [new THREE.Color(0x2f7d4f), new THREE.Color(0x3f9a5c), new THREE.Color(0x5aae5f), new THREE.Color(PAL[3])];
     let k = 0, tries = 0;
     while (k < N && tries < 6000) {
       tries++;
       const x = (Math.random() - 0.5) * 12, z = (Math.random() - 0.5) * 10, y = h(x, z);
       if (y < SEA + 0.15 || y > 2.3) continue;
       if (id === "class" && Math.abs(x) < 4.2 && Math.abs(z) < 3.7) continue;
-      if (id === "work" && WORK_SPOTS.some(pl => Math.hypot(x - pl[0], z - pl[1]) < 1.2)) continue;
+      if (SPOTS[id] && SPOTS[id].some(pl => Math.hypot(x - pl[0], z - pl[1]) < 1.3)) continue;
       if (y < TOP + 0.15 && vnoise(x * 0.8 + 4, z * 0.8) < 0.72) continue;
       const s = 0.7 + Math.random() * 0.7;
       ps.set(x, y - 0.02, z); sc.set(s, s * (0.9 + Math.random() * 0.4), s); q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.random() * 6);
@@ -267,12 +272,29 @@ function build() {
     trunks.count = crowns.count = k; g.add(trunks, crowns);
     return g;
   }
-  continent("work");
-  continent("class");
+  continent("work"); continent("class"); continent("task");
+  const mt = (grp, type, x, z, sx, sy, rot) => { const m = tileModel(type, h32(type + x + z) % 97); m.scale.set(sx, sy, sx); m.position.set(x, TOP, z); m.rotation.y = rot || 0; grp.add(m); return m; };
+  const flagAt = (grp, x, z, col) => { grp.add(mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.4, 5), M(0xdddddd), x, TOP + 0.7, z)); const f = mesh(new THREE.BoxGeometry(0.5, 0.28, 0.02), M(col), x + 0.27, TOP + 1.25, z); f.castShadow = false; grp.add(f); };
+  /* 수도: 시청 탑 · 자료관 · 게임장 · 분수 */
+  { const g = contGroups.work;
+    mt(g, "tower", WORK_SPOTS[2][0], WORK_SPOTS[2][1], 1.1, 1.5); mt(g, "school", WORK_SPOTS[0][0], WORK_SPOTS[0][1], 1.5, 1.5, 0.3); mt(g, "shop", WORK_SPOTS[1][0], WORK_SPOTS[1][1], 1.2, 1.3, -0.2); mt(g, "fountain", WORK_SPOTS[3][0], WORK_SPOTS[3][1], 1.3, 1.2);
+    flagAt(g, -2.3, 1.9, 0xe04b4b); flagAt(g, 1.3, 2.0, 0x4fa8ff); flagAt(g, 0.9, 0.5, 0xffd93d);
+    g.add(tree(-0.6, 0.2, 1.2), tree(1.4, 1.2, 1), tree(-3.8, 1.8, 1.1)); }
+  /* 제출항: 학교 · 집 · 등대 · 부두와 배 */
+  { const g = contGroups.task;
+    mt(g, "school", TASK_SPOTS[1][0], TASK_SPOTS[1][1], 1.7, 1.7, 0); mt(g, "house", TASK_SPOTS[0][0], TASK_SPOTS[0][1], 1.2, 1.3, 0.2); mt(g, "house", TASK_SPOTS[2][0], TASK_SPOTS[2][1], 1.2, 1.3, -0.2);
+    flagAt(g, 0.9, -0.1, 0x2f7fc1); flagAt(g, -1.0, 0.1, 0xf06292);
+    const lh = new THREE.Group(); lh.position.set(2.7, TOP, -1.2); g.add(lh);
+    [[0.34, 0.26, 0xffffff], [0.3, 0.24, 0xe04b4b], [0.26, 0.22, 0xffffff]].forEach(([r, h, c], i) => lh.add(mesh(new THREE.CylinderGeometry(r * 0.8, r, h * 2.4, 10), M(c), 0, 0.3 + i * 0.58, 0)));
+    lh.add(mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.22, 10), M(0xfff3a0, { emissive: 0xffd54f, emissiveIntensity: 0.9 }), 0, 2.0, 0)); lh.add(mesh(new THREE.ConeGeometry(0.28, 0.3, 10), M(0xc9654a), 0, 2.25, 0));
+    const beam = new THREE.Mesh(new THREE.ConeGeometry(0.9, 3.2, 14, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff3a0, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); beam.rotation.z = Math.PI / 2; beam.position.set(1.4, 2.0, 0); lh.add(beam);
+    updaters.push(t => { lh.rotation.y = t * 1.2; });
+    g.add(mesh(new THREE.BoxGeometry(0.6, 0.06, 2.7), M(0xb98a52), -1.3, SEA + 0.12, 3.9));
+    [-0.25, 0.25].forEach(dx => [3.0, 4.2, 5.0].forEach(z => g.add(mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.5, 5), M(0x7a5230), -1.3 + dx, SEA, z))));
+    const boats = [[-2.3, 5.1, 0xf06292], [-0.4, 5.8, 0x4fc3f7]].map(([x, z, c]) => { const b = new THREE.Group(); b.position.set(x, SEA + 0.05, z); g.add(b); b.add(mesh(new THREE.BoxGeometry(0.5, 0.18, 0.9), M(0x8a5a2b), 0, 0.05, 0)); b.add(mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.9, 4), M(0xdddddd), 0, 0.55, 0)); const sail = mesh(new THREE.ConeGeometry(0.34, 0.8, 3), M(c), 0, 0.6, 0.02); sail.scale.z = 0.12; b.add(sail); return b; });
+    updaters.push(t => boats.forEach((b, i) => { b.position.y = SEA + 0.05 + Math.sin(t * 1.5 + i * 2) * 0.05; b.rotation.z = Math.sin(t * 1.1 + i) * 0.08; }));
+    [[-1.0, 3.5, 0xffd54f], [-0.8, 3.7, 0xff8a65]].forEach(([x, z, c]) => g.add(mesh(new THREE.BoxGeometry(0.2, 0.16, 0.2), M(c), x - 0.5, TOP + 0.08, z - 0.2))); }
   const roofs = [0xe8833a, 0xd95d7a, 0x2a9d8f, 0x5b6bc4, 0xc9654a];
-  WORK_SPOTS.forEach((s, i) => { contGroups.work.add(house(s[0], s[1], roofs[i % 5], 1.5, i)); });
-  contGroups.work.add(tree(-0.6, 0.2, 1.2), tree(1.4, 1.2, 1), tree(-3.8, 1.8, 1.1));
-
 
   /* ---------- 화려한 장식: 무지개, 열기구, 반딧불, 꼬마전구 ---------- */
   (function () {
@@ -405,13 +427,14 @@ function build() {
   }
   function targets() {
     const list = [
-      { key: "work", pos: new THREE.Vector3(-6.2, 2.8, 0.2), text: "여기는 업무 대륙이에요!" },
-      { key: "class", pos: new THREE.Vector3(6.2, 2.8, 0.2), text: "여기는 수업 대륙이에요. 우리 반 시민이 살아요!" }
+      { key: "work", pos: new THREE.Vector3(CONT.work.center[0], 3.2, CONT.work.center[2]), text: "여기는 " + CONT.work.name + "이에요! 자료와 활동, 게임이 모여 있어요." },
+      { key: "task", pos: new THREE.Vector3(CONT.task.center[0], 3.0, CONT.task.center[2]), text: "여기는 " + CONT.task.name + "이에요. 과제를 제출하는 곳이에요!" },
+      { key: "class", pos: new THREE.Vector3(CONT.class.center[0], 3.2, CONT.class.center[2]), text: "여기는 " + CONT.class.name + "이에요. 내 세계를 지어요!" }
     ];
     citizens.forEach((c, i) => {
       if (!c.opened) return;
       const [x, z] = slotPos(i, citizens.length);
-      list.push({ key: "c" + c.no, pos: new THREE.Vector3(6.2 + x, TOP + 1.9, 0.2 + z), text: c.nick + "의 마을이에요!" });
+      list.push({ key: "c" + c.no, pos: new THREE.Vector3(CONT.class.center[0] + x, TOP + 1.9, CONT.class.center[2] + z), text: c.nick + "의 마을이에요!" });
     });
     return list;
   }
@@ -429,7 +452,7 @@ function build() {
     const cit = all.filter(t => t.key[0] === "c" && t.key !== "class");
     const r = Math.random();
     if (cit.length && r < 0.6) return cit[Math.floor(Math.random() * cit.length)];
-    const cont = all.filter(t => t.key === "work" || t.key === "class");
+    const cont = all.filter(t => t.key === "work" || t.key === "class" || t.key === "task");
     return (cont.length ? cont : all)[Math.floor(Math.random() * (cont.length ? cont.length : all.length))];
   }
   const bez = (a, m, b, e) => { const u = 1 - e; return new THREE.Vector3(u * u * a.x + 2 * u * e * m.x + e * e * b.x, u * u * a.y + 2 * u * e * m.y + e * e * b.y, u * u * a.z + 2 * u * e * m.z + e * e * b.z); };
@@ -513,27 +536,26 @@ function rebuildCity() {
 function ui() {
   const labels = document.createElement("div"); labels.className = "wlabels"; host.appendChild(labels);
   Object.keys(CONT).forEach(id => {
-    const b = document.createElement(id === "class" ? "button" : "div"); b.className = "wtag " + id;
-    if (id === "class") { b.type = "button"; b.setAttribute("aria-label", "수업 대륙: 마을로 들어가기"); b.addEventListener("click", enter); }
+    const b = document.createElement("button"); b.className = "wtag " + id; b.type = "button"; b.setAttribute("aria-label", CONT[id].name + " 들어가기"); b.addEventListener("click", () => enter(id));
     const t = document.createElement("b"); t.textContent = CONT[id].name; const s = document.createElement("span"); s.textContent = CONT[id].sub;
     b.append(t, s); labels.appendChild(b); labelEls[id] = b;
   });
   tip = document.createElement("div"); tip.className = "wtip"; tip.hidden = true; host.appendChild(tip);
   bubble = document.createElement("div"); bubble.className = "wsay"; host.appendChild(bubble);
   const bar = document.createElement("div"); bar.className = "wbar";
-  [["all", "전체 보기"], ["class", "수업 대륙"], ["work", "업무 대륙"]].forEach(([k, label]) => {
-    const b = document.createElement("button"); b.type = "button"; b.className = "wbtn"; b.textContent = label;
-    b.addEventListener("click", () => { if (k === "class") return enter(); focus(k); if (k !== "all" && shipGoTo) shipGoTo(k); }); bar.appendChild(b);
+  [["all", "전체 보기"], ["work"], ["task"], ["class"]].forEach(([k, label]) => {
+    const b = document.createElement("button"); b.type = "button"; b.className = "wbtn"; b.textContent = label || CONT[k].name; barEls[k] = b;
+    b.addEventListener("click", () => { focus(k); if (k !== "all" && shipGoTo) shipGoTo(k); }); bar.appendChild(b);
   });
   host.appendChild(bar);
-  const hint = document.createElement("div"); hint.className = "whint"; hint.textContent = "수업 대륙을 누르면 마을로 들어가요. 가까이 확대해서 집을 누르면 그 시민의 땅이 열려요. 우주선의 이레도 눌러 보세요.";
+  const hint = document.createElement("div"); hint.className = "whint"; hint.textContent = "대륙 이름표나 땅을 누르면 안으로 들어가요. 가까이 확대해서 집을 누르면 그 시민의 땅이 열려요. 우주선의 이레도 눌러 보세요.";
   host.appendChild(hint);
 }
 
 /* ---------- 카메라 이동 ---------- */
 let tween = null;
 function focus(k) {
-  const to = k === "class" ? { t: [6.2, 0.6, 0.2], p: [6.2, 7.2, 8.4] } : k === "work" ? { t: [-6.2, 0.6, 0.2], p: [-6.2, 8.5, 11] } : { t: [0, 0, 0], p: [0, 15, 30] };
+  const c = CONT[k], to = c ? { t: [c.center[0], 0.6, c.center[2]], p: [c.center[0], 8.2, c.center[2] + 10] } : { t: [0, 0, 0], p: [0, 17, 30] };
   tween = { t0: performance.now(), ms: reduce ? 1 : 1000, fp: camera.position.clone(), ft: controls.target.clone(), tp: new THREE.Vector3(...to.p), tt: new THREE.Vector3(...to.t) };
   controls.autoRotate = false;
 }
@@ -541,7 +563,7 @@ function focus(k) {
 /* ---------- 선택과 말풍선 ---------- */
 const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
 const NEAR = 20; // 카메라가 이보다 가까울 때만 집을 하나씩 고른다. 멀리서는 대륙 전체가 마을 입구다.
-function enter() { tip.hidden = true; if (onEnter) onEnter(); }
+function enter(id) { tip.hidden = true; if (onEnter) onEnter(id || "class"); }
 /* 누른 곳: 가까이서 집 → { no }, 수업 대륙 → { enter: true }, 그 밖 → null */
 function pickAt(ev) {
   const r = renderer.domElement.getBoundingClientRect();
@@ -550,9 +572,10 @@ function pickAt(ev) {
   if (cityGroup && camera.position.distanceTo(controls.target) < NEAR) {
     for (const h of ray.intersectObjects(cityGroup.children, true)) { let o = h.object; while (o && !o.userData.no) o = o.parent; if (o) return { no: o.userData.no }; }
   }
-  const first = ray.intersectObjects([contGroups.work, contGroups.class, cityGroup].filter(Boolean), true).find(h => h.point.y > SEA);
-  let o = first && first.object; while (o && o !== contGroups.class && o !== cityGroup) o = o.parent;
-  return o ? { enter: true } : null;
+  const first = ray.intersectObjects([contGroups.work, contGroups.class, contGroups.task, cityGroup].filter(Boolean), true).find(h => h.point.y > SEA);
+  let o = first && first.object, id = null;
+  while (o) { if (o === cityGroup || o === contGroups.class) { id = "class"; break; } if (o === contGroups.work) { id = "work"; break; } if (o === contGroups.task) { id = "task"; break; } o = o.parent; }
+  return id ? { enter: id } : null;
 }
 function wire() {
   const el = renderer.domElement;
@@ -565,7 +588,7 @@ function wire() {
     const r = renderer.domElement.getBoundingClientRect();
     mouse.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); ray.setFromCamera(mouse, camera);
     if (ship && ray.intersectObject(ship, true).length) { say.text = "안녕! 나는 이레야. 같이 도시를 둘러볼래?"; say.until = performance.now() + 4000; return; }
-    const hit = pickAt(e); if (!hit) return; if (hit.enter) enter(); else if (onPick) onPick(hit.no);
+    const hit = pickAt(e); if (!hit) return; if (hit.enter) enter(hit.enter); else if (onPick) onPick(hit.no);
   });
   el.addEventListener("pointermove", e => {
     if (pend || e.buttons) return; pend = true;
@@ -575,7 +598,7 @@ function wire() {
       hover = no || null; el.style.cursor = hit ? "pointer" : "grab";
       if (hit) {
         const c = citizens.find(x => x.no === no);
-        tip.textContent = hit.enter ? "마을로 들어가기" : c ? c.nick + (c.opened ? " · 건물 " + c.count + "채" : " · 아직 빈 땅") : "";
+        tip.textContent = hit.enter ? CONT[hit.enter].name + " 들어가기" : c ? c.nick + (c.opened ? " · 건물 " + c.count + "채" : " · 아직 빈 땅") : "";
         const r = host.getBoundingClientRect(); tip.style.left = (e.clientX - r.left + 14) + "px"; tip.style.top = (e.clientY - r.top + 14) + "px"; tip.hidden = false;
       } else tip.hidden = true;
     });
@@ -618,13 +641,14 @@ function resize() {
 
 window.EreverseWorld = {
   /* host: 3D 화면을 담는 요소. 처음 한 번만 만들어 지고 이후 다른 곳으로 옮겨도 된다. */
-  mount(el, pick, enterVillage) {
+  mount(el, pick, enterVillage, names) {
     if (built) return true;
+    if (names) Object.keys(names).forEach(k => { if (CONT[k]) Object.assign(CONT[k], names[k]); });
     host = el; onPick = pick; onEnter = enterVillage;
     try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false }); } catch (e) { return false; }
     renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.75));
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    renderer.domElement.setAttribute("aria-label", "eReverse 세계지도: 업무 대륙과 수업 대륙이 떠 있는 작은 행성");
+    renderer.domElement.setAttribute("aria-label", "eReverse 세계지도: 수도, 제출항, 건설 대륙이 떠 있는 작은 행성");
     host.appendChild(renderer.domElement);
     build();
     controls = new THREE.OrbitControls(camera, renderer.domElement);
