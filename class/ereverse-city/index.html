@@ -320,7 +320,7 @@ function header(){
   else if(st){const opened=!!landOf(no);who='<div class="who">'+av(st.seed||st.nick,34,!opened)+'<div><b>'+esc(st.nick)+'</b><small>'+(opened?'시민':'땅을 기다리는 중')+'</small></div><button class="btn sm" data-act="logout">나가기</button></div>';}
   else who='<div class="who"><button class="btn sm" data-act="open-login">로그인</button></div>';
   return '<header class="top"><div class="top-in"><button class="brand" type="button" data-act="tab" data-tab="world" aria-label="eReverse 홈"><b>e</b>Reverse</button><nav class="tabs" aria-label="메뉴">'+
-    tabs.map(t=>'<button class="tab" data-act="tab" data-tab="'+t[0]+'"'+(S.tab===t[0]||(t[0]==='base'&&(S.tab==='activity'||S.tab==='homework'))?' aria-current="page"':'')+'>'+t[1]+'</button>').join('')+
+    tabs.map(t=>'<button class="tab" data-act="tab" data-tab="'+t[0]+'"'+(S.tab===t[0]||(t[0]==='base'&&['activity','training','homework'].includes(S.tab))?' aria-current="page"':'')+'>'+t[1]+'</button>').join('')+
     '</nav>'+who+'</div></header>';
 }
 function body(){
@@ -331,6 +331,7 @@ function body(){
   else if(S.tab==='explore')v=exploreView();
   else if(S.tab==='base')v=baseView();
   else if(S.tab==='activity')v=boardView('activity');
+  else if(S.tab==='training')v=boardView('training');
   else if(S.tab==='homework')v=boardView('homework');
   else if(S.tab==='roster'&&S.teacher)v=rosterView();
   else if(S.tab==='land')v=landView();
@@ -377,29 +378,33 @@ function registerCard(){
 }
 
 /* ---------- 작전기지 ---------- */
+/* 서버 게시판은 activity 하나라서, 훈련장 글은 제목 앞의 표시로 구분한다 */
+const TRAIN='[훈련] ';
+const isTrain=p=>p.title.startsWith(TRAIN);
+const titleOf=p=>isTrain(p)?p.title.slice(TRAIN.length):p.title;
 function baseNav(){
-  return '<div class="row">'+[['base','사령탑'],['activity','자료실 · 훈련장'],['homework',NAMES.task.name]].map(t=>'<button class="btn sm'+(S.tab===t[0]?' primary':'')+'" data-act="tab" data-tab="'+t[0]+'">'+t[1]+'</button>').join('')+'</div>';
+  return '<div class="row">'+[['base','사령탑'],['activity','자료실'],['training','훈련장'],['homework',NAMES.task.name]].map(t=>'<button class="btn sm'+(S.tab===t[0]?' primary':'')+'" data-act="tab" data-tab="'+t[0]+'">'+t[1]+'</button>').join('')+'</div>';
 }
 function baseView(){
   const todo=S.posts.filter(p=>p.board==='homework'&&(S.teacher||!S.mySubs[p.id])).slice(0,5);
   const news=S.posts.filter(p=>p.board==='activity').slice(0,3);
-  const rows=(list,extra,none)=>list.length?list.map(p=>'<div class="row"><b class="grow">'+esc(p.title)+'</b>'+extra(p)+'</div>').join(''):'<p class="muted small">'+none+'</p>';
+  const rows=(list,extra,none)=>list.length?list.map(p=>'<div class="row"><b class="grow">'+esc(titleOf(p))+'</b>'+extra(p)+'</div>').join(''):'<p class="muted small">'+none+'</p>';
   let h='<div class="head"><div><h2>\uD83C\uDFD5 '+NAMES.work.name+'</h2><p>사령탑에서 안내를 확인하고, 기지에서 활동하고 과제를 제출해요. 받은 재료로 '+NAMES.class.name+'에 문명을 건설해요.</p></div></div>'+baseNav()+registerCard();
   h+='<div class="card"><h3>\uD83D\uDDFC 사령탑 안내</h3><h4>'+(S.teacher||!me()?'올라온 과제':'아직 제출하지 않은 과제')+'</h4>'+
     rows(todo,p=>p.due?'<span class="chip gray">마감 '+esc(p.due)+'</span>':'','지금은 제출할 과제가 없어요.')+
     '<h4>새 안내</h4>'+rows(news,p=>'<span class="muted small">'+fmt(p.at)+'</span>','아직 올라온 안내가 없어요.')+'</div>';
-  h+='<div class="list">'+[['\uD83D\uDCDA 자료실','수업 자료 파일과 안내를 받아요.','activity'],['\uD83C\uDFAF 훈련장','활동과 게임을 해요.','activity'],['\uD83D\uDCEE '+NAMES.task.name,'과제를 제출하고 피드백과 재료를 받아요.','homework']].map(x=>
+  h+='<div class="list">'+[['\uD83D\uDCDA 자료실','수업 자료 파일과 안내를 받아요.','activity'],['\uD83C\uDFAF 훈련장','활동과 게임을 해요.','training'],['\uD83D\uDCEE '+NAMES.task.name,'과제를 제출하고 피드백과 재료를 받아요.','homework']].map(x=>
     '<div class="card"><div class="row"><div class="grow"><h3>'+x[0]+'</h3><p class="muted small">'+x[1]+'</p></div><button class="btn primary" data-act="tab" data-tab="'+x[2]+'">들어가기</button></div></div>').join('')+'</div>';
   return h;
 }
 
 function boardView(kind){
   const isHw=kind==='homework';
-  const posts=S.posts.filter(p=>p.board===kind);
-  let h='<div class="head"><div><h2>'+(isHw?'\uD83D\uDCEE '+NAMES.task.name+' · 과제 제출':'\uD83D\uDCDA 자료실 · 훈련장')+'</h2><p>'+(isHw?'과제를 제출하면 선생님이 확인하고 재료를 지급해요. 재료는 '+NAMES.class.name+'에서 집을 짓는 데 써요.':'선생님이 보내 주신 자료 파일, 활동 안내, 게임 링크가 모여 있어요. 링크를 누르면 바로 열려요.')+'</p></div></div>'+baseNav();
+  const posts=S.posts.filter(p=>isHw?p.board==='homework':p.board==='activity'&&isTrain(p)===(kind==='training'));
+  let h='<div class="head"><div><h2>'+(isHw?'\uD83D\uDCEE '+NAMES.task.name+' · 과제 제출':(kind==='training'?'\uD83C\uDFAF 훈련장':'\uD83D\uDCDA 자료실'))+'</h2><p>'+(isHw?'과제를 제출하면 선생님이 확인하고 재료를 지급해요. 재료는 '+NAMES.class.name+'에서 집을 짓는 데 써요.':kind==='training'?'활동 안내와 게임 링크가 모여 있어요. 링크를 누르면 바로 열려요.':'선생님이 보내 주신 자료 파일과 안내가 모여 있어요. 링크를 누르면 바로 열려요.')+'</p></div></div>'+baseNav();
   if(isHw)h+=registerCard();
   if(S.teacher){
-    const p=kind==='homework'?'hw':'act';
+    const p=kind==='homework'?'hw':kind==='training'?'trn':'act';
     h+='<div class="card"><h3>새 '+(isHw?'과제':'글')+' 올리기</h3>'+
       '<div class="field"><label for="'+p+'T">제목</label><input type="text" id="'+p+'T" data-draft="'+p+'T" value="'+esc(S.draft[p+'T']||'')+'"></div>'+
       '<div class="field"><label for="'+p+'B">내용</label><textarea id="'+p+'B" data-draft="'+p+'B">'+esc(S.draft[p+'B']||'')+'</textarea></div>'+
@@ -411,7 +416,7 @@ function boardView(kind){
   return h;
 }
 function actCard(p){
-  return '<article class="card post"><div class="post-h"><h3>'+esc(p.title)+'</h3><span class="muted small">'+fmt(p.at)+'</span></div><div class="body">'+linkify(p.body)+'</div>'+
+  return '<article class="card post"><div class="post-h"><h3>'+esc(titleOf(p))+'</h3><span class="muted small">'+fmt(p.at)+'</span></div><div class="body">'+linkify(p.body)+'</div>'+
     (S.teacher?'<div><button class="btn sm danger" data-act="post-del" data-id="'+esc(p.id)+'">삭제</button></div>':'')+'</article>';
 }
 function grantsFor(no,ref){return S.grants.filter(g=>g.no===no&&g.ref===ref);}
@@ -635,10 +640,10 @@ async function guard(fn){
   finally{S.busy=false;}
 }
 async function addPost(board){
-  const p=board==='homework'?'hw':'act';
+  const p=board==='homework'?'hw':board==='training'?'trn':'act';
   const title=(S.draft[p+'T']||'').trim(), text=(S.draft[p+'B']||'').trim();
   if(!title)return toast('제목을 입력하세요.');
-  await call('addPost',{board:board,title:title,body:text,due:board==='homework'?(S.draft.hwD||''):''});
+  await call('addPost',{board:board==='homework'?'homework':'activity',title:(board==='training'?TRAIN:'')+title,body:text,due:board==='homework'?(S.draft.hwD||''):''});
   S.draft[p+'T']='';S.draft[p+'B']='';S.draft.hwD='';
   toast('올렸어요.');
 }
@@ -744,7 +749,7 @@ async function ensureWorld(){
     if(!window.EreverseModels)await loadScript('models.js');
     if(!window.EreverseWorld)await loadScript('world.js');
     worldHost=document.createElement('div');worldHost.className='worldhost';
-    S.world=window.EreverseWorld.mount(worldHost,no=>{if(S.demo||String(no).indexOf('demo')===0)return;S.modal={type:'plot',no:no};render(true);},id=>{S.tab=id==='work'?'base':'explore';render(true);},NAMES)?'ready':'fail';
+    S.world=window.EreverseWorld.mount(worldHost,no=>{if(S.demo||String(no).indexOf('demo')===0)return;S.modal={type:'plot',no:no};render(true);},id=>{S.tab={work:'base',archive:'activity',training:'training',report:'homework'}[id]||'explore';render(true);},NAMES)?'ready':'fail';
   }catch(e){S.world='fail';console.error('world',e&&e.message||e);}
   render(true);
 }

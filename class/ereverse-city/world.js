@@ -5,10 +5,13 @@
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const SEA = 0.2, R_WORLD = 15, TOP = 0.6;
 const CONT = {
-  work: { name: "작전기지", sub: "사령탑·자료실·훈련장·보고소", center: [-6.8, 0, 0], scale: 1 },
+  work: { name: "작전기지", sub: "사령탑·자료실·훈련장·보고소", center: [-6.8, 0, 0], scale: 1.1 },
   class: { name: "개척지", sub: "나의 문명을 건설하는 땅", center: [6.8, 0, 0], scale: 1 }
 };
-const WORK_SPOTS = [[-2.75, 0.75], [-1.4, 2.05], [0.05, 1.45], [2.75, 0.15]];
+const WORK_SPOTS = [[-2.9, 0], [-1.1, 2.3], [0.3, -0.9], [2.5, 1.4]]; // 자료실 · 보고소 · 사령탑 · 훈련장
+/* 작전기지의 장소: 누르면 해당 메뉴로 들어간다 */
+const PLACES = { work: "사령탑", archive: "자료실", training: "훈련장", report: "보고소" };
+let placeGroup = null;
 const SPOTS = { work: WORK_SPOTS };
 const COLS = 6, GX = 1.2, GZ = 1.2;
 
@@ -273,17 +276,25 @@ function build() {
   continent("work"); continent("class");
   const mt = (grp, type, x, z, sx, sy, rot) => { const m = tileModel(type, h32(type + x + z) % 97); m.scale.set(sx, sy, sx); m.position.set(x, TOP, z); m.rotation.y = rot || 0; grp.add(m); return m; };
   const flagAt = (grp, x, z, col) => { grp.add(mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.4, 5), M(0xdddddd), x, TOP + 0.7, z)); const f = mesh(new THREE.BoxGeometry(0.5, 0.28, 0.02), M(col), x + 0.27, TOP + 1.25, z); f.castShadow = false; grp.add(f); };
-  /* 작전기지: 사령탑 · 자료실 · 훈련장 · 보고소(등대) */
-  { const g = contGroups.work;
-    mt(g, "tower", WORK_SPOTS[2][0], WORK_SPOTS[2][1], 1.1, 1.5); mt(g, "school", WORK_SPOTS[0][0], WORK_SPOTS[0][1], 1.5, 1.5, 0.3); mt(g, "fountain", WORK_SPOTS[3][0], WORK_SPOTS[3][1], 1.3, 1.2);
-    const lh = new THREE.Group(); lh.position.set(WORK_SPOTS[1][0], TOP, WORK_SPOTS[1][1]); g.add(lh);
+  /* 작전기지: 장소마다 따로 바닥(지형)을 깔고 건물·이름표를 세운다. 어느 것을 눌러도 그 장소로 들어간다 */
+  { placeGroup = new THREE.Group(); contGroups.work.add(placeGroup);
+    const place = (key, i, color, labelY) => {
+      const g = new THREE.Group(); g.position.set(WORK_SPOTS[i][0], 0, WORK_SPOTS[i][1]); g.userData.place = key; placeGroup.add(g);
+      g.add(mesh(new THREE.CylinderGeometry(1.08, 1.16, 0.14, 8), M(color), 0, TOP + 0.03, 0));
+      const sp = EreverseModels.nameSprite(PLACES[key], 1.9, 0.48); sp.material.depthTest = false; sp.renderOrder = 5; sp.position.set(0, TOP + labelY, 0); g.add(sp);
+      return g;
+    };
+    const cmd = place("work", 2, 0xe8b04b, 3.0); mt(cmd, "tower", 0, 0, 1.2, 1.5);
+    const arc = place("archive", 0, 0x5b8fd6, 1.8); mt(arc, "school", 0, 0, 1.5, 1.5, 0.3);
+    const trn = place("training", 3, 0xd9694f, 1.7);
+    [[-0.45, -0.15], [0.45, -0.15], [0, 0.4]].forEach(([x, z]) => {
+      trn.add(mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.55, 5), M(0x7a4b2a), x, TOP + 0.35, z));
+      [[0.3, 0xffffff], [0.2, 0xe04b4b], [0.09, 0xffffff]].forEach(([r, c], k) => { const d = mesh(new THREE.CylinderGeometry(r, r, 0.05, 16), M(c), x, TOP + 0.75, z + k * 0.015); d.rotation.x = Math.PI / 2; trn.add(d); });
+    });
+    const rpt = place("report", 1, 0x8f7bd8, 2.8);
+    const lh = new THREE.Group(); lh.position.set(0, TOP, 0); rpt.add(lh);
     [[0.34, 0.26, 0xffffff], [0.3, 0.24, 0xe04b4b], [0.26, 0.22, 0xffffff]].forEach(([r, h, c], i) => lh.add(mesh(new THREE.CylinderGeometry(r * 0.8, r, h * 2.4, 10), M(c), 0, 0.3 + i * 0.58, 0)));
-    lh.add(mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.22, 10), M(0xfff3a0, { emissive: 0xffd54f, emissiveIntensity: 0.9 }), 0, 2.0, 0)); lh.add(mesh(new THREE.ConeGeometry(0.28, 0.3, 10), M(0xc9654a), 0, 2.25, 0));
-    const beam = new THREE.Mesh(new THREE.ConeGeometry(0.9, 3.2, 14, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff3a0, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); beam.rotation.z = Math.PI / 2; beam.position.set(1.4, 2.0, 0); lh.add(beam);
-    updaters.push(t => { lh.rotation.y = t * 1.2; });
-    [["사령탑", 2, 3.0], ["자료실", 0, 1.55], ["훈련장", 3, 1.5], ["보고소", 1, 3.15]].forEach(([name, i, y]) => { const sp = EreverseModels.nameSprite(name, 1.9, 0.48); sp.material.depthTest = false; sp.renderOrder = 5; sp.position.set(WORK_SPOTS[i][0], TOP + y, WORK_SPOTS[i][1]); g.add(sp); });
-    flagAt(g, -2.3, 1.9, 0xe04b4b); flagAt(g, 1.3, 2.0, 0x4fa8ff); flagAt(g, 0.9, 0.5, 0xffd93d);
-    g.add(tree(-0.6, 0.2, 1.2), tree(1.4, 1.2, 1), tree(-3.8, 1.8, 1.1)); }
+    lh.add(mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.22, 10), M(0xfff3a0, { emissive: 0xffd54f, emissiveIntensity: 0.9 }), 0, 2.0, 0)); lh.add(mesh(new THREE.ConeGeometry(0.28, 0.3, 10), M(0xc9654a), 0, 2.25, 0)); }
   const roofs = [0xe8833a, 0xd95d7a, 0x2a9d8f, 0x5b6bc4, 0xc9654a];
 
   /* ---------- 화려한 장식: 무지개, 열기구, 반딧불, 꼬마전구 ---------- */
@@ -417,7 +428,7 @@ function build() {
   }
   function targets() {
     const list = [
-      { key: "work", pos: new THREE.Vector3(CONT.work.center[0], 3.2, CONT.work.center[2]), text: "여기는 작전기지예요! 사령탑에서 안내를 받고, 활동하고 과제를 제출해요." },
+      { key: "work", pos: new THREE.Vector3(CONT.work.center[0] + 4.6, 4.6, CONT.work.center[2] - 2.6), text: "여기는 작전기지예요! 사령탑에서 안내를 받고, 활동하고 과제를 제출해요." },
       { key: "class", pos: new THREE.Vector3(CONT.class.center[0], 3.2, CONT.class.center[2]), text: "여기는 " + CONT.class.name + "예요. 결과물로 문명을 건설해요!" }
     ];
     citizens.forEach((c, i) => {
@@ -537,14 +548,14 @@ function ui() {
     b.addEventListener("click", () => { focus(k); if (k !== "all" && shipGoTo) shipGoTo(k); }); bar.appendChild(b);
   });
   host.appendChild(bar);
-  const hint = document.createElement("div"); hint.className = "whint"; hint.textContent = "섬 이름표나 땅을 누르면 안으로 들어가요. 가까이 확대해서 집을 누르면 그 시민의 땅이 열려요. 우주선의 이레도 눌러 보세요.";
+  const hint = document.createElement("div"); hint.className = "whint"; hint.textContent = "기지의 건물이나 섬 이름표를 누르면 안으로 들어가요. 가까이 확대해서 집을 누르면 그 시민의 땅이 열려요. 우주선의 이레도 눌러 보세요.";
   host.appendChild(hint);
 }
 
 /* ---------- 카메라 이동 ---------- */
 let tween = null;
 function focus(k) {
-  const c = CONT[k], to = c ? { t: [c.center[0], 0.6, c.center[2]], p: [c.center[0], 8.2, c.center[2] + 10] } : { t: [0, 0, 0], p: [0, 17, 30] };
+  const c = CONT[k], to = c ? { t: [c.center[0], 0.6, c.center[2]], p: [c.center[0], k === "work" ? 11.5 : 8.2, c.center[2] + 10] } : { t: [0, 0, 0], p: [0, 17, 30] };
   tween = { t0: performance.now(), ms: reduce ? 1 : 1000, fp: camera.position.clone(), ft: controls.target.clone(), tp: new THREE.Vector3(...to.p), tt: new THREE.Vector3(...to.t) };
   controls.autoRotate = false;
 }
@@ -561,6 +572,8 @@ function pickAt(ev) {
   if (cityGroup && camera.position.distanceTo(controls.target) < NEAR) {
     for (const h of ray.intersectObjects(cityGroup.children, true)) { let o = h.object; while (o && !o.userData.no) o = o.parent; if (o) return { no: o.userData.no }; }
   }
+  const spot = placeGroup && ray.intersectObjects(placeGroup.children, true)[0];
+  if (spot) { let q = spot.object; while (q && !q.userData.place) q = q.parent; if (q) return { enter: q.userData.place }; }
   const first = ray.intersectObjects([contGroups.work, contGroups.class, cityGroup].filter(Boolean), true).find(h => h.point.y > SEA);
   let o = first && first.object, id = null;
   while (o) { if (o === cityGroup || o === contGroups.class) { id = "class"; break; } if (o === contGroups.work) { id = "work"; break; } o = o.parent; }
@@ -576,7 +589,7 @@ function wire() {
     if (moved > 6) return;
     const r = renderer.domElement.getBoundingClientRect();
     mouse.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); ray.setFromCamera(mouse, camera);
-    if (ship && ray.intersectObject(ship, true).length) { say.text = "안녕! 나는 이레야. 같이 도시를 둘러볼래?"; say.until = performance.now() + 4000; return; }
+    if (ship && !(placeGroup && ray.intersectObjects(placeGroup.children, true).length) && ray.intersectObject(ship, true).length) { say.text = "안녕! 나는 이레야. 같이 도시를 둘러볼래?"; say.until = performance.now() + 4000; return; }
     const hit = pickAt(e); if (!hit) return; if (hit.enter) enter(hit.enter); else if (onPick) onPick(hit.no);
   });
   el.addEventListener("pointermove", e => {
@@ -587,7 +600,7 @@ function wire() {
       hover = no || null; el.style.cursor = hit ? "pointer" : "grab";
       if (hit) {
         const c = citizens.find(x => x.no === no);
-        tip.textContent = hit.enter ? CONT[hit.enter].name + " 들어가기" : c ? c.nick + (c.opened ? " · 건물 " + c.count + "채" : " · 아직 빈 땅") : "";
+        tip.textContent = hit.enter ? (PLACES[hit.enter] || CONT[hit.enter].name) + " 들어가기" : c ? c.nick + (c.opened ? " · 건물 " + c.count + "채" : " · 아직 빈 땅") : "";
         const r = host.getBoundingClientRect(); tip.style.left = (e.clientX - r.left + 14) + "px"; tip.style.top = (e.clientY - r.top + 14) + "px"; tip.hidden = false;
       } else tip.hidden = true;
     });
@@ -614,7 +627,7 @@ function frame(now) {
   renderer.render(scene, camera);
   const w = host.clientWidth, h = host.clientHeight;
   Object.keys(labelEls).forEach(id => {
-    tmp.set(CONT[id].center[0], id === "class" ? 4.8 : 4.0, CONT[id].center[2]).project(camera);
+    tmp.set(CONT[id].center[0], id === "class" ? 4.8 : 5.4, CONT[id].center[2]).project(camera);
     const el = labelEls[id];
     el.style.opacity = tmp.z < 1 ? 1 : 0;
     el.style.left = ((tmp.x + 1) / 2 * w) + "px"; el.style.top = ((1 - tmp.y) / 2 * h) + "px";
