@@ -189,8 +189,8 @@ body.home{overflow:hidden}
 "use strict";
 /* 구글 시트 연결: Apps Script 웹 앱 주소(…/exec)를 넣으세요. 비워 두면 이 기기에서만 저장되는 연습 모드예요. */
 const SHEET_URL = "https://script.google.com/macros/s/AKfycbx-oiYmaQMlADccKrnf_vJxAhl88SJoE9r2zrj5qBHD57NH-uhR-0WfckdabnlHOExngA/exec";
-/* 대륙 이름: 여기만 고치면 지도·메뉴·제목이 모두 바뀝니다 */
-const NAMES={work:{name:'수도',sub:'자료·활동·게임'},task:{name:'제출항',sub:'과제를 부치는 곳'},class:{name:'건설 대륙',sub:'나의 세계를 짓는 땅'}};
+/* 섬·장소 이름: 여기만 고치면 지도·메뉴·제목이 모두 바뀝니다 */
+const NAMES={work:{name:'작전기지',sub:'사령탑·자료실·훈련장·보고소'},task:{name:'보고소',sub:'과제를 제출하는 곳'},class:{name:'개척지',sub:'나의 문명을 건설하는 땅'}};
 const $app=document.getElementById('app');
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const linkify=s=>esc(s).replace(/https:\/\/[^\s<]+/g,u=>'<a href="'+u+'" target="_blank" rel="noopener noreferrer">'+u+'</a>');
@@ -314,13 +314,13 @@ function render(force){
 /* ---------- 화면 ---------- */
 function header(){
   const no=me(), st=no&&S.students[no];
-  const tabs=[['world','세계지도'],['activity',NAMES.work.name],['homework',NAMES.task.name],['explore',NAMES.class.name],['city','도시'],[S.teacher?'roster':'land',S.teacher?'시민 관리':'내 땅']];
+  const tabs=[['world','세계지도'],['base',NAMES.work.name],['explore',NAMES.class.name],['city','도시'],[S.teacher?'roster':'land',S.teacher?'시민 관리':'내 땅']];
   let who='';
   if(S.teacher)who='<div class="who"><div><b>선생님</b><small>도시 관리자</small></div><button class="btn sm" data-act="logout">나가기</button></div>';
   else if(st){const opened=!!landOf(no);who='<div class="who">'+av(st.seed||st.nick,34,!opened)+'<div><b>'+esc(st.nick)+'</b><small>'+(opened?'시민':'땅을 기다리는 중')+'</small></div><button class="btn sm" data-act="logout">나가기</button></div>';}
   else who='<div class="who"><button class="btn sm" data-act="open-login">로그인</button></div>';
   return '<header class="top"><div class="top-in"><button class="brand" type="button" data-act="tab" data-tab="world" aria-label="eReverse 홈"><b>e</b>Reverse</button><nav class="tabs" aria-label="메뉴">'+
-    tabs.map(t=>'<button class="tab" data-act="tab" data-tab="'+t[0]+'"'+(S.tab===t[0]?' aria-current="page"':'')+'>'+t[1]+'</button>').join('')+
+    tabs.map(t=>'<button class="tab" data-act="tab" data-tab="'+t[0]+'"'+(S.tab===t[0]||(t[0]==='base'&&(S.tab==='activity'||S.tab==='homework'))?' aria-current="page"':'')+'>'+t[1]+'</button>').join('')+
     '</nav>'+who+'</div></header>';
 }
 function body(){
@@ -329,6 +329,7 @@ function body(){
   if(S.tab==='city')v=cityView();
   else if(S.tab==='world')v=worldView();
   else if(S.tab==='explore')v=exploreView();
+  else if(S.tab==='base')v=baseView();
   else if(S.tab==='activity')v=boardView('activity');
   else if(S.tab==='homework')v=boardView('homework');
   else if(S.tab==='roster'&&S.teacher)v=rosterView();
@@ -375,10 +376,27 @@ function registerCard(){
     '<div><button class="btn sm" data-act="open-login">선생님이세요?</button></div></div>';
 }
 
+/* ---------- 작전기지 ---------- */
+function baseNav(){
+  return '<div class="row">'+[['base','사령탑'],['activity','자료실 · 훈련장'],['homework',NAMES.task.name]].map(t=>'<button class="btn sm'+(S.tab===t[0]?' primary':'')+'" data-act="tab" data-tab="'+t[0]+'">'+t[1]+'</button>').join('')+'</div>';
+}
+function baseView(){
+  const todo=S.posts.filter(p=>p.board==='homework'&&(S.teacher||!S.mySubs[p.id])).slice(0,5);
+  const news=S.posts.filter(p=>p.board==='activity').slice(0,3);
+  const rows=(list,extra,none)=>list.length?list.map(p=>'<div class="row"><b class="grow">'+esc(p.title)+'</b>'+extra(p)+'</div>').join(''):'<p class="muted small">'+none+'</p>';
+  let h='<div class="head"><div><h2>\uD83C\uDFD5 '+NAMES.work.name+'</h2><p>사령탑에서 안내를 확인하고, 기지에서 활동하고 과제를 제출해요. 받은 재료로 '+NAMES.class.name+'에 문명을 건설해요.</p></div></div>'+baseNav()+registerCard();
+  h+='<div class="card"><h3>\uD83D\uDDFC 사령탑 안내</h3><h4>'+(S.teacher||!me()?'올라온 과제':'아직 제출하지 않은 과제')+'</h4>'+
+    rows(todo,p=>p.due?'<span class="chip gray">마감 '+esc(p.due)+'</span>':'','지금은 제출할 과제가 없어요.')+
+    '<h4>새 안내</h4>'+rows(news,p=>'<span class="muted small">'+fmt(p.at)+'</span>','아직 올라온 안내가 없어요.')+'</div>';
+  h+='<div class="list">'+[['\uD83D\uDCDA 자료실','수업 자료 파일과 안내를 받아요.','activity'],['\uD83C\uDFAF 훈련장','활동과 게임을 해요.','activity'],['\uD83D\uDCEE '+NAMES.task.name,'과제를 제출하고 피드백과 재료를 받아요.','homework']].map(x=>
+    '<div class="card"><div class="row"><div class="grow"><h3>'+x[0]+'</h3><p class="muted small">'+x[1]+'</p></div><button class="btn primary" data-act="tab" data-tab="'+x[2]+'">들어가기</button></div></div>').join('')+'</div>';
+  return h;
+}
+
 function boardView(kind){
   const isHw=kind==='homework';
   const posts=S.posts.filter(p=>p.board===kind);
-  let h='<div class="head"><div><h2>'+(isHw?'\uD83D\uDEA2 '+NAMES.task.name+' · 과제 제출':'\uD83C\uDFDB '+NAMES.work.name+' · 자료·활동·게임')+'</h2><p>'+(isHw?'과제를 제출하면 선생님이 확인하고 재료를 지급해요. 재료는 '+NAMES.class.name+'에서 집을 짓는 데 써요.':'선생님이 보내 주신 자료 파일, 활동 안내, 게임 링크가 모여 있어요. 링크를 누르면 바로 열려요.')+'</p></div></div>';
+  let h='<div class="head"><div><h2>'+(isHw?'\uD83D\uDCEE '+NAMES.task.name+' · 과제 제출':'\uD83D\uDCDA 자료실 · 훈련장')+'</h2><p>'+(isHw?'과제를 제출하면 선생님이 확인하고 재료를 지급해요. 재료는 '+NAMES.class.name+'에서 집을 짓는 데 써요.':'선생님이 보내 주신 자료 파일, 활동 안내, 게임 링크가 모여 있어요. 링크를 누르면 바로 열려요.')+'</p></div></div>'+baseNav();
   if(isHw)h+=registerCard();
   if(S.teacher){
     const p=kind==='homework'?'hw':'act';
@@ -726,7 +744,7 @@ async function ensureWorld(){
     if(!window.EreverseModels)await loadScript('models.js');
     if(!window.EreverseWorld)await loadScript('world.js');
     worldHost=document.createElement('div');worldHost.className='worldhost';
-    S.world=window.EreverseWorld.mount(worldHost,no=>{if(S.demo||String(no).indexOf('demo')===0)return;S.modal={type:'plot',no:no};render(true);},id=>{S.tab=id==='work'?'activity':id==='task'?'homework':'explore';render(true);},NAMES)?'ready':'fail';
+    S.world=window.EreverseWorld.mount(worldHost,no=>{if(S.demo||String(no).indexOf('demo')===0)return;S.modal={type:'plot',no:no};render(true);},id=>{S.tab=id==='work'?'base':'explore';render(true);},NAMES)?'ready':'fail';
   }catch(e){S.world='fail';console.error('world',e&&e.message||e);}
   render(true);
 }
@@ -758,7 +776,7 @@ function worldView(){
     (st==='fail'?'<div class="center">이 기기에서는 3D 지도를 열 수 없어요. 도시 탭에서 땅을 볼 수 있어요.</div>':st==='ready'?'':'<div class="center">세계를 불러오는 중…</div>')+
     '<div class="wcta"><button class="btn primary" data-act="tab" data-tab="explore">🚶 '+NAMES.class.name+' 걸어서 탐험하기</button><button class="btn" data-act="demo">'+(S.demo?'실제 마을 보기':'✨ 미리보기: 학생들이 집을 지으면')+'</button></div></div>';
 }
-/* ---------- 1인칭 대륙 탐험 ---------- */
+/* ---------- 1인칭 개척지 탐험 ---------- */
 let exploreHost=null;
 async function ensureExplore(){
   if(S.explore==='loading'||S.explore==='ready'||S.explore==='fail')return;
@@ -795,9 +813,9 @@ function exploreData(){
 }
 function exploreView(){
   const st=S.explore;
-  return '<div class="head"><div><h2>대륙 탐험</h2><p>'+(S.demo?'미리보기예요. 친구들이 집을 지으면 이렇게 보여요.':'걸어 다니며 친구들 집을 구경하고, 아래 지도에서 가고 싶은 곳을 눌러 순간이동해요.')+'</p></div>'+
+  return '<div class="head"><div><h2>개척지 탐험</h2><p>'+(S.demo?'미리보기예요. 친구들이 집을 지으면 이렇게 보여요.':'걸어 다니며 친구들 집을 구경하고, 아래 지도에서 가고 싶은 곳을 눌러 순간이동해요.')+'</p></div>'+
     '<div class="row"><button class="btn" data-act="demo">'+(S.demo?'실제 마을 보기':'✨ 미리보기')+'</button></div></div><div class="exslot" id="exslot">'+
-    (st==='fail'?'<div class="center">이 기기에서는 3D 탐험을 열 수 없어요. 도시 탭에서 땅을 볼 수 있어요.</div>':st==='ready'?'':'<div class="center">대륙을 불러오는 중…</div>')+'</div>';
+    (st==='fail'?'<div class="center">이 기기에서는 3D 탐험을 열 수 없어요. 도시 탭에서 땅을 볼 수 있어요.</div>':st==='ready'?'':'<div class="center">개척지를 불러오는 중…</div>')+'</div>';
 }
 function syncExplore(){
   const E=window.EreverseExplore;

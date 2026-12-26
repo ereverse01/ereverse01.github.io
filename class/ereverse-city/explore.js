@@ -46,7 +46,7 @@ function walkH(x, z) {
 }
 function placeCheck(x, z, others, meNo) {
   if (Math.hypot(x - Town.TX, z - Town.TZ) < Town.HOME_KEEP) return { ok: false, why: "광장 마을 안에는 집을 지을 수 없어요. 들판에서 골라 주세요." };
-  if (Math.hypot(x, z) > HOME_R) return { ok: false, why: "대륙 가장자리에는 집을 지을 수 없어요." };
+  if (Math.hypot(x, z) > HOME_R) return { ok: false, why: "개척지 가장자리에는 집을 지을 수 없어요." };
   let lo = 1e9, hi = -1e9;
   for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const h = baseH(x + i * 8, z + j * 8); lo = Math.min(lo, h); hi = Math.max(hi, h); }
   if (lo < WATER + 0.7) return { ok: false, why: "물가라 집을 지을 수 없어요." };
@@ -533,12 +533,12 @@ function makeDom() {
 }
 function centerPt() { const r = ui.mapc.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }
 function say(t) { ui.tag.textContent = t; ui.tag.style.display = "block"; clearTimeout(say.t); say.t = setTimeout(updateTag, 3200); }
-function updateTag() { ui.tag.textContent = "건설 대륙 · " + biomeName(px, pz); ui.tag.style.display = "block"; }
+function updateTag() { ui.tag.textContent = "개척지 · " + biomeName(px, pz); ui.tag.style.display = "block"; }
 function renderCard() {
   const c = ui.card; if (!c) return;
   if (!selected) {
     const nh = nearestHome(px, pz), near = nh ? (nh.d < 30 ? nh.home.nick + "의 집 근처예요" : "가장 가까운 집: " + nh.home.nick + " · " + Math.round(nh.d) + "m") : "아직 지어진 집이 없어요";
-    c.innerHTML = "<h4>건설 대륙 · " + biomeName(px, pz) + "</h4><p>" + esc(near) + (pending ? " · 집터를 아직 못 정한 친구 " + pending + "명" : "") + "</p>";
+    c.innerHTML = "<h4>개척지 · " + biomeName(px, pz) + "</h4><p>" + esc(near) + (pending ? " · 집터를 아직 못 정한 친구 " + pending + "명" : "") + "</p>";
     return;
   }
   if (selected.home) {
@@ -594,7 +594,7 @@ return {
     try { renderer = new THREE.WebGLRenderer({ antialias: !coarse, alpha: false }); } catch (e) { return false; }
     renderer.setPixelRatio(Math.min(devicePixelRatio || 1, coarse ? 1.5 : 1.75));
     if (!coarse) { renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; }
-    renderer.domElement.setAttribute("aria-label", "건설 대륙 1인칭 탐험 화면");
+    renderer.domElement.setAttribute("aria-label", "개척지 1인칭 탐험 화면");
     makeDom(); ui.view.insertBefore(renderer.domElement, ui.view.firstChild);
     build(); built = true; wireView(); mapInit(); mm.k = mapMinK() * 1.4;
     scenery(); buildHomes();
