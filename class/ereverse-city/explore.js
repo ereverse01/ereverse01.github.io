@@ -220,7 +220,7 @@ function scenery() {
     const tr = (r0, r1, h, y) => new THREE.CylinderGeometry(r0, r1, h, 10).translate(0, y, 0);
     sceneryMeshes = {
       pineT: mk(tr(0.25, 0.4, 2.2, 1.1), 1100, 0x6b4426), pineC: mk(new THREE.ConeGeometry(2.1, 7.5, 14).translate(0, 5.2, 0), 1100),
-      roundT: mk(tr(0.3, 0.45, 3.2, 1.6), 520, 0x7a4b2a), roundC: mk(new THREE.IcosahedronGeometry(2.5, 2).translate(0, 4.6, 0), 520),
+      roundT: mk(tr(0.3, 0.45, 3.2, 1.6), 520, 0x7a4b2a), roundC: mk(Mo.cloudGeo(2.7, 1).translate(0, 4.7, 0), 520),
       rock: mk(new THREE.DodecahedronGeometry(1, 0), 190, 0x9a949c), flower: mk(new THREE.OctahedronGeometry(0.24, 0).translate(0, 0.3, 0), 2800)
     };
   }

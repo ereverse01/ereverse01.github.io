@@ -110,10 +110,226 @@ function refine(THREE, root) {
   });
 }
 
+/* ---------- 사람 · 꽃 · 먹거리: 작은 도형을 색칠해 한 덩어리로 합친다 ---------- */
+function kit(THREE, Mo) {
+  const U = {
+    ball: new THREE.SphereGeometry(1, 12, 9), dot: new THREE.SphereGeometry(1, 7, 5), box: new THREE.BoxGeometry(1, 1, 1),
+    cyl: new THREE.CylinderGeometry(1, 1, 1, 10), taper: new THREE.CylinderGeometry(0.72, 1, 1, 14), pot: new THREE.CylinderGeometry(1, 0.84, 1, 24),
+    cap: new THREE.SphereGeometry(1, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.52), ring: new THREE.TorusGeometry(1, 0.09, 6, 28),
+    smile: new THREE.TorusGeometry(1, 0.2, 5, 12, Math.PI), banana: new THREE.TorusGeometry(1, 0.2, 7, 10, Math.PI * 0.75)
+  };
+  const v = new THREE.Vector3(), sc = new THREE.Vector3(), q = new THREE.Quaternion(), e = new THREE.Euler();
+  /* P(도형, 색, x, y, z, 크기x, y, z, 회전x, y, z) */
+  const P = (g, col, x, y, z, sx, sy, sz, rx, ry, rz) => [U[g], col, new THREE.Matrix4().compose(v.set(x, y, z), q.setFromEuler(e.set(rx || 0, ry || 0, rz || 0)), sc.set(sx, sy == null ? sx : sy, sz == null ? sx : sz))];
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0 });
+  const mesh = (list, parent, x, y, z) => { const m = new THREE.Mesh(Mo.merge(list), mat); m.position.set(x || 0, y || 0, z || 0); m.castShadow = true; m.receiveShadow = true; parent.add(m); return m; };
+
+  /* 사람: 눈·코·입·눈썹·귀·머리카락이 있고 팔다리를 흔든다. 앞은 +z */
+  const SKIN = [0xf5cfa0, 0xe8b488, 0xd09a6c, 0xf7d9b5], HAIR = [0x1f1a17, 0x3b2418, 0x6b4226, 0x15131a, 0x8a5a2b];
+  const CLOTH = [0xe57373, 0x64b5f6, 0x81c784, 0xffd54f, 0xba68c8, 0xff8a65, 0x4db6ac, 0xf06292], PANTS = [0x37474f, 0x3f51b5, 0x6d4c41, 0x546e7a];
+  function person(i, parent, apron) {
+    const skin = SKIN[i % 4], hair = HAIR[(i * 3) % 5], top = CLOTH[i % 8], pants = PANTS[i % 4], style = i % 5, H = 1.63;
+    const g = new THREE.Group(); parent.add(g);
+    const L = [
+      P("taper", top, 0, 1.04, 0, 0.27, 0.6, 0.2), P("ball", top, 0, 1.3, 0, 0.27, 0.11, 0.17), P("cyl", pants, 0, 0.75, 0, 0.26, 0.1, 0.19),
+      P("cyl", skin, 0, 1.39, 0, 0.08, 0.1, 0.08), P("ball", skin, 0, H, 0, 0.27, 0.28, 0.265),
+      P("dot", skin, -0.265, H - 0.01, 0, 0.045, 0.065, 0.04), P("dot", skin, 0.265, H - 0.01, 0, 0.045, 0.065, 0.04),
+      P("dot", skin, 0, H - 0.035, 0.265, 0.035, 0.052, 0.045), P("smile", 0xb8433f, 0, H - 0.09, 0.25, 0.06, 0.045, 0.05, 0, 0, Math.PI)
+    ];
+    [-1, 1].forEach(s => L.push(
+      P("dot", 0xffffff, s * 0.095, H + 0.03, 0.245, 0.055, 0.042, 0.022), P("dot", 0x2b1c14, s * 0.093, H + 0.028, 0.265, 0.027, 0.031, 0.012),
+      P("dot", 0xffffff, s * 0.093 + 0.01, H + 0.04, 0.277, 0.008), P("box", hair, s * 0.098, H + 0.098, 0.246, 0.095, 0.018, 0.02, 0, 0, -s * 0.1),
+      P("dot", 0xf29a8e, s * 0.155, H - 0.055, 0.215, 0.045, 0.028, 0.015)));
+    L.push(P("cap", hair, 0, H + 0.015, -0.005, 0.292, 0.3, 0.29, -0.45));
+    [-2, -1, 0, 1, 2].forEach(k => L.push(P("dot", hair, k * 0.075, H + 0.19 - Math.abs(k) * 0.018, 0.2 - Math.abs(k) * 0.012, 0.07, 0.05, 0.055)));
+    if (style === 1) L.push(P("ball", hair, 0, H - 0.06, -0.09, 0.305, 0.28, 0.22), P("dot", hair, -0.265, H - 0.08, 0.03, 0.065, 0.18, 0.11), P("dot", hair, 0.265, H - 0.08, 0.03, 0.065, 0.18, 0.11));
+    else if (style === 3) L.push(P("ball", hair, 0, H - 0.21, -0.14, 0.29, 0.45, 0.16));
+    else L.push(P("ball", hair, 0, H - 0.005, -0.085, 0.278, 0.235, 0.21));
+    if (style === 2) L.push(P("dot", 0xff5c8a, 0, H + 0.06, -0.3, 0.07), P("ball", hair, 0, H - 0.14, -0.36, 0.1, 0.25, 0.09, 0.32));
+    if (style === 4) L.push(P("ball", hair, 0, H + 0.3, -0.07, 0.13, 0.115, 0.13));
+    if (apron) L.push(P("box", 0xfaf6ec, 0, 0.94, 0.212, 0.34, 0.48, 0.02));
+    mesh(L, g);
+    const arms = [-1, 1].map(s => mesh([P("cyl", top, 0, -0.14, 0, 0.078, 0.3, 0.078), P("ball", top, 0, 0, 0, 0.09), P("cyl", skin, 0, -0.4, 0, 0.058, 0.24, 0.058), P("ball", skin, 0, -0.55, 0, 0.072, 0.082, 0.072)], g, s * 0.33, 1.28, 0));
+    const legs = [-1, 1].map(s => mesh([P("cyl", pants, 0, -0.33, 0, 0.1, 0.66, 0.1), P("ball", 0x3a2a22, 0, -0.69, 0.06, 0.11, 0.07, 0.17)], g, s * 0.13, 0.76, 0));
+    arms[0].rotation.z = -0.1; arms[1].rotation.z = 0.1;
+    return { g, arms, legs };
+  }
+
+  /* 꽃 한 송이: 줄기·잎·꽃잎·꽃술. kind 0 데이지 1 튤립 2 장미 */
+  function flower(L, x, y, z, col, kind, h, turn) {
+    L.push(P("cyl", 0x3f8f3a, x, y + h / 2, z, 0.022, h, 0.022));
+    [-1, 1].forEach(s => L.push(P("dot", 0x4caf50, x + Math.cos(turn) * s * 0.09, y + h * 0.35, z + Math.sin(turn) * s * 0.09, 0.1, 0.022, 0.05, 0, -turn, s * 0.5)));
+    const t = y + h;
+    if (kind === 1) { for (let k = 0; k < 3; k++) { const a = turn + k * 2.094; L.push(P("dot", col, x + Math.cos(a) * 0.045, t + 0.07, z + Math.sin(a) * 0.045, 0.068, 0.125, 0.068, Math.sin(a) * 0.22, 0, -Math.cos(a) * 0.22)); } }
+    else if (kind === 2) { L.push(P("dot", col, x, t + 0.04, z, 0.085, 0.08, 0.085)); for (let k = 0; k < 5; k++) { const a = turn + k * 1.257; L.push(P("dot", col, x + Math.cos(a) * 0.085, t + 0.01, z + Math.sin(a) * 0.085, 0.075, 0.045, 0.075, Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5)); } }
+    else { for (let k = 0; k < 7; k++) { const a = turn + k * 0.898; L.push(P("dot", col, x + Math.cos(a) * 0.095, t + 0.015, z + Math.sin(a) * 0.095, 0.082, 0.022, 0.042, 0, -a, 0.18)); } L.push(P("dot", 0xffc928, x, t + 0.035, z, 0.055, 0.042, 0.055)); }
+  }
+  /* 둥근 화분 */
+  function planter(parent, x, z, cols) {
+    const L = [P("pot", 0x9b6a50, 0, 0.3, 0, 1, 0.56, 1), P("ring", 0xb98466, 0, 0.58, 0, 0.97, 0.97, 0.97, Math.PI / 2), P("cyl", 0x4a2f1f, 0, 0.57, 0, 0.9, 0.04, 0.9)];
+    for (let i = 0; i < 26; i++) { const a = i * 2.4, r = 0.82 * Math.sqrt((i + 0.5) / 26); flower(L, Math.cos(a) * r, 0.56, Math.sin(a) * r, cols[i % cols.length], i % 3, 0.24 + (i % 5) * 0.055, a * 1.7); }
+    for (let i = 0; i < 18; i++) { const a = i * 0.349; L.push(P("dot", i % 2 ? 0x3f9b46 : 0x58b556, Math.cos(a) * 0.78, 0.66, Math.sin(a) * 0.78, 0.17, 0.09, 0.14, 0, -a, 0)); }
+    mesh(L, parent, x, 0, z);
+  }
+  /* 네모 꽃밭 */
+  function bed(parent, x, z, col) {
+    const L = [P("box", 0x8d6e63, 0, 0.18, 0, 2, 0.34, 1.2), P("box", 0x4a2f1f, 0, 0.36, 0, 1.84, 0.04, 1.04)];
+    for (let i = 0; i < 6; i++) for (let j = 0; j < 3; j++) { const n = i * 3 + j; flower(L, -0.75 + i * 0.3 + (j % 2) * 0.08, 0.36, -0.34 + j * 0.34, n % 4 === 3 ? 0xffffff : col, (n + Math.round(x)) % 3 === 0 ? 1 : n % 2 ? 0 : 2, 0.2 + (n % 4) * 0.05, n * 1.9); L.push(P("dot", 0x4a9e48, -0.75 + i * 0.3, 0.42, -0.2 + j * 0.3, 0.16, 0.07, 0.13)); }
+    mesh(L, parent, x, 0.1, z);
+  }
+
+  /* 시장 가판: 과일 가게(kind "fruit") 또는 떡 가게(kind "tteok"). 앞은 +z */
+  function stall(parent, kind, awning, n) {
+    const L = [P("box", 0xb98a52, 0, 0.45, 0.1, 3, 0.9, 1.6), P("box", 0x8a6a45, 0, 0.93, 0.1, 3.1, 0.08, 1.7)];
+    [-1.45, 1.45].forEach(x => [-0.8, 0.95].forEach(z => L.push(P("cyl", 0x8a6a45, x, 1.35, z, 0.06, 2.7, 0.06))));
+    for (let i = 0; i < 8; i++) { const x = -1.47 + i * 0.42, c = i % 2 ? 0xffffff : awning; L.push(P("box", c, x, 2.74, 0.08, 0.42, 0.08, 2.3, 0.16), P("dot", c, x, 2.53, 1.22, 0.21, 0.15, 0.04)); }
+    [-1.0, 0, 1.0].forEach((tx, k) => {
+      const tilt = 0.2, at = (dx, dz, up) => [tx + dx, 1.08 + (up || 0) - dz * Math.sin(tilt), 0.3 + dz * Math.cos(tilt)];
+      L.push(P("box", kind === "fruit" ? 0x9c6b3f : 0xe9dcc0, tx, 1.02, 0.3, 0.92, 0.05, 1.1, tilt), P("box", 0x6b4a2c, tx, 0.98, 0.88, 0.94, 0.13, 0.05));
+      const put = (g, col, dx, dz, up, sx, sy, sz, rx, ry, rz) => { const p = at(dx, dz, up); L.push(P(g, col, p[0], p[1], p[2], sx, sy, sz, rx, ry, rz)); };
+      const grid = (nx, nz, sx, sz, f) => { for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) f((i - (nx - 1) / 2) * sx, (j - (nz - 1) / 2) * sz, i * nz + j); };
+      const item = (n + k) % 3;
+      if (kind === "fruit" && item === 0) {          // 사과와 귤 더미
+        const col = k === 0 ? 0xd7262f : 0xff9418;
+        grid(4, 4, 0.2, 0.23, (x, z) => put("ball", col, x, z, 0.08, 0.105));
+        grid(3, 3, 0.2, 0.23, (x, z) => { put("ball", col, x, z, 0.23, 0.105); put("cyl", 0x5b3a1e, x, z, 0.34, 0.012, 0.06, 0.012); });
+      } else if (kind === "fruit" && item === 1) {   // 바나나와 수박
+        grid(3, 1, 0.3, 0, (x, z, i) => { for (let b = 0; b < 3; b++) put("banana", 0xffd93b, x - 0.07 + b * 0.07, -0.22, 0.09 + b * 0.012, 0.2, 0.2, 0.2, -Math.PI / 2, 0, 0.3); put("dot", 0x6b4a1e, x, -0.42, 0.09, 0.04); });
+        put("ball", 0x2e7d32, -0.16, 0.25, 0.2, 0.25, 0.23, 0.25); put("ball", 0x388e3c, 0.24, 0.28, 0.17, 0.21, 0.19, 0.21);
+        for (let s = 0; s < 6; s++) put("ring", 0x14461b, -0.16, 0.25, 0.2, 0.243, 0.223, 0.243, 0, s * 0.52, 0);
+      } else if (kind === "fruit") {                  // 포도와 딸기
+        [[-0.2, -0.25], [0.2, -0.2]].forEach(c => { for (let i = 0; i < 16; i++) { const a = i * 2.4, r = 0.16 * (1 - i / 20); put("dot", i % 2 ? 0x6a2c91 : 0x7e3fb0, c[0] + Math.cos(a) * r, c[1] + i * 0.016, 0.07 + (i % 3) * 0.045, 0.068); } put("dot", 0x3f9b46, c[0], c[1] - 0.14, 0.14, 0.09, 0.02, 0.07); });
+        grid(5, 3, 0.16, 0.14, (x, z) => { put("dot", 0xe8243c, x, z + 0.28, 0.08, 0.062, 0.075, 0.062); put("dot", 0x2e8b3a, x, z + 0.28, 0.155, 0.04, 0.016, 0.04); });
+      } else if (item === 0) {                        // 송편
+        grid(3, 4, 0.26, 0.23, (x, z, i) => put("ball", [0xfdfaf0, 0x9ccc65, 0xf6a5c0][i % 3], x, z, 0.08, 0.115, 0.065, 0.075, 0, (i % 3 - 1) * 0.3, 0));
+        grid(2, 2, 0.26, 0.25, (x, z, i) => put("ball", [0xf6a5c0, 0xfdfaf0, 0x9ccc65][i % 3], x, z, 0.18, 0.115, 0.065, 0.075, 0, 0.6, 0));
+      } else if (item === 1) {                        // 인절미와 꿀떡
+        grid(4, 3, 0.19, 0.19, (x, z, i) => put("box", i % 2 ? 0xd9a94e : 0xe6bd66, x, z - 0.18, 0.085, 0.15, 0.11, 0.14, 0, (i % 3) * 0.18, 0));
+        grid(5, 2, 0.16, 0.16, (x, z, i) => put("ball", [0xfdfaf0, 0xf6a5c0, 0x9ccc65, 0xffe082][i % 4], x, z + 0.36, 0.07, 0.072, 0.055, 0.072));
+      } else {                                        // 무지개떡과 가래떡
+        grid(3, 2, 0.28, 0.26, (x, z) => [0xf48fb1, 0xfdfaf0, 0xaed581].forEach((c, h) => put("box", c, x, z - 0.22, 0.06 + h * 0.065, 0.23, 0.062, 0.21)));
+        for (let i = 0; i < 6; i++) { put("cyl", 0xfbf8ee, 0, 0.12 + i * 0.075, 0.07, 0.033, 0.72, 0.033, 0, 0, Math.PI / 2); }
+      }
+    });
+    mesh(L, parent);
+    const s = person(n * 3 + 2, parent, true); s.g.position.set(0, 0, -1.05); s.arms.forEach(a => { a.rotation.x = -0.45; });
+    const sp = Mo.nameSprite(kind === "fruit" ? "🍎 과일" : "🍡 떡", 2.6, 0.65); sp.position.set(0, 3.35, 0.6); parent.add(sp);
+  }
+
+  /* 분수: 넓은 수반과 2단 물받이, 솟고 흘러내리는 물줄기 */
+  function fountain(parent, upd) {
+    const stone = new THREE.MeshStandardMaterial({ color: 0xd9d4c8, roughness: 0.65, metalness: 0, side: THREE.DoubleSide, flatShading: true });
+    const lathe = pts => { const m = new THREE.Mesh(new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(p[0], p[1])), 48), stone); m.castShadow = true; m.receiveShadow = true; parent.add(m); };
+    lathe([[4.15, 0], [4.65, 0], [4.55, 0.2], [4.55, 0.72], [4.85, 0.86], [4.85, 1.02], [4.3, 1.02], [4.15, 0.9], [4.15, 0.2]]);
+    lathe([[1.2, 0.2], [0.75, 0.6], [0.42, 1.1], [0.4, 2.0], [0.9, 2.3], [2.05, 2.52], [2.22, 2.76], [1.98, 2.78], [1.6, 2.62], [0.36, 2.55], [0.3, 2.9], [0.27, 3.55], [0.65, 3.82], [1.14, 3.98], [1.18, 4.16], [0.98, 4.17], [0.7, 4.05], [0.17, 4.02], [0.17, 4.55], [0.3, 4.68], [0.01, 4.95]]);
+    const cv = document.createElement("canvas"); cv.width = cv.height = 128; const x = cv.getContext("2d");
+    x.fillStyle = "#58b7e6"; x.fillRect(0, 0, 128, 128); x.lineWidth = 2;
+    for (let i = 0; i < 46; i++) { const a = (i * 53) % 128, b = (i * 89) % 128; x.strokeStyle = "rgba(235,250,255," + (0.25 + (i % 4) * 0.12) + ")"; x.beginPath(); x.arc(a, b, 3 + (i % 7), 0.2, 2.6); x.stroke(); }
+    const tex = new THREE.CanvasTexture(cv); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(3, 3);
+    const water = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.15, metalness: 0.05, emissive: 0x1d6f9c, emissiveIntensity: 0.35, transparent: true, opacity: 0.88 });
+    [[4.15, 0.74], [1.9, 2.68], [1.0, 4.09]].forEach(w => { const m = new THREE.Mesh(new THREE.CircleGeometry(w[0], 40), water); m.rotation.x = -Math.PI / 2; m.position.y = w[1]; parent.add(m); });
+    /* 물줄기: [시작 반지름, 높이, 바깥 속도, 위 속도, 도착 높이, 갈래 수, 갈래당 물방울] */
+    const S = [[0.05, 4.9, 0.75, 3.6, 4.1, 10, 26], [1.15, 4.15, 0.85, 0.5, 2.7, 18, 16], [2.2, 2.75, 1.25, 0.7, 0.75, 24, 20], [4.1, 1.05, -1.5, 4.6, 0.75, 10, 34]];
+    const drops = [];
+    S.forEach((s, si) => { const T = (s[3] + Math.sqrt(s[3] * s[3] + 19.6 * (s[1] - s[4]))) / 9.8; for (let k = 0; k < s[5]; k++) { const a = (k + si * 0.37) / s[5] * Math.PI * 2; for (let i = 0; i < s[6]; i++) drops.push({ s, T, cos: Math.cos(a), sin: Math.sin(a), off: (i + (k % 3) * 0.33) / s[6], j: ((i * 37 + k * 11) % 13 - 6) * 0.006 }); } });
+    const pos = new Float32Array(drops.length * 3), geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    const dc = document.createElement("canvas"); dc.width = dc.height = 32; const d = dc.getContext("2d"), gr = d.createRadialGradient(16, 16, 1, 16, 16, 15);
+    gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(0.6, "rgba(215,242,255,.85)"); gr.addColorStop(1, "rgba(190,230,255,0)"); d.fillStyle = gr; d.fillRect(0, 0, 32, 32);
+    const spray = new THREE.Points(geo, new THREE.PointsMaterial({ map: new THREE.CanvasTexture(dc), size: 0.2, transparent: true, depthWrite: false })); spray.frustumCulled = false; parent.add(spray);
+    const flow = t => {
+      drops.forEach((p, i) => { const u = ((t / p.T + p.off) % 1) * p.T, r = p.s[0] + p.s[2] * u; pos[i * 3] = p.cos * r - p.sin * p.j; pos[i * 3 + 1] = p.s[1] + p.s[3] * u - 4.9 * u * u; pos[i * 3 + 2] = p.sin * r + p.cos * p.j; });
+      geo.attributes.position.needsUpdate = true; tex.offset.set(Math.sin(t * 0.5) * 0.05, t * 0.06);
+    };
+    flow(0.4); upd.push(flow);
+  }
+  /* ---------- 탈것: 옆모습을 그려 둥글게 밀어낸 차체 + 유리·바퀴·전조등 (앞은 +z) ---------- */
+  const paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.12 });
+  const shine = (list, parent) => { const m = new THREE.Mesh(Mo.merge(list), paint); m.castShadow = true; m.receiveShadow = true; parent.add(m); return m; };
+  const GLASS = 0x2f4a60, TRIM = 0x2b2f33, CHROME = 0xcfd5da;
+  /* 옆모습(draw: u=앞뒤, v=높이)을 폭 w 만큼 밀어낸다 */
+  function side(col, w, draw, b) {
+    const sh = new THREE.Shape(); draw(sh);
+    const g = new THREE.ExtrudeGeometry(sh, { depth: w - b * 2, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: 4, curveSegments: 14 });
+    g.rotateY(-Math.PI / 2); g.translate((w - b * 2) / 2, 0, 0); return [g, col, null];
+  }
+  /* 바퀴 자리를 둥글게 판 아랫부분 */
+  const under = (sh, rear, front, axles, y, r) => { sh.lineTo(rear, y); axles.forEach(z => { sh.lineTo(z - r, y); sh.absarc(z, y, r, Math.PI, 0, true); }); sh.lineTo(front, y); };
+  function wheel(L, x, y, z, r) {
+    const out = Math.sign(x), Z = Math.PI / 2;
+    L.push(P("cyl", 0x17181a, x, y, z, r * 0.95, 0.34, r * 0.95, 0, 0, Z), P("ring", 0x17181a, x + out * 0.15, y, z, r * 0.9, r * 0.9, r * 1.1, 0, Z),
+      P("cyl", CHROME, x + out * 0.175, y, z, r * 0.62, 0.02, r * 0.62, 0, 0, Z), P("ball", CHROME, x + out * 0.19, y, z, 0.045, r * 0.18, r * 0.18));
+    for (let k = 0; k < 5; k++) { const a = k * 1.2566; L.push(P("box", 0x6d757d, x + out * 0.188, y + Math.cos(a) * r * 0.36, z + Math.sin(a) * r * 0.36, 0.012, r * 0.42, r * 0.11, a)); }
+  }
+  function lamps(L, w, y, front, rear) {
+    [-1, 1].forEach(s => L.push(P("ball", CHROME, s * w, y, front - 0.02, 0.23, 0.15, 0.07), P("ball", 0xfff7cf, s * w, y, front + 0.02, 0.18, 0.11, 0.08),
+      P("ball", 0xffa726, s * (w + 0.24), y - 0.05, front - 0.04, 0.07, 0.07, 0.06), P("box", 0xc62828, s * w, y + 0.02, rear, 0.32, 0.18, 0.08)));
+    L.push(P("box", 0xffffff, 0, y - 0.24, front + 0.14, 0.62, 0.17, 0.03), P("box", 0xffffff, 0, y - 0.1, rear - 0.04, 0.62, 0.17, 0.03));
+  }
+  function car(parent, col) {
+    const L = [
+      side(col, 2, sh => { sh.moveTo(-2.05, 0.6); under(sh, -1.98, 1.95, [-1.3, 1.3], 0.44, 0.52); sh.quadraticCurveTo(2.12, 0.5, 2.08, 0.75); sh.quadraticCurveTo(2.04, 0.98, 1.7, 1.02); sh.lineTo(0.95, 1.16); sh.lineTo(-1.75, 1.2); sh.quadraticCurveTo(-2.1, 1.14, -2.05, 0.6); }, 0.09),
+      side(GLASS, 1.76, sh => { sh.moveTo(-1.62, 1.18); sh.quadraticCurveTo(-1.4, 1.82, -0.95, 1.86); sh.lineTo(0.22, 1.86); sh.quadraticCurveTo(0.5, 1.84, 1.02, 1.18); sh.lineTo(-1.62, 1.18); }, 0.05),
+      side(col, 1.78, sh => { sh.moveTo(-1.24, 1.82); sh.quadraticCurveTo(-0.4, 2.02, 0.42, 1.82); sh.lineTo(-1.24, 1.82); }, 0.06),
+      P("box", TRIM, 0, 0.5, 2.06, 1.9, 0.22, 0.22), P("box", TRIM, 0, 0.5, -2.04, 1.9, 0.22, 0.2), P("box", TRIM, 0, 0.74, 2.15, 0.72, 0.2, 0.05)
+    ];
+    for (let k = -1; k <= 1; k++) L.push(P("box", CHROME, 0, 0.74 + k * 0.06, 2.185, 0.66, 0.018, 0.012));
+    [-1, 1].forEach(s => {
+      L.push(P("box", col, s * 0.885, 1.5, -0.3, 0.04, 0.68, 0.11), P("box", col, s * 0.885, 1.5, 0.63, 0.04, 0.96, 0.09, -0.79), P("box", col, s * 0.885, 1.5, -1.35, 0.04, 0.76, 0.14, 0.52),
+        P("ball", col, s * 1.13, 1.27, 0.92, 0.14, 0.11, 0.08), P("box", TRIM, s * 1.02, 1.2, 0.93, 0.14, 0.05, 0.06), P("box", CHROME, s * 1.005, 1.17, -0.35, 0.02, 0.03, 2.55));
+      [0.78, -0.3, -1.3].forEach(z => L.push(P("box", TRIM, s * 1.0, 0.82, z, 0.012, 0.62, 0.018)));
+      [0.0, -1.02].forEach(z => L.push(P("box", CHROME, s * 1.012, 0.98, z, 0.02, 0.05, 0.22)));
+      [-1.3, 1.3].forEach(z => wheel(L, s * 0.93, 0.44, z, 0.45));
+    });
+    lamps(L, 0.64, 0.84, 2.13, -2.13);
+    shine(L, parent);
+  }
+  function bus(parent) {
+    const Y = 0xfbc02d, L = [
+      side(Y, 2.6, sh => { sh.moveTo(-4, 0.85); under(sh, -3.85, 3.85, [-2.6, 2.6], 0.56, 0.68); sh.quadraticCurveTo(4.02, 0.6, 4.02, 0.9); sh.lineTo(3.96, 2.85); sh.quadraticCurveTo(3.9, 3.22, 3.5, 3.24); sh.lineTo(-3.55, 3.24); sh.quadraticCurveTo(-3.98, 3.22, -4, 2.8); sh.lineTo(-4, 0.85); }, 0.12),
+      P("box", 0xfff8e1, 0, 3.4, 0, 2.2, 0.1, 6.6), P("box", 0xeceff1, 0, 3.52, -1.2, 1.4, 0.18, 1.8),
+      P("box", GLASS, 0, 2.2, 4.11, 2.3, 1.25, 0.04), P("box", TRIM, 0, 2.2, 4.135, 0.05, 1.25, 0.02), P("box", 0x101418, 0, 3.0, 4.08, 1.6, 0.3, 0.05),
+      P("box", GLASS, 0, 2.35, -4.11, 2.1, 0.9, 0.04), P("box", TRIM, 0, 0.72, 4.06, 2.66, 0.3, 0.24), P("box", TRIM, 0, 0.72, -4.06, 2.66, 0.3, 0.22)
+    ];
+    for (let k = -3; k <= 3; k++) L.push(P("box", 0xffc107, k * 0.18, 3.0, 4.11, 0.11, 0.11, 0.01));   // 행선판 불빛
+    [-0.6, 0.6].forEach(x => L.push(P("box", TRIM, x, 1.72, 4.14, 0.04, 0.8, 0.02, 0, 0, 1.15)));
+    [-1, 1].forEach(s => {
+      L.push(P("box", TRIM, s * 1.305, 2.25, -0.55, 0.02, 1.1, 6.2), P("box", 0xe53935, s * 1.31, 1.42, 0, 0.02, 0.22, 7.7), P("box", 0xffffff, s * 1.31, 1.22, 0, 0.02, 0.08, 7.7));
+      for (let k = 0; k < 5; k++) { const z = -3.05 + k * 1.22; L.push(P("box", GLASS, s * 1.32, 2.25, z, 0.02, 0.96, 1.08), P("box", 0x7d98ac, s * 1.334, 2.42, z - 0.16, 0.006, 0.55, 0.14, 0.5)); }
+      L.push(P("box", TRIM, s * 1.62, 2.55, 3.85, 0.1, 0.5, 0.14), P("box", TRIM, s * 1.46, 2.82, 3.92, 0.4, 0.05, 0.05));
+      [-2.6, 2.6].forEach(z => wheel(L, s * 1.2, 0.58, z, 0.6));
+    });
+    L.push(P("box", TRIM, -1.32, 1.8, 3.4, 0.03, 2.2, 0.9), P("box", GLASS, -1.34, 2.05, 3.62, 0.02, 1.5, 0.36), P("box", GLASS, -1.34, 2.05, 3.18, 0.02, 1.5, 0.36));   // 앞문
+    lamps(L, 0.9, 1.15, 4.14, -4.13);
+    shine(L, parent);
+  }
+  function firetruck(parent) {
+    const R = 0xd32f2f, L = [
+      side(R, 2.3, sh => { sh.moveTo(0.55, 0.62); under(sh, 0.6, 2.95, [1.95], 0.6, 0.62); sh.quadraticCurveTo(3.12, 0.65, 3.1, 0.95); sh.lineTo(3.04, 2.25); sh.quadraticCurveTo(2.98, 2.68, 2.55, 2.7); sh.lineTo(0.75, 2.7); sh.quadraticCurveTo(0.55, 2.68, 0.55, 2.45); sh.lineTo(0.55, 0.62); }, 0.09),
+      side(R, 2.3, sh => { sh.moveTo(-3.0, 0.62); under(sh, -2.95, 0.4, [-1.85, -0.55], 0.6, 0.62); sh.lineTo(0.4, 2.1); sh.lineTo(-3.0, 2.1); sh.lineTo(-3.0, 0.62); }, 0.07),
+      P("box", GLASS, 0, 2.02, 3.14, 2.0, 0.82, 0.04), P("box", TRIM, 0, 2.02, 3.165, 0.05, 0.82, 0.02), P("box", CHROME, 0, 0.72, 3.16, 2.36, 0.3, 0.26), P("box", TRIM, 0, 0.72, -3.04, 2.3, 0.26, 0.18),
+      P("box", 0xff1744, -0.55, 2.9, 2.2, 0.5, 0.2, 0.34), P("box", 0x2979ff, 0.55, 2.9, 2.2, 0.5, 0.2, 0.34), P("box", CHROME, 0, 2.86, 2.2, 0.6, 0.12, 0.3), P("box", 0xffffff, 0, 1.3, 3.2, 1.0, 0.45, 0.03)
+    ];
+    for (let k = -2; k <= 2; k++) L.push(P("box", TRIM, 0, 1.3 + k * 0.08, 3.22, 0.94, 0.028, 0.01));
+    [-0.55, 0.55].forEach(x => L.push(P("box", CHROME, x, 2.55, -0.95, 0.09, 0.09, 4.6, 0.045)));   // 사다리
+    for (let k = 0; k < 13; k++) { const z = -3.1 + k * 0.36; L.push(P("box", CHROME, 0, 2.55 - (z + 0.95) * 0.045, z, 1.1, 0.05, 0.07)); }
+    [-2.4, 0.2].forEach(z => L.push(P("box", TRIM, 0, 2.3, z, 1.3, 0.38, 0.14)));
+    [-1, 1].forEach(s => {
+      L.push(P("box", GLASS, s * 1.155, 2.02, 2.3, 0.02, 0.72, 0.92), P("box", GLASS, s * 1.155, 2.02, 1.16, 0.02, 0.72, 0.82), P("box", 0xffffff, s * 1.16, 1.36, 0, 0.02, 0.14, 5.9),
+        P("box", TRIM, s * 1.16, 1.2, 1.7, 0.012, 1.7, 0.02), P("box", TRIM, s * 1.45, 2.1, 3.0, 0.09, 0.44, 0.12), P("box", TRIM, s * 1.3, 2.34, 3.04, 0.3, 0.04, 0.04));
+      [-2.45, -1.2, 0.0].forEach(z => L.push(P("box", CHROME, s * 1.16, 1.78, z, 0.02, 0.46, 1.0), P("box", TRIM, s * 1.175, 1.62, z, 0.02, 0.05, 0.3)));
+      L.push(P("ring", 0xd7ccc8, s * 1.19, 1.0, 0.1, 0.24, 0.24, 0.6, 0, Math.PI / 2), P("ring", 0xbcaaa4, s * 1.2, 1.0, 0.1, 0.15, 0.15, 0.6, 0, Math.PI / 2));
+      [-1.85, -0.55, 1.95].forEach(z => wheel(L, s * 1.07, 0.6, z, 0.56));
+    });
+    lamps(L, 0.82, 1.05, 3.19, -3.1);
+    shine(L, parent);
+  }
+  return { person, planter, bed, stall, fountain, car, bus, firetruck };
+}
+
 /* ---------- 3D ---------- */
 function build(THREE, Mo, scene, ctx) {
   const { part, sm, sg } = Mo, root = new THREE.Group(); root.position.set(TX, TH, TZ); scene.add(root);
-  const upd = [], coarse = ctx && ctx.coarse;
+  const upd = [], coarse = ctx && ctx.coarse, K = kit(THREE, Mo);
   const box = (w, h, d) => sg("tb" + w + "_" + h + "_" + d, () => new THREE.BoxGeometry(w, h, d));
   const cyl = (r0, r1, h, n) => sg("tc" + r0 + "_" + r1 + "_" + h + "_" + n, () => new THREE.CylinderGeometry(r0, r1, h, n || 10));
   const B = (g, w, h, d, col, x, y, z, o) => { const m = part(g, box(w, h, d), sm("t", col, o), x, y, z); m.castShadow = !coarse; m.receiveShadow = true; return m; };
@@ -190,7 +406,7 @@ function build(THREE, Mo, scene, ctx) {
       B(g, 3.4, 1, 0.12, 0xe05252, 0, o.h - 1.5, fz + 0.1); B(g, 1, 3.4, 0.12, 0xe05252, 0, o.h - 1.5, fz + 0.1);
     } else if (o.kind === "fire") {
       [-2.6, 2.6].forEach(x => B(g, 3.4, 3.8, 0.14, 0xc94a3d, x, 1.9, fz + 0.06)); B(g, 2.2, 8.8, 2.2, 0xd8b8b0, o.w / 2 - 1.2, 4.4, -o.d / 2 + 1.3);
-      const tr = new THREE.Group(); tr.position.set(-2.6, 0, fz + 3.4); g.add(tr); B(tr, 2.2, 1.6, 5, 0xe53935, 0, 1.1, 0); B(tr, 2, 1.1, 1.4, 0xffffff, 0, 2.1, 1.4); [-1, 1].forEach(s => { C(tr, 0.5, 0.5, 0.3, 0x222222, s * 1.15, 0.5, -1.6, 10).rotation.z = Math.PI / 2; C(tr, 0.5, 0.5, 0.3, 0x222222, s * 1.15, 0.5, 1.6, 10).rotation.z = Math.PI / 2; }); B(tr, 0.2, 0.3, 3.6, 0xdddddd, 0, 2.1, -0.4);
+      const tr = new THREE.Group(); tr.position.set(-2.6, 0, fz + 3.4); g.add(tr); K.firetruck(tr);
     } else if (o.kind === "library") {
       B(g, 6, 0.5, 0.2, 0x7a5a3a, 0, o.h - 1.2, fz + 0.1); for (let i = -2; i <= 2; i++) B(g, 0.4, 1.2, 0.14, [0xe53935, 0x1e88e5, 0xfdd835, 0x43a047, 0x8e24aa][i + 2], i * 0.9, o.h - 0.4, fz + 0.12);
     } else if (o.kind === "post") {
@@ -202,19 +418,17 @@ function build(THREE, Mo, scene, ctx) {
   BUILDINGS.forEach(building);
 
   /* 광장: 분수(북동) · 시계탑(북서) · 시장(남동) · 쉼터(남서) */
-  const fnt = Mo.tileModel("fountain", 0); fnt.scale.set(9.5, 7, 9.5); fnt.position.set(8.5, 0.1, -8.5); root.add(fnt);
+  const fnt = new THREE.Group(); fnt.position.set(8.5, 0.2, -8.5); root.add(fnt); K.fountain(fnt, upd);
   C(root, 5.6, 5.6, 0.25, 0xcfc7b6, 8.5, 0.15, -8.5, 28);
   const tw = new THREE.Group(); tw.position.set(-8.5, 0.1, -8.5); root.add(tw);
   B(tw, 3, 1, 3, 0xd8d2c2, 0, 0.5, 0); B(tw, 2, 10, 2, 0xc9a37a, 0, 6, 0); B(tw, 2.6, 0.6, 2.6, 0x7a4b2a, 0, 11.3, 0);
   [[0, 1.05, 0], [0, -1.05, Math.PI], [1.05, 0, Math.PI / 2], [-1.05, 0, -Math.PI / 2]].forEach(f => { const c = C(tw, 0.9, 0.9, 0.2, 0xffffff, f[0], 9, f[1], 20); c.rotation.set(Math.PI / 2, 0, 0); c.position.set(f[0], 9, f[1]); if (f[0]) { c.rotation.set(0, 0, Math.PI / 2); } });
   const cone = part(tw, sg("twcone", () => new THREE.ConeGeometry(1.9, 2.6, 4)), sm("t", 0xc0553a), 0, 12.9, 0); cone.rotation.y = Math.PI / 4;
-  [[-12, -11], [-6, -12], [-12, -6], [-6, -6]].forEach(p => { C(root, 0.9, 0.9, 0.5, 0x8d6e63, p[0], 0.3, p[1], 8); C(root, 0.8, 0.8, 0.15, 0x6b4a2c, p[0], 0.58, p[1], 8); [0xff6f91, 0xffd54f, 0xba68c8].forEach((c, i) => C(root, 0.18, 0.18, 0.5, c, p[0] + (i - 1) * 0.4, 0.9, p[1] + (i % 2) * 0.3, 6)); });
-  [[5.5, 5.5, 0xe53935], [10.5, 5.5, 0x43a047], [5.5, 10.5, 0x1e88e5], [10.5, 10.5, 0xfdd835]].forEach(p => {
-    const s = new THREE.Group(); s.position.set(p[0], 0.1, p[1]); root.add(s);
-    [-1.3, 1.3].forEach(x => [-1, 1].forEach(z => C(s, 0.07, 0.07, 2.6, 0x8a6a45, x, 1.3, z * 0.9, 5))); B(s, 3.2, 0.12, 2.4, p[2], 0, 2.7, 0); B(s, 3, 0.9, 1.6, 0xb98a52, 0, 0.5, 0.1);
-    [0xe53935, 0xffb300, 0x7cb342].forEach((c, i) => C(s, 0.28, 0.28, 0.3, c, -0.9 + i * 0.9, 1.1, 0.1, 8));
+  [[-12, -11], [-6, -12], [-12, -6], [-6, -6]].forEach((p, i) => K.planter(root, p[0], p[1], [[0xff5c8a, 0xffd23d, 0xffffff], [0xe53950, 0xb58cff, 0xffd23d], [0xff8a3d, 0xffffff, 0xff7aa8], [0x8e6bd1, 0xff5c8a, 0xffe066]][i]));
+  [[5.5, 5.5, 0xe53935, "fruit"], [10.5, 5.5, 0x43a047, "tteok"], [5.5, 10.5, 0x1e88e5, "tteok"], [10.5, 10.5, 0xf5a623, "fruit"]].forEach((p, i) => {
+    const s = new THREE.Group(); s.position.set(p[0], 0.1, p[1]); s.rotation.y = p[1] < 8 ? Math.PI : 0; root.add(s); K.stall(s, p[3], p[2], i);
   });
-  const mk = Mo.nameSprite("🧺 시장", 6, 1.5); mk.position.set(8, 5.5, 8); root.add(mk);
+  const mk = Mo.nameSprite("🧺 시장", 6, 1.5); mk.position.set(8, 6.8, 8); root.add(mk);
   const mnm = new THREE.Group(); mnm.position.set(-8.5, 0.1, 8.5); root.add(mnm); C(mnm, 1.3, 1.5, 0.8, 0xcfc7b6, 0, 0.4, 0, 12); C(mnm, 0.7, 0.9, 2.6, 0xb0a89a, 0, 2, 0, 10); part(mnm, sg("star", () => new THREE.OctahedronGeometry(0.9, 0)), glowM(0xffd54f), 0, 4.2, 0);
   upd.push(t => { mnm.children[2].rotation.y = t * 0.8; });
   [[-12, 5], [-5.5, 12], [-12, 11], [-5, 6]].forEach(p => { const t = Mo.tileModel("garden", Mo.h32("p" + p[0]) % 97); t.scale.set(4, 4.4, 4); t.position.set(p[0], 0.1, p[1]); root.add(t); });
@@ -251,7 +465,7 @@ function build(THREE, Mo, scene, ctx) {
   B(pg, 0.14, 3.2, 0.14, 0x607d8b, -2, 1.6, 0); B(pg, 0.14, 3.2, 0.14, 0x607d8b, -0.2, 1.6, 0); B(pg, 1.9, 0.14, 0.14, 0x607d8b, -1.1, 3.2, 0);
   const sw = [-1.5, -0.7].map(x => { const s = new THREE.Group(); s.position.set(x, 3.2, 0); pg.add(s); B(s, 0.05, 2.2, 0.05, 0x888888, 0, -1.1, 0); B(s, 0.6, 0.1, 0.4, 0x1e88e5, 0, -2.2, 0); return s; }); upd.push(t => sw.forEach((s, i) => { s.rotation.x = Math.sin(t * 1.6 + i) * 0.45; }));
   const seesaw = new THREE.Group(); seesaw.position.set(0.2, 0.7, 1.6); pg.add(seesaw); B(seesaw, 3, 0.14, 0.4, 0x43a047, 0, 0, 0); B(pg, 0.3, 0.7, 0.4, 0x777777, 0.2, 0.35, 1.6); upd.push(t => { seesaw.rotation.z = Math.sin(t * 1.2) * 0.22; });
-  [[10, -17.5, 0xff6f91], [12.5, -17.5, 0xffd54f], [15, -17.5, 0xba68c8], [24, -17.5, 0xff8a65], [26, -17.5, 0x4fc3f7], [10, -25.5, 0xff6f91], [26, -22, 0xffd54f]].forEach(f => { B(root, 2, 0.35, 1.2, 0x8d6e63, f[0], 0.28, f[1]); for (let i = 0; i < 5; i++) C(root, 0.14, 0.14, 0.5, f[2], f[0] - 0.8 + i * 0.4, 0.7, f[1] + (i % 2) * 0.3 - 0.15, 6); });
+  [[10, -17.5, 0xff6f91], [12.5, -17.5, 0xffd54f], [15, -17.5, 0xba68c8], [24, -17.5, 0xff8a65], [26, -17.5, 0x4fc3f7], [10, -25.5, 0xff6f91], [26, -22, 0xffd54f]].forEach(f => K.bed(root, f[0], f[1], f[2]));
   B(root, 14, 0.04, 1.2, 0xeadbb5, 18, 0.12, -17.7); B(root, 1.2, 0.04, 12, 0xeadbb5, 10.5, 0.12, -22.5); B(root, 1.2, 0.04, 12, 0xeadbb5, 26.5, 0.12, -22.5); B(root, 14, 0.04, 1.2, 0xeadbb5, 18, 0.12, -27.3);
   [[9.5, -20], [12, -29], [26, -29], [27, -19], [16, -16], [21, -16]].forEach(p => treeAt(p[0], p[1], 4.4));
   [[13, -18.5, 0], [24, -18.5, 0], [18, -26.2, Math.PI]].forEach(b => { const bn = new THREE.Group(); bn.position.set(b[0], 0.1, b[1]); bn.rotation.y = b[2]; root.add(bn); B(bn, 2.2, 0.15, 0.7, 0x9a6b3c, 0, 0.55, 0); B(bn, 2.2, 0.6, 0.12, 0x9a6b3c, 0, 0.95, -0.3); B(bn, 0.12, 0.55, 0.6, 0x555555, -0.9, 0.28, 0); B(bn, 0.12, 0.55, 0.6, 0x555555, 0.9, 0.28, 0); });
@@ -261,32 +475,32 @@ function build(THREE, Mo, scene, ctx) {
   [-6.5, 6.5].forEach(x => B(gate, 1.4, 7, 1.4, 0xe3d6b8, x, 3.5, 0)); B(gate, 15, 1.6, 1.2, 0xc9a37a, 0, 7, 0); const gs = Mo.nameSprite("eReverse 광장마을", 11, 2.75); gs.position.set(0, 9.8, 0); gate.add(gs);
 
   /* 버스·자동차·마을 사람들 */
-  const car = (x, z, rot, col) => { const c = new THREE.Group(); c.position.set(x, 0.1, z); c.rotation.y = rot; root.add(c); B(c, 2, 0.9, 4, col, 0, 0.75, 0); B(c, 1.8, 0.8, 2, 0xcdeefc, 0, 1.55, -0.2); [-1, 1].forEach(s => [-1.3, 1.3].forEach(zz => C(c, 0.4, 0.4, 0.3, 0x222222, s * 1.0, 0.4, zz, 10).rotation.z = Math.PI / 2)); return c; };
+  const car = (x, z, rot, col) => { const c = new THREE.Group(); c.position.set(x, 0.1, z); c.rotation.y = rot; root.add(c); K.car(c, col); return c; };
   car(-5.6, 19, 0, 0xe53935); car(5.6, 30, Math.PI, 0x1e88e5); car(-5.6, 30, 0, 0xfdd835); car(20, 5.4, Math.PI / 2, 0x43a047);
-  const bus = new THREE.Group(); root.add(bus); B(bus, 2.6, 2.6, 8, 0xfbc02d, 0, 1.7, 0); B(bus, 2.65, 0.9, 7.4, 0x263238, 0, 2.1, 0); B(bus, 2.65, 0.3, 8.02, 0xe53935, 0, 1.0, 0);
-  [-1, 1].forEach(s => [-2.6, 2.6].forEach(z => C(bus, 0.55, 0.55, 0.3, 0x222222, s * 1.25, 0.55, z, 12).rotation.z = Math.PI / 2));
-  const bsp = Mo.nameSprite("🚌 마을버스", 4, 1); bsp.position.set(0, 4, 0); bus.add(bsp);
+  const bus = new THREE.Group(); root.add(bus); K.bus(bus);
+  const bsp = Mo.nameSprite("🚌 마을버스", 4, 1); bsp.position.set(0, 4.5, 0); bus.add(bsp);
   upd.push(t => {                                   // 남쪽 입구에서 출발 → 정류장에서 잠깐 멈춤 → 북쪽 끝까지
     const T = 36, u = t % T; let d;
     if (u < 10) d = 23 * u / 10; else if (u < 14) d = 23; else if (u < 34) d = 23 + 47 * (u - 14) / 20; else d = 70;
     bus.visible = u < 34; bus.position.set(2.2, 0.1, 41 - d); bus.rotation.y = Math.PI;
   });
-  const people = [], skin = [0xf5cfa0, 0xe0ac7c, 0xc68a5a, 0xf7d9b5], cloth = [0xe57373, 0x64b5f6, 0x81c784, 0xffd54f, 0xba68c8, 0xff8a65, 0x4db6ac, 0xf06292];
+  const people = [];
   const loops = [
     [[-6, -6], [6, -6], [6, 6], [-6, 6]], [[-5.5, 14], [-5.5, 38], [5.5, 38], [5.5, 14]], [[-10, 5.5], [-30, 5.5], [-30, -5.5], [-10, -5.5]], [[14, 5.5], [26, 5.5], [26, -5.5], [14, -5.5]],
     [[10, -17.5], [26, -17.5], [26, -27.3], [10, -27.3]], [[-35, 33], [-21, 33], [-21, 37], [-35, 37]], [[-5.5, -14], [-5.5, -29], [5.5, -29], [5.5, -14]]
   ];
   for (let i = 0; i < 16; i++) {
-    const pg0 = new THREE.Group(); const h = 1.35 + (i % 3) * 0.12 - (i >= 12 ? 0.3 : 0);
-    C(pg0, 0.26, 0.3, h * 0.6, cloth[i % 8], 0, h * 0.3 + 0.35, 0, 8); part(pg0, sg("hd", () => new THREE.SphereGeometry(0.24, 8, 6)), sm("t", skin[i % 4]), 0, h * 0.6 + 0.6, 0); C(pg0, 0.12, 0.12, 0.4, 0x37474f, 0, 0.2, 0, 6);
-    root.add(pg0); people.push({ g: pg0, loop: loops[i % loops.length], off: i * 0.37 + (i % 2 ? 0.5 : 0), sp: 0.9 + (i % 5) * 0.18 });
+    const who = K.person(i, root); who.g.scale.setScalar((i >= 12 ? 0.68 : 0.9) + (i % 3) * 0.05);
+    people.push(Object.assign(who, { loop: loops[i % loops.length], off: i * 0.37 + (i % 2 ? 0.5 : 0), sp: 0.9 + (i % 5) * 0.18 }));
   }
   upd.push(t => people.forEach(o => {
     const L = o.loop, segs = []; let tot = 0;
     for (let k = 0; k < L.length; k++) { const a = L[k], b = L[(k + 1) % L.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); segs.push(l); tot += l; }
     let s = (t * o.sp + o.off * 6) % tot, k = 0; while (s > segs[k]) { s -= segs[k]; k++; }
     const a = L[k], b = L[(k + 1) % L.length], f = s / segs[k];
-    o.g.position.set(a[0] + (b[0] - a[0]) * f, 0.1 + Math.abs(Math.sin(t * 6 + o.off * 9)) * 0.06, a[1] + (b[1] - a[1]) * f); o.g.rotation.y = Math.atan2(b[0] - a[0], b[1] - a[1]);
+    o.g.position.set(a[0] + (b[0] - a[0]) * f, 0.1 + Math.abs(Math.sin(t * o.sp * 4.5 + o.off * 9)) * 0.045, a[1] + (b[1] - a[1]) * f); o.g.rotation.y = Math.atan2(b[0] - a[0], b[1] - a[1]);
+    const swing = Math.sin(t * o.sp * 4.5 + o.off * 9) * 0.55;   // 팔다리를 번갈아 흔든다
+    o.legs.forEach((m, k) => { m.rotation.x = k ? -swing : swing; }); o.arms.forEach((m, k) => { m.rotation.x = (k ? swing : -swing) * 0.8; });
   }));
   refine(THREE, root);
   return { group: root, update(t) { upd.forEach(f => f(t)); } };
