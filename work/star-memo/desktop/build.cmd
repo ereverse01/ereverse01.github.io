@@ -10,4 +10,5 @@ if not exist bin mkdir bin
   /r:System.Windows.Forms.dll /r:System.Drawing.dll StarMemo.cs || exit /b 1
 copy /y lib\*.dll bin\ >nul
 copy /y app.ico bin\ >nul
+copy /y StarMemo.exe.config bin\ >nul
 echo Build OK: bin\StarMemo.exe
