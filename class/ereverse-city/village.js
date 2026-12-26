@@ -5,10 +5,18 @@ var EreverseVillage = (function () {
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const L = () => EreverseLand, LOTS = 36;
 let host, renderer, scene, camera, built = false, running = false, raf = 0, lotGroup, onPick = null, last = 0, sig = "";
-let zoom = 1, cx = 0, cz = 0, lotHits = [], movers = [], fx = [], world = null, cur = null, seaY = -0.55;
+let zoom = 1, cx = 0, cz = 0, lotHits = [], movers = [], fx = [], world = null, cur = null, look = null, seaY = -0.55;
 const mat = (c, o) => L().mat(c, o), mesh = (...a) => L().mesh(...a), box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
-function car(color) {
+/* 탈것도 단계에 맞춰: 3 매끈한 자율주행차, 4 떠다니는 비행차 */
+function car(color, era) {
   const g = new THREE.Group();
+  if (era >= 3) {
+    const up = era === 4 ? 0.34 : 0, b = new THREE.SphereGeometry(1, 16, 10);
+    mesh(g, b, mat(era === 4 ? color : 0xffffff), 0, 0.36 + up, 0).scale.set(0.72, 0.24, 0.38); mesh(g, b, mat(0x35506e, { emissive: 0x143a55 }), 0.04, 0.5 + up, 0).scale.set(0.45, 0.24, 0.3);
+    const line = mesh(g, new THREE.TorusGeometry(1, 0.05, 6, 28).rotateX(Math.PI / 2), mat(era === 4 ? 0x8ff4ff : color, { emissive: era === 4 ? 0x22d4f4 : color, emissiveIntensity: 0.8 }), 0, 0.34 + up, 0); line.scale.set(0.74, 1, 0.4);
+    if (era === 4) { const f = mesh(g, new THREE.CylinderGeometry(0.5, 0.25, 0.3, 14), mat(0x8ff4ff, { emissive: 0x22d4f4, transparent: true, opacity: 0.4 }), 0, 0.34, 0); f.castShadow = false; }
+    return g;
+  }
   mesh(g, box(1.1, 0.3, 0.6), mat(color), 0, 0.33, 0); mesh(g, box(0.56, 0.26, 0.54), mat(0xdff1ff), -0.06, 0.6, 0); mesh(g, box(0.58, 0.06, 0.56), mat(color), -0.06, 0.76, 0);
   [[-0.36, 0.3], [0.36, 0.3], [-0.36, -0.3], [0.36, -0.3]].forEach(p => mesh(g, new THREE.CylinderGeometry(0.14, 0.14, 0.1, 10).rotateX(Math.PI / 2), mat(0x2b2f38), p[0], 0.18, p[1]));
   return g;
@@ -24,24 +32,26 @@ function plane() { const g = new THREE.Group(); mesh(g, box(3, 0.6, 0.6), mat(0x
 function cloud() { const g = new THREE.Group(); mesh(g, EreverseModels.cloudGeo(2, 1), mat(0xffffff, { transparent: true, opacity: 0.85 }), 0, 0, 0).castShadow = false; g.scale.y = 0.45; return g; }
 
 function build() {
-  scene = new THREE.Scene(); scene.background = new THREE.Color(0x2f9fd0);
+  scene = new THREE.Scene();
   camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 500);
-  scene.add(new THREE.HemisphereLight(0xfff4e2, 0x66805a, 0.6));
+  const hemi = new THREE.HemisphereLight(0xffffff, 0x66805a, 0.6); scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xffeccb, 0.66); sun.position.set(-35, 60, 18); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -48, right: 48, top: 48, bottom: -48, far: 200 }); sun.shadow.bias = -0.0006; scene.add(sun);
-  const sea = mesh(scene, new THREE.PlaneGeometry(600, 600).rotateX(-Math.PI / 2), mat(0x2f9fd0, { transparent: true, opacity: 0.86 }), 0, seaY, 0); sea.castShadow = false;
+  const sea = mesh(scene, new THREE.PlaneGeometry(600, 600).rotateX(-Math.PI / 2), mat(0x2f9fd0, { transparent: true, opacity: 0.86 }), 0, seaY, 0); sea.castShadow = false; look = { scene: scene, sea: sea, hemi: hemi, sun: sun };
   lotGroup = new THREE.Group(); scene.add(lotGroup);
 }
 /* 반이 바뀌면 그 반의 섬을 새로 만든다 */
-function buildWorld(cls) {
+function buildWorld(cls, era) {
+  L().sky(look, era);
   if (world) { scene.remove(world); EreverseModels.dispose(world); }
-  world = new THREE.Group(); scene.add(world); movers = []; cur = L().villageBase(world, cls, true); cur.cls = cls;
+  world = new THREE.Group(); scene.add(world); movers = []; cur = L().villageBase(world, cls, true, era); cur.cls = cls; cur.era = era;
   const H = cur.land.height, v = cur.layout, g = v.gate;
-  for (let i = 0; i < 9; i++) mesh(world, box(2.4, 0.18, 0.75), mat(i % 2 ? 0xb98a52 : 0xa87b46), g[0], 0.22, g[1] + i * 0.85);
-  [1, 4, 8].forEach(i => [-1.1, 1.1].forEach(x => mesh(world, L().cyl(0.14, 0.14, 1.6, 6), mat(0x7a5230), g[0] + x, -0.4, g[1] + i * 0.85)));
-  [4, 14, 24].forEach(i => { const p = v.spine[Math.min(i, v.spine.length - 1)]; L().lamp(world, p[0] + 1.7, H(p[0] + 1.7, p[1]), p[1]); });
+  for (let i = 0; i < 9; i++) mesh(world, box(2.4, 0.18, 0.75), mat(era === 1 ? (i % 2 ? 0xb98a52 : 0xa87b46) : era === 2 ? 0xc3c9d0 : 0xf4f7ff), g[0], 0.22, g[1] + i * 0.85);
+  [1, 4, 8].forEach(i => [-1.1, 1.1].forEach(x => mesh(world, L().cyl(0.14, 0.14, 1.6, 6), era >= 3 ? mat(0x6ff2ff, { emissive: 0x22c4e4 }) : mat(0x7a5230), g[0] + x, -0.4, g[1] + i * 0.85)));
+  [4, 14, 24].forEach(i => { const p = v.spine[Math.min(i, v.spine.length - 1)]; L().lamp(world, p[0] + 1.7, H(p[0] + 1.7, p[1]), p[1], era); });
+  if (era > 1) for (let i = 4; i < v.loop.length; i += 9) { const a = v.loop[i], b = v.loop[i - 1], l = Math.hypot(a[0] - b[0], a[1] - b[1]), x = a[0] - (a[1] - b[1]) / l * 1.8, z = a[1] + (a[0] - b[0]) / l * 1.8; if (!v.lots.some(q => Math.hypot(q.x - x, q.z - z) < 2.8)) L().lamp(world, x, H(x, z), z, era); }
   L().bake(world);
   [0xe25c4f, 0x4f8fe0, 0x58b98a].forEach((col, i) => {
-    const m = car(col); world.add(m); const n = v.loop.length;
+    const m = car(col, era); world.add(m); const n = v.loop.length;
     movers.push(t => { const u = (t * 2.2 + i * n / 3) % n, a = v.loop[Math.floor(u)], b = v.loop[(Math.floor(u) + 1) % n], f = u % 1, x = a[0] + (b[0] - a[0]) * f, z = a[1] + (b[1] - a[1]) * f; m.position.set(x, H(x, z) + 0.05, z); m.rotation.y = -Math.atan2(b[1] - a[1], b[0] - a[0]); });
   });
   for (let i = 0; i < 12; i++) {
@@ -57,17 +67,17 @@ function buildWorld(cls) {
 function setData(d) {
   if (!built) return;
   const s = JSON.stringify(d); if (s === sig) return; sig = s;
-  if (!cur || cur.cls !== d.cls) buildWorld(d.cls);
+  const era = d.era || 1; if (!cur || cur.cls !== d.cls || cur.era !== era) buildWorld(d.cls, era);
   EreverseModels.dispose(lotGroup); lotGroup.clear(); lotHits = []; fx = [];
   const H = cur.land.height, R = L().rng(d.cls + 3), still = new THREE.Group(); lotGroup.add(still);
   cur.layout.lots.forEach(l => {
     const o = d.lots[l.n], g = new THREE.Group(); g.position.set(l.x, H(l.x, l.z), l.z); g.rotation.y = Math.round(l.face / 0.785) * 0.785 * 0.5; still.add(g);
-    const pad = mesh(g, L().cyl(2.25, 2.35, 0.14, 9), mat(o ? (o.mine ? 0xffdc6b : 0x8fc655) : d.canPick ? 0xe6ee9a : 0xb5d672), 0, 0.09, 0); pad.scale.z = 0.86;
+    const pad = mesh(g, L().cyl(2.25, 2.35, 0.14, 9), mat(o ? (o.mine ? 0xffdc6b : era === 4 ? 0x58d6b4 : era === 3 ? 0x8fe0a0 : 0x8fc655) : d.canPick ? 0xe6ee9a : 0xb5d672), 0, 0.09, 0); pad.scale.z = 0.86;
     const hit = mesh(lotGroup, box(4.6, 3, 4.6), mat(0, { visible: false }), l.x, H(l.x, l.z) + 1, l.z); hit.castShadow = false; hit.userData.lot = l.n; lotHits.push(hit);
     if (o) {
       if (o.wall) { const h = EreverseHouse.model(o.wall); h.scale.setScalar(2.7); h.position.set(0, 0.12, -0.3); g.add(h); }
       else mesh(g, new THREE.ConeGeometry(1.1, 1.4, 5), mat(0xf28a5c), 0, 0.85, -0.3, l.n);
-      L().tree(g, -1.8, 0.1, 1.2, 0.6, R() < 0.3 ? 2 : 0);
+      L().tree(g, -1.8, 0.1, 1.2, 0.6, L().treeKind(era, R() * 0.99, R()));
       [-1, 0, 1].forEach(i => mesh(g, new THREE.IcosahedronGeometry(0.14, 0), mat([0xff7aa8, 0xffd33d, 0xffffff][i + 1]), 1.3 + i * 0.35, 0.28, 1.4));
       const sp = EreverseModels.nameSprite((o.mine ? "⭐ " : "") + o.nick, 4.8, 1.2); sp.position.set(l.x, H(l.x, l.z) + 2.9, l.z); sp.material.depthTest = false; sp.renderOrder = 5; lotGroup.add(sp);
     } else {

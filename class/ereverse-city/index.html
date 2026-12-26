@@ -503,7 +503,7 @@ function classChips(){
 function villageData(){
   const cls=viewCls(), no=me(), own=no&&S.students[no]&&S.students[no].cls===cls, lots={};
   classList(cls).forEach(s=>{if(S.lots[s.no])lots[S.lots[s.no]]={nick:s.nick,wall:wallOfNo(s.no),mine:s.no===no};});
-  return {cls:cls,lots:lots,canPick:!!own&&!S.lots[no]};
+  return {cls:cls,era:growth('command').lv,lots:lots,canPick:!!own&&!S.lots[no]};
 }
 function villageView(){
   if(S.oldLots)return '<div class="card muted">아직 구글 시트 쪽이 예전 버전이에요. 선생님이 새 Apps Script를 배포하면 열려요.</div>';
@@ -560,7 +560,7 @@ function growth(id){
   const lv=1+steps.filter(x=>have>=x*n).length;
   return {lv:lv,have:have,need:lv<4?Math.ceil(steps[lv-1]*n):0,prev:lv>1?Math.ceil(steps[lv-2]*n):0};
 }
-const ERA=['마을 시대','도시 시대','왕국 시대','빛의 문명'];
+const ERA=['마을 시대','현대 도시','첨단 도시','미래 도시'];
 function growthHTML(id){
   const g=growth(id), pct=g.need?Math.min(100,Math.round((g.have-g.prev)/(g.need-g.prev)*100)):100;
   return '<div class="card"><div class="row"><b class="grow">'+ERA[g.lv-1]+' · Lv.'+g.lv+'</b><span class="muted small">'+(g.need?'다음 발전까지 활동 '+(g.need-g.have)+'번 남음':'최고 단계!')+'</span></div><div class="bar"><i style="width:'+pct+'%"></i></div></div>';
@@ -579,7 +579,7 @@ function hubView(){
   h+='<div class="row">'+Object.keys(PL).map(id=>'<button class="btn sm" data-act="enter" data-place="'+id+'">'+PL[id][0]+' '+PL[id][1]+'</button>').join('')+'</div>';
   h+='<div class="vslot" id="hslot">'+(S.hub==='fail'?'<div class="center">이 기기에서는 3D 지도를 열 수 없어요. 위의 건물 단추로 들어가세요.</div>':S.hub==='ready'?'':'<div class="center">지도를 불러오는 중…</div>')+'</div>';
   if(S.teacher&&S.hub==='ready'){
-    const cur=Number(S.config.tower)||1, pics=window.EreverseHub.towerPreviews();
+    const cur=Number(S.config.tower)||1, pics=window.EreverseHub.towerPreviews(growth('command').lv);
     h+='<div class="card"><h3>사령탑 디자인 고르기</h3><div class="walls">'+pics.map((src,i)=>'<button class="wcard'+(cur===i+1?' on':'')+'" data-act="tower" data-n="'+(i+1)+'"><img class="tw" alt="" src="'+src+'"><b>'+(i+1)+'. '+window.EreverseHub.TOWERS[i]+'</b><span class="muted small">'+(cur===i+1?'사용 중':'이걸로 바꾸기')+'</span></button>').join('')+'</div></div>';
   }
   return h;
@@ -615,7 +615,7 @@ async function ensureHub(){
   if(S.hub)return;S.hub='loading';
   try{
     if(!window.THREE)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js');
-    for(const [g,u] of [['EreverseModels','models.js'],['EreverseLand','land.js'],['EreverseVillage','village.js'],['EreverseHub','hub.js']])if(!window[g])await loadScript(u);
+    for(const [g,u] of [['EreverseModels','models.js'],['EreverseLand','land.js'],['EreverseCivic','civic.js'],['EreverseVillage','village.js'],['EreverseHub','hub.js']])if(!window[g])await loadScript(u);
     hubHost=document.createElement('div');hubHost.className='vhost';
     S.hub=window.EreverseHub.mount(hubHost,{onPlace:enterPlace,onIsland:c=>{S.viewCls=c;S.tab='village';render(true);window.scrollTo(0,0);}})?'ready':'fail';
   }catch(e){S.hub='fail';console.error('hub',e&&e.message||e);}
@@ -692,7 +692,9 @@ function simFill(){
 }
 function simGrow(){
   const st=getLocal(), list=st.rows('students'), round=Date.now();
-  ['school','library','plaza','gym','post'].forEach(id=>{for(let i=0;i<Math.ceil(list.length*1.5);i++){const s=list[i%list.length];st.add('subs',{postId:'sim-'+round+'-'+id+'-'+Math.floor(i/list.length),no:s.no,nick:s.nick,text:'(시험)',at:round,updatedAt:round,place:id});}});
+  const all=[];
+  ['school','library','plaza','gym','post'].forEach(id=>{for(let i=0;i<Math.ceil(list.length*1.5);i++){const s=list[i%list.length];all.push({postId:'sim-'+round+'-'+id+'-'+Math.floor(i/list.length),no:s.no,nick:s.nick,text:'(시험)',at:round,updatedAt:round,place:id});}});
+  st.addAll('subs',all);
   st.bump();
 }
 function simAs(cred){S.cred=cred;saveCred();S.v=null;S.me=null;S.landSeen=null;S.myTiles=null;S.sel={};S.viewCls=0;return refresh(true).then(()=>{S.tab='hub';render(true);});}

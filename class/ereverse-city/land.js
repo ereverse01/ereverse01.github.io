@@ -41,6 +41,15 @@ function bake(group) {
   gone.forEach(o => { o.parent.remove(o); o.geometry.dispose(); });
   out.forEach(o => group.add(o));
 }
+/* ---------- 도시 단계(1 마을, 2 현대 도시, 3 첨단 도시, 4 미래 도시)별 하늘·바다·빛·땅 색 ---------- */
+const SKY = [0,
+  { bg: 0x3fb0dd, sea: 0x2f9fd0, hemi: 0xfff4e2, gnd: 0x66805a, hi: 0.6, sun: 0xffeccb, si: 0.68 },
+  { bg: 0x4aa9dc, sea: 0x2b93c9, hemi: 0xffffff, gnd: 0x6d7f74, hi: 0.6, sun: 0xfff3dc, si: 0.66 },
+  { bg: 0x3fc3d6, sea: 0x22a6c0, hemi: 0xf2ffff, gnd: 0x6f9088, hi: 0.6, sun: 0xffffff, si: 0.62 },
+  { bg: 0x3566c0, sea: 0x2a62b8, hemi: 0xdfe8ff, gnd: 0x5f70a4, hi: 0.68, sun: 0xeef0ff, si: 0.62 }];
+const SOIL = [0, [0x6fae45, 0xa9d65f, 0x5f9a48, 0xf3dfa8, 0xcdb982], [0x68b04c, 0x94cf62, 0x4f9850, 0xeadfb8, 0xc8bd92], [0x4fb878, 0x8fe0a0, 0x3f9f80, 0xf6f1df, 0xcfd8c8], [0x2f9c96, 0x5fd0b8, 0x3f78a8, 0xcfd6f2, 0x8fa0d0]];
+/* 하늘·바다·조명을 단계에 맞춘다. o: { scene, sea, hemi, sun } */
+function sky(o, era) { const k = SKY[era]; o.scene.background = new THREE.Color(k.bg); o.sea.material = mat(k.sea, { transparent: true, opacity: 0.86 }); o.hemi.color.set(k.hemi); o.hemi.groundColor.set(k.gnd); o.hemi.intensity = k.hi; o.sun.color.set(k.sun); o.sun.intensity = k.si; }
 /* ---------- 섬 지형 ---------- */
 /* opt: seed, R(평균 반지름), hill(언덕 높이), pads:[{x,z,r}] 평평하게 다질 곳 */
 function island(opt) {
@@ -60,9 +69,9 @@ function island(opt) {
   };
   return { R: R, radius: radius, height: height, pads: pads, noise: n2 };
 }
-function terrain(land, seg) {
+function terrain(land, seg, era) {
   const size = land.R * 2.7, g = new THREE.PlaneGeometry(size, size, seg, seg); g.rotateX(-Math.PI / 2);
-  const p = g.attributes.position, col = new Float32Array(p.count * 3), c = new THREE.Color(), dark = new THREE.Color(0x6fae45), light = new THREE.Color(0xa9d65f), sand = new THREE.Color(0xf3dfa8), wet = new THREE.Color(0xcdb982), high = new THREE.Color(0x5f9a48);
+  const p = g.attributes.position, col = new Float32Array(p.count * 3), c = new THREE.Color(), [dark, light, high, sand, wet] = SOIL[era || 1].map(v => new THREE.Color(v));
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), z = p.getZ(i), h = land.height(x, z); p.setY(i, h);
     c.copy(dark).lerp(light, smooth(0.25, 0.75, land.noise(x * 0.13 + 11, z * 0.13 + 2))); c.lerp(high, smooth(1.3, 4.5, h));
@@ -81,7 +90,7 @@ function curve(pts, closed, step) {
   return c.getSpacedPoints(Math.max(8, Math.round(c.getLength() / (step || 1.2)))).map(v => [v.x, v.z]);
 }
 /* 지형을 따라 눕는 길 */
-function ribbon(parent, pts, width, height, color, lift) {
+function ribbon(parent, pts, width, height, color, lift, opt) {
   const pos = [], idx = [];
   pts.forEach((p, i) => {
     const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1, nx = -dz / l * width / 2, nz = dx / l * width / 2;
@@ -89,27 +98,38 @@ function ribbon(parent, pts, width, height, color, lift) {
     if (i) { const k = (i - 1) * 3; for (const j of [0, 1]) idx.push(k + j, k + j + 3, k + j + 1, k + j + 1, k + j + 3, k + j + 4); }
   });
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
-  const m = mesh(parent, g, mat(color, { side: THREE.DoubleSide }), 0, 0, 0); m.castShadow = false; return m;
+  const m = mesh(parent, g, mat(color, Object.assign({ side: THREE.DoubleSide }, opt)), 0, 0, 0); m.castShadow = false; return m;
 }
-const dirt = (parent, pts, w, height) => {
+const glow = (c, k) => ({ emissive: c, emissiveIntensity: k || 0.8 });
+/* 길. 단계마다 흙길 → 차선 그은 아스팔트 → 테두리가 빛나는 하얀 길 → 빛줄기가 흐르는 짙은 길. 아래층(테두리)이 위층(길바닥)보다 늘 낮아 갈림길이 깔끔하다 */
+function road(parent, pts, w, height, era) {
   const fine = []; pts.forEach((p, i) => { if (i) { const a = pts[i - 1], n = Math.max(1, Math.ceil(Math.hypot(p[0] - a[0], p[1] - a[1]) / 0.45)); for (let k = 1; k <= n; k++) fine.push([a[0] + (p[0] - a[0]) * k / n, a[1] + (p[1] - a[1]) * k / n]); } else fine.push(p); });   // 언덕에서 끊겨 보이지 않게 촘촘히
-  ribbon(parent, fine, w + 0.45, height, 0xb89a68, 0.13); ribbon(parent, fine, w, height, 0xe3c995, 0.19);
-};
+  const dash = (on, off, width, color, lift, opt) => { for (let i = 3; i + on < fine.length - 2; i += on + off) ribbon(parent, fine.slice(i, i + on + 1), width, height, color, lift, opt); };
+  if (era === 2) { ribbon(parent, fine, w + 0.8, height, 0xd5d9de, 0.13); ribbon(parent, fine, w, height, 0x5a626e, 0.19); if (w > 1.5) dash(3, 3, 0.14, 0xffffff, 0.24); }
+  else if (era === 3) { ribbon(parent, fine, w + 0.75, height, 0xffffff, 0.12); ribbon(parent, fine, w + 0.34, height, 0x4fe0f2, 0.17, glow(0x22c4e4)); ribbon(parent, fine, w, height, 0xdce5ec, 0.22); if (w > 1.5) dash(6, 2, 0.34, 0x8fd3a0, 0.27); }
+  else if (era === 4) { ribbon(parent, fine, w + 0.7, height, 0xe8edff, 0.13); ribbon(parent, fine, w + 0.42, height, 0x5ff0ff, 0.19, glow(0x22d4f4, 0.95)); ribbon(parent, fine, w, height, 0x2b3a78, 0.25); if (w > 1.5) dash(5, 2, 0.2, 0xd9a8ff, 0.3, glow(0xa24bff, 0.95)); }
+  else { ribbon(parent, fine, w + 0.45, height, 0xb89a68, 0.13); ribbon(parent, fine, w, height, 0xe3c995, 0.19); }
+}
 /* ---------- 소품 ---------- */
 function tree(parent, x, y, z, s, kind) {
   const g = new THREE.Group(); g.position.set(x, y, z); g.scale.setScalar(s); g.rotation.y = x * 7 + z; parent.add(g);
-  mesh(g, cyl(0.13, 0.19, 0.8, 6), mat(0x8a5a32), 0, 0.4, 0);
-  if (kind === 1) { mesh(g, new THREE.ConeGeometry(0.75, 1.2, 8), mat(0x35805a), 0, 1.15, 0); mesh(g, new THREE.ConeGeometry(0.55, 1, 8), mat(0x479a66), 0, 1.75, 0); }
+  if (kind < 5) mesh(g, cyl(0.13, 0.19, 0.8, 6), mat(0x8a5a32), 0, 0.4, 0);
+  if (kind === 4) { mesh(g, new THREE.SphereGeometry(0.78, 14, 10), mat(0x4f9f45), 0, 1.45, 0); mesh(g, box(0.9, 0.16, 0.9), mat(0xc4cad1), 0, 0.1, 0); }                          // 다듬은 가로수
+  else if (kind === 5) { mesh(g, cyl(0.12, 0.2, 1.8, 8), mat(0xffffff), 0, 0.9, 0); [[0.95, 1.1], [0.72, 1.6], [0.46, 2.05]].forEach(d => { mesh(g, cyl(d[0], d[0] * 0.8, 0.24, 18), mat(0x46b07c), 0, d[1], 0); mesh(g, cyl(d[0] * 0.8, d[0] * 0.96, 0.1, 18), mat(0x8fe6b4), 0, d[1] + 0.16, 0); }); }   // 층층 원반 나무
+  else if (kind === 6 || kind === 7) { const c = kind === 6 ? 0x6ff5e0 : 0xd79bff, e = kind === 6 ? 0x14c8b0 : 0x9a3ff0; mesh(g, cyl(0.07, 0.16, 1.7, 6), mat(0xf4f7ff), 0, 0.85, 0); [[0, 1.95, 0, 0.62], [0.5, 1.45, 0.15, 0.34], [-0.45, 1.6, -0.2, 0.38]].forEach(b => { mesh(g, new THREE.IcosahedronGeometry(b[3], 1), mat(c, { emissive: e, emissiveIntensity: 0.55, transparent: true, opacity: 0.82 }), b[0], b[1], b[2]); }); mesh(g, cyl(0.42, 0.42, 0.06, 12), mat(c, glow(e)), 0, 0.12, 0); }   // 빛나는 나무
+  else if (kind === 1) { mesh(g, new THREE.ConeGeometry(0.75, 1.2, 8), mat(0x35805a), 0, 1.15, 0); mesh(g, new THREE.ConeGeometry(0.55, 1, 8), mat(0x479a66), 0, 1.75, 0); }
   else { const c = mat(kind === 2 ? 0xf2a6c2 : kind === 3 ? 0xeaa84a : 0x66ab48, { flatShading: true }), ball = new THREE.IcosahedronGeometry(1, 0); [[0, 1.35, 0, 0.72], [0.45, 1.15, 0.1, 0.45], [-0.42, 1.2, -0.12, 0.48], [0.05, 1.85, 0.05, 0.42]].forEach(b => mesh(g, ball, c, b[0], b[1], b[2]).scale.setScalar(b[3])); }
 }
+/* 단계에 어울리는 나무 고르기 (r: 0~1 난수 두 개) */
+const treeKind = (era, a, b) => era >= 2 && a < [0, 0, 0.55, 0.7, 1][era] ? (era === 2 ? 4 : era === 3 ? 5 : b < 0.3 ? 5 : b < 0.72 ? 6 : 7) : b < 0.35 ? 1 : b < 0.45 ? 2 : b < 0.52 ? 3 : 0;
 /* 흩어 놓는 작은 것들: 풀, 꽃, 바위 */
-function scatter(parent, land, count, seed, free) {
+function scatter(parent, land, count, seed, free, era) {
   const r = rng(seed), tuft = new THREE.ConeGeometry(0.09, 0.3, 4), bloom = new THREE.IcosahedronGeometry(0.11, 0), rock = new THREE.DodecahedronGeometry(0.34, 0), colors = [0xfff6fb, 0xffd33d, 0xff8fb4, 0xb89aff];
   for (let i = 0; i < count; i++) {
     const x = (r() - 0.5) * land.R * 2.3, z = (r() - 0.5) * land.R * 2.3, h = land.height(x, z), k = r();
     if (h < 0.05 || !free(x, z)) continue;
     if (h < 0.3 || k < 0.04) mesh(parent, rock, mat(0xa4a9a2, { flatShading: true }), x, h + 0.08, z, r() * 6).scale.setScalar(0.5 + r());
-    else if (k < 0.6) mesh(parent, tuft, mat(0x5c9a3c), x, h + 0.14, z).castShadow = false;
+    else if (k < 0.6) mesh(parent, tuft, era === 4 ? mat(0x7ff5e0, glow(0x14c8b0, 0.5)) : mat(era === 3 ? 0x3fa070 : 0x5c9a3c), x, h + 0.14, z).castShadow = false;
     else mesh(parent, bloom, mat(colors[Math.floor(r() * 4)]), x, h + 0.14, z).castShadow = false;
   }
 }
@@ -120,7 +140,11 @@ function fence(parent, pts, height) {
     if (i) { const a = line[i - 1], l = Math.hypot(p[0] - a[0], p[1] - a[1]), mx = (a[0] + p[0]) / 2, mz = (a[1] + p[1]) / 2; mesh(parent, box(l, 0.08, 0.07), mat(0xb07d4c), mx, height(mx, mz) + 0.52, mz, -Math.atan2(p[1] - a[1], p[0] - a[0])); }
   });
 }
-function lamp(parent, x, y, z) { mesh(parent, cyl(0.08, 0.11, 2.2, 6), mat(0x3b4258), x, y + 1.1, z); mesh(parent, box(0.36, 0.4, 0.36), mat(0xffe9a8, { emissive: 0xc88a12 }), x, y + 2.3, z); mesh(parent, new THREE.ConeGeometry(0.36, 0.3, 4), mat(0x3b4258), x, y + 2.65, z, Math.PI / 4); }
+function lamp(parent, x, y, z, era) {
+  if (era === 2) { mesh(parent, cyl(0.07, 0.1, 3, 8), mat(0x59636f), x, y + 1.5, z); mesh(parent, box(1.1, 0.1, 0.16), mat(0x59636f), x + 0.45, y + 3, z); mesh(parent, box(0.55, 0.08, 0.26), mat(0xfff7cf, glow(0xffd86b)), x + 0.75, y + 2.93, z); return; }
+  if (era === 3) { mesh(parent, cyl(0.06, 0.16, 2.8, 10), mat(0xffffff), x, y + 1.4, z); mesh(parent, new THREE.TorusGeometry(0.42, 0.07, 6, 24).rotateX(Math.PI / 2), mat(0x8ff4ff, glow(0x22c4e4)), x, y + 2.85, z); return; }
+  if (era === 4) { mesh(parent, cyl(0.3, 0.4, 0.24, 6), mat(0xf4f7ff), x, y + 0.12, z); mesh(parent, cyl(0.03, 0.12, 1.9, 6), mat(0x9ff6ff, { emissive: 0x22d4f4, transparent: true, opacity: 0.5 }), x, y + 1.2, z); mesh(parent, new THREE.OctahedronGeometry(0.34), mat(0xe9d2ff, glow(0xa24bff, 0.9)), x, y + 2.5, z); return; }
+  mesh(parent, cyl(0.08, 0.11, 2.2, 6), mat(0x3b4258), x, y + 1.1, z); mesh(parent, box(0.36, 0.4, 0.36), mat(0xffe9a8, { emissive: 0xc88a12 }), x, y + 2.3, z); mesh(parent, new THREE.ConeGeometry(0.36, 0.3, 4), mat(0x3b4258), x, y + 2.65, z, Math.PI / 4); }
 /* 두 점 사이에 늘어뜨린 깃발 줄 */
 function bunting(parent, a, b) {
   const flag = new THREE.ConeGeometry(0.18, 0.42, 3).rotateX(Math.PI), n = Math.max(3, Math.round(Math.hypot(b[0] - a[0], b[2] - a[2]) / 0.6)), cs = [0xe8564a, 0xf6c945, 0x4f9fe0, 0x59b56a];
@@ -190,16 +214,17 @@ function routeToGate(cls, n) {
 }
 function villageLand(cls, hill) { const v = layout(cls); return island({ seed: v.seed, R: v.R, hill: hill, pads: v.lots.map(l => ({ x: l.x, z: l.z, r: 2.4 })) }); }
 /* 마을의 땅·길·나무. detail 이 낮으면(본도 지도의 작은 섬) 소품을 줄인다 */
-function villageBase(parent, cls, detail) {
+function villageBase(parent, cls, detail, era) {
+  era = era || 1;
   const v = layout(cls), land = villageLand(cls, 6), H = land.height;
-  parent.add(terrain(land, detail ? 110 : 56));
-  dirt(parent, v.loop.concat([v.loop[0]]), 2, H); dirt(parent, v.spine, 2.2, H); dirt(parent, v.cross, 1.7, H);
-  v.lots.forEach(l => dirt(parent, l.path, 0.9, H));
+  parent.add(terrain(land, detail ? 110 : 56, era));
+  v.lots.forEach(l => road(parent, l.path, 0.9, H, era));
+  road(parent, v.loop.concat([v.loop[0]]), 2, H, era); road(parent, v.spine, 2.2, H, era); road(parent, v.cross, 1.7, H, era);
   const roads = v.loop.concat(v.spine, v.cross), free = (x, z) => !v.lots.some(l => Math.hypot(l.x - x, l.z - z) < 3.4) && !roads.some(p => Math.hypot(p[0] - x, p[1] - z) < 1.8);
   const r = rng(cls + 71);
-  for (let i = 0, made = 0; i < 1400 && made < (detail ? 120 : 45); i++) { const x = (r() - 0.5) * 80, z = (r() - 0.5) * 80, h = H(x, z); if (h < 0.3 || !free(x, z)) continue; made++; tree(parent, x, h - 0.1, z, (detail ? 0.95 : 1.3) + r() * 0.6, r() < 0.35 ? 1 : r() < 0.1 ? 2 : r() < 0.08 ? 3 : 0); }
-  if (detail) scatter(parent, land, 900, cls + 5, free);
+  for (let i = 0, made = 0; i < 1400 && made < (detail ? 120 : 45); i++) { const x = (r() - 0.5) * 80, z = (r() - 0.5) * 80, h = H(x, z); if (h < 0.3 || !free(x, z)) continue; made++; const s = (detail ? 0.95 : 1.3) + r() * 0.6; tree(parent, x, h - 0.1, z, s, treeKind(era, r(), r())); }
+  if (detail) scatter(parent, land, 900, cls + 5, free, era);
   return { land: land, layout: v };
 }
-return { SEA, rng, mat, mesh, box, cyl, gable, bake, island, terrain, curve, ribbon, dirt, tree, scatter, fence, lamp, bunting, cottage, smoke, layout, routeToGate, villageBase };
+return { SEA, rng, mat, mesh, box, cyl, gable, bake, island, terrain, curve, ribbon, road, sky, treeKind, glow, tree, scatter, fence, lamp, bunting, cottage, smoke, layout, routeToGate, villageBase };
 })();
