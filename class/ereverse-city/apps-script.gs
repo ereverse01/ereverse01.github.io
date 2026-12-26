@@ -60,6 +60,7 @@ var EreverseCore = (function () {
     boards: { name: "선택판", cols: ["id", "title", "limit", "postId", "open", "at"], labels: ["선택판 번호", "제목", "한 보기당 인원(0=제한 없음)", "제출해야 하는 과제 번호", "열림(1)/마감(0)", "만든 시각"] },
     picks: { name: "선택", cols: ["boardId", "no", "nick", "item", "at"], labels: ["선택판 번호", "접속 코드", "닉네임", "고른 벽", "고른 시각"] },
     gifts: { name: "특별지급", cols: ["id", "no", "nick", "item", "note", "at"], labels: ["지급 번호", "접속 코드", "닉네임", "받은 벽", "사유", "지급 시각"] },
+    lots: { name: "마을집터", cols: ["no", "nick", "lot", "at"], labels: ["접속 코드", "닉네임", "집터 번호", "고른 시각"] },
     houses: { name: "내집", cols: ["no", "nick", "wall", "updatedAt"], labels: ["접속 코드", "닉네임", "지금 쓰는 벽", "마지막 수정"] }
   };
   var HOME_R = 92 * 1.8, HOME_GAP = 26, TOWN_X = 40, TOWN_Z = -17, TOWN_KEEP = 54; // 대륙 안쪽 반지름, 집터 사이 최소 거리(미터)
@@ -82,9 +83,11 @@ var EreverseCore = (function () {
       if (!byNo(st, c)) return c;
     }
   }
+  var LOTS = 36; // 반마다 있는 섬 마을의 집터 수
+  function clsOf(no) { return parseInt(no, 10) || 0; }
   /* 학생의 접속 코드를 바꿀 때 모든 표를 함께 옮긴다 */
   function moveRows(st, from, patch) {
-    ["subs", "grants", "lands", "homes", "picks", "gifts", "houses", "students"].forEach(function (t) {
+    ["subs", "grants", "lands", "homes", "picks", "gifts", "houses", "lots", "students"].forEach(function (t) {
       var hit = st.rows(t).filter(function (r) { return S(r.no) === from; });
       if (!hit.length) return;
       st.del(t, function (r) { return S(r.no) === from; });
@@ -135,7 +138,7 @@ var EreverseCore = (function () {
     list.forEach(function (s) { idOf[s.no] = pid(s.plot); });
     var out = { ok: true, v: st.version(), role: w.role, now: Date.now() };
     out.students = list.sort(function (a, b) { return a.plot - b.plot; }).map(function (s) {
-      var o = { id: pid(s.plot), nick: s.nick, seed: s.seed, plot: s.plot, claimed: s.claimedAt > 0 };
+      var o = { id: pid(s.plot), cls: clsOf(s.no), nick: s.nick, seed: s.seed, plot: s.plot, claimed: s.claimedAt > 0 };
       if (w.role === "teacher") o.no = s.no;
       return o;
     });
@@ -155,6 +158,8 @@ var EreverseCore = (function () {
     out.boards = st.rows("boards").map(function (b) { return { id: S(b.id), title: S(b.title), limit: N(b.limit), postId: S(b.postId), open: S(b.open) === "1", at: N(b.at) }; }).sort(function (a, b) { return b.at - a.at; });
     out.picks = st.rows("picks").filter(function (p) { return idOf[S(p.no)]; }).map(function (p) { return { boardId: S(p.boardId), no: idOf[S(p.no)], item: S(p.item), at: N(p.at) }; });
     out.gifts = st.rows("gifts").filter(function (g) { return w.role === "teacher" || (mine && S(g.no) === mine); }).map(function (g) { return { no: idOf[S(g.no)] || "", item: S(g.item), note: S(g.note), at: N(g.at) }; });
+    out.lots = {};
+    st.rows("lots").forEach(function (l) { if (idOf[S(l.no)]) out.lots[idOf[S(l.no)]] = N(l.lot); });
     out.houses = {};
     st.rows("houses").forEach(function (h) { if (idOf[S(h.no)] && wallOf(S(h.wall))) out.houses[idOf[S(h.no)]] = { wall: S(h.wall) }; });
     return out;
@@ -183,7 +188,7 @@ var EreverseCore = (function () {
     return { o: o, any: any };
   }
 
-  var WRITES = { login: 1, newCode: 1, submit: 1, saveLand: 1, setHome: 1, addPost: 1, delPost: 1, addStudents: 1, reroll: 1, delStudent: 1, openLand: 1, grant: 1, addBoard: 1, setBoard: 1, delBoard: 1, gift: 1, pick: 1, setWall: 1 };
+  var WRITES = { setLot: 1, login: 1, newCode: 1, submit: 1, saveLand: 1, setHome: 1, addPost: 1, delPost: 1, addStudents: 1, reroll: 1, delStudent: 1, openLand: 1, grant: 1, addBoard: 1, setBoard: 1, delBoard: 1, gift: 1, pick: 1, setWall: 1 };
   var TEACHER = { newCode: 1, addPost: 1, delPost: 1, addStudents: 1, reroll: 1, delStudent: 1, openLand: 1, grant: 1, addBoard: 1, setBoard: 1, delBoard: 1, gift: 1 };
 
   function route(st, req) {
@@ -237,11 +242,18 @@ var EreverseCore = (function () {
       var wl = wallOf(S(req.item));
       if (!wl || wl.special) return fail("baditem");
       if (S(bd.postId) && !st.rows("subs").some(function (s) { return S(s.postId) === S(bd.postId) && S(s.no) === w.stu.no; })) return fail("needsub");
-      var others = st.rows("picks").filter(function (p) { return S(p.boardId) === S(bd.id) && S(p.item) === wl.id && S(p.no) !== w.stu.no; }).length;
+      var others = st.rows("picks").filter(function (p) { return S(p.boardId) === S(bd.id) && S(p.item) === wl.id && S(p.no) !== w.stu.no && clsOf(p.no) === clsOf(w.stu.no); }).length;
       if (N(bd.limit) > 0 && others >= N(bd.limit)) return fail("full");
       st.put("picks", ["boardId", "no"], { boardId: S(bd.id), no: w.stu.no, nick: w.stu.nick, item: wl.id, at: now });
       ensureLand(st, w.stu, now);
       setHouse(st, w.stu, wl.id, now);
+    } else if (a === "setLot") {
+      if (w.role !== "student") return fail("needstudent");
+      var lot = Math.floor(N(req.lot));
+      if (!(lot >= 1 && lot <= LOTS)) return fail("badspot");
+      if (st.rows("lots").some(function (l) { return N(l.lot) === lot && clsOf(l.no) === clsOf(w.stu.no) && S(l.no) !== w.stu.no; })) return fail("lotTaken");
+      st.put("lots", ["no"], { no: w.stu.no, nick: w.stu.nick, lot: lot, at: now });
+      ensureLand(st, w.stu, now);
     } else if (a === "setWall") {
       if (w.role !== "student") return fail("needstudent");
       var item = S(req.item);
@@ -293,7 +305,7 @@ var EreverseCore = (function () {
         moveRows(st, s0.no, { nick: nn, seed: nn + st.uid() });
       } else if (a === "delStudent") {
         st.del("students", function (r) { return S(r.no) === s0.no; });
-        ["subs", "grants", "lands", "homes", "picks", "gifts", "houses"].forEach(function (t) { st.del(t, function (r) { return S(r.no) === s0.no; }); });
+        ["subs", "grants", "lands", "homes", "picks", "gifts", "houses", "lots"].forEach(function (t) { st.del(t, function (r) { return S(r.no) === s0.no; }); });
       } else if (a === "newCode") {
         moveRows(st, s0.no, { no: newCode(st, parseInt(s0.no, 10) || 1) });
       } else ensureLand(st, s0, now);
