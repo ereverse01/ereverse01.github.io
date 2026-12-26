@@ -1,5 +1,5 @@
 /* 본도와 반 섬 지도: 가운데 본도(사령탑과 활동 건물), 둘레에 반 섬, 다리로 연결. 활동에 입장할 때 우주선이 길을 따라 간다.
-   three.js, models.js, house.js, village.js 가 먼저 로드되어 있어야 한다. */
+   three.js, models.js, house.js, land.js, village.js 가 먼저 로드되어 있어야 한다. */
 var EreverseHub = (function () {
 "use strict";
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches, coarse = matchMedia("(pointer: coarse)").matches;
@@ -9,15 +9,17 @@ const PLACES = {
 };
 const TOWERS = ["우주 관제탑", "등대 사령탑", "시계탑 성", "유리 마천루"];
 const ERAS = ["개척 시대", "마을 시대", "도시 시대", "빛의 문명"];  // 1~4단계
-const K = () => EreverseVillage.kit;
-const RING = 11, BR = 17, ISL = 54, MR = 24, S = 0.5;        // 순환도로, 건물 거리, 섬까지 거리, 본도 반지름, 반 섬 축척
-const ang = i => -Math.PI / 2 + i * Math.PI / 3;
+const L = () => EreverseLand, K = () => Object.assign({}, EreverseLand, EreverseVillage.kit);
+const ISL = 76, MR = 36, S = 0.52;                      // 섬까지 거리, 본도 반지름, 반 섬 축척
+const ang = i => -Math.PI / 2 + i * Math.PI / 3 + [0.05, -0.1, 0.08, -0.04, 0.1, -0.07][((i % 6) + 6) % 6];
 const polar = (r, a) => [Math.cos(a) * r, Math.sin(a) * r];
-const SLOT = { school: 0, library: 1, plaza: 2, gym: 3, post: 4 };
-const bPos = id => id === "command" ? [0, 0] : polar(BR, ang(SLOT[id]) + Math.PI / 6);
+/* 본도 건물 자리: 반듯하지 않게 */
+const SPOT = { command: [0, -1], school: [17, -13], library: [20, 9], plaza: [-2, 16], gym: [-20, 7], post: [-16, -15] };
+const bPos = id => SPOT[id];
+let main = null;                                          // 본도 지형과 길
 
 let host, renderer, scene, camera, built = false, running = false, raf = 0, islands, marks, towerG, ship, rider, hits = [], movers = [], spin = [], opts = {}, sig = "";
-let townG, zoom = 1, cx = 0, cz = 0, trip = null, towerKey = "", townKey = "", classesShown = [], lotsData = {};
+let townG, mainG, zoom = 1, cx = 0, cz = 0, trip = null, towerKey = "", townKey = "", classesShown = [], lotsData = {};
 
 const cyl = (a, b, h, n) => new THREE.CylinderGeometry(a, b, h, n || 24);
 /* ---------- 사령탑 4가지 ---------- */
@@ -70,14 +72,10 @@ function evolved(id, lv) {
     [-0.3, 0.3].forEach(x => m(k.box(0.14, 1.2, 0.14), 0x8a5a32, 2.4 + x, 0.8, -1.4)); m(k.box(1.3, 0.7, 0.12), 0xf2dfb0, 2.4, 1.5, -1.4);
     return g;
   }
-  if (lv === 2) {                                    // 마을 시대: 통나무·벽돌 집
-    m(cyl(4, 4.2, 0.25, 28), 0xc8c0ac, 0, 0.12, 0);
-    m(k.box(3.8, 1.9, 2.6), id === "post" || id === "school" ? 0xc0694f : 0xb4804a, 0, 1.2, 0);
-    for (let y = 0.6; y < 2; y += 0.45) m(k.box(3.86, 0.07, 2.66), 0x7a5230, 0, y, 0);
-    m(new THREE.ConeGeometry(2.4, 1.5, 4).rotateY(Math.PI / 4).scale(1.3, 1, 0.95), 0x6b4a2c, 0, 2.9, 0);
-    m(k.box(0.8, 1.2, 0.1), 0x4a2f1c, 0, 0.85, 1.33); [-1.3, 1.3].forEach(x => m(k.box(0.6, 0.6, 0.1), 0xbfe6ff, x, 1.35, 1.32));
-    m(k.box(0.45, 1.2, 0.45), 0x8f949b, 1.2, 3, -0.3);
-    k.tree(g, -3, 1, 0.9, 0); return g;
+  if (lv === 2) {                                    // 마을 시대: 작은 오두막
+    m(k.cyl(4, 4.3, 0.2, 11), 0xc9b78f, 0, 0.08, 0);
+    const c = k.cottage(g, { w: 3.6, d: 2.6, h: 1.6, roof: { school: 0xd99048, library: 0x6f97b8, plaza: 0xb7a04a, gym: 0x7fa85a, post: 0xc26450 }[id], wall: 0xe9d6ac }); c.position.y = 0.1;
+    k.tree(g, -3, 0, 1, 1, 0); return g;
   }
   const base = building(id); g.add(base);
   if (lv === 4) {                                    // 빛의 문명: 금빛 단, 첨탑, 깃발, 가로등
@@ -109,13 +107,31 @@ function commandTower(no, lv) {
 /* ---------- 활동 건물 ---------- */
 function building(id) {
   const k = K(), g = new THREE.Group(), m = (geo, c, x, y, z, o) => k.mesh(g, geo, k.mat(c, o), x, y, z);
-  const win = (x, y, z) => m(k.box(0.55, 0.7, 0.08), 0xbfe6ff, x, y, z, { emissive: 0x335f7f });
-  m(cyl(4, 4.2, 0.3, 28), 0xd9d4c6, 0, 0.15, 0);
-  if (id === "school") { m(k.box(6, 2.8, 3), 0xf0c76a, 0, 1.7, 0); m(k.box(6.3, 0.35, 3.3), 0xb34a33, 0, 3.25, 0); m(k.box(1.8, 4.2, 3.2), 0xf6d98d, 0, 2.4, 0); m(new THREE.ConeGeometry(1.7, 1.4, 4).rotateY(Math.PI / 4), 0xb34a33, 0, 5.2, 0); m(cyl(0.45, 0.45, 0.1, 20).rotateX(Math.PI / 2), 0xffffff, 0, 3.8, 1.66); [-2.3, -1.45, 1.45, 2.3].forEach(x => { win(x, 2.3, 1.53); win(x, 1.1, 1.53); }); m(k.box(0.9, 1.4, 0.1), 0x6b4426, 0, 1, 1.66); }
-  else if (id === "library") { m(k.box(5.4, 0.5, 3.8), 0xcfc8b8, 0, 0.55, 0); m(k.box(4.8, 2.8, 2.8), 0xb9715a, 0, 2.2, -0.3); for (let x = -2.1; x <= 2.1; x += 1.05) m(cyl(0.22, 0.26, 2.8, 12), 0xf6f2e6, x, 2.2, 1.4); m(k.box(5.4, 0.45, 3.8), 0xf6f2e6, 0, 3.8, 0); m(new THREE.CylinderGeometry(0.1, 3, 1.4, 4).rotateY(Math.PI / 4).scale(1.25, 1, 0.85), 0x7a5a8c, 0, 4.7, 0); }
-  else if (id === "plaza") { m(cyl(3.4, 3.4, 0.2, 32), 0xe7c9a2, 0, 0.4, 0); m(cyl(1.9, 2.1, 0.6, 28), 0xaab2bd, 0, 0.7, 0); m(cyl(1.65, 1.65, 0.1, 28), 0x6fc8ee, 0, 1.02, 0, { emissive: 0x1d6f99 }); m(cyl(0.2, 0.32, 1.8, 12), 0xd8dee6, 0, 1.8, 0); m(cyl(0.9, 0.4, 0.3, 20), 0xaab2bd, 0, 2.7, 0); m(new THREE.ConeGeometry(0.5, 1, 14), 0xcdefff, 0, 3.3, 0, { transparent: true, opacity: 0.8 }); [0, 1, 2, 3, 4].forEach(i => { const p = polar(3, i * 1.256 + 0.5); m(k.box(0.9, 0.3, 0.35), 0x9a6b3f, p[0], 0.65, p[1]); }); }
-  else if (id === "gym") { m(k.box(5.6, 2, 3.6), 0x5f86c9, 0, 1.3, 0); m(cyl(2.1, 2.1, 5.6, 28).rotateZ(Math.PI / 2).scale(1, 0.75, 0.86), 0xe6ebf5, 0, 2.3, 0); m(k.box(1.4, 1.5, 0.15), 0x2f3b55, 0, 1.05, 1.82); [-2, 2].forEach(x => win(x, 1.4, 1.83)); [[0xffffff, 0.75], [0xe2463f, 0.5], [0xffffff, 0.25]].forEach((c, i) => m(cyl(c[1], c[1], 0.1, 24).rotateX(Math.PI / 2), c[0], 0, 2.55, 1.85 + i * 0.05)); }
-  else { m(k.box(4.6, 2.6, 3), 0xe4574a, 0, 1.6, 0); m(k.box(5, 0.35, 3.4), 0xfaf3e6, 0, 3.05, 0); m(new THREE.ConeGeometry(2.6, 1.3, 4).rotateY(Math.PI / 4).scale(1.35, 1, 0.9), 0xb8342c, 0, 3.85, 0); m(k.box(1.9, 0.9, 0.1), 0xfffaf0, 0, 2.3, 1.55); m(k.box(1.9, 0.08, 0.12), 0xc9a27a, 0, 2.3, 1.58); m(k.box(0.9, 1.3, 0.1), 0x6b4426, 0, 0.95, 1.55); m(cyl(0.45, 0.45, 1.1, 14), 0xd3302a, 3, 0.85, 1.4); m(new THREE.SphereGeometry(0.46, 14, 8), 0xd3302a, 3, 1.4, 1.4); }
+  const house = (x, z, o) => { const c = k.cottage(g, o); c.position.set(x, 0.1, z); return c; };
+  m(k.cyl(4.6, 5, 0.22, 11), 0xd8cdb2, 0, 0.05, 0);
+  if (id === "school") {                               // 종탑이 있는 주황 지붕 학교
+    house(0, -0.4, { w: 6, d: 3, h: 2.2, roof: 0xe8803c, wall: 0xf8e6bd });
+    m(k.box(1.6, 2.2, 1.6), 0xf8e6bd, 0, 4.2, -0.4); m(new THREE.ConeGeometry(1.45, 1.6, 4).rotateY(Math.PI / 4), 0x3f7a78, 0, 6.1, -0.4); m(k.cyl(0.5, 0.5, 0.12, 20).rotateX(Math.PI / 2), 0xffffff, 0, 4.5, 0.45); m(k.box(0.08, 0.36, 0.06), 0x222222, 0, 4.62, 0.53); m(k.box(0.3, 0.08, 0.06), 0x222222, 0.1, 4.5, 0.53);
+  } else if (id === "library") {                       // 파란 지붕 두 채와 큰 책
+    house(-0.7, -0.6, { w: 4.4, d: 3, h: 2.4, roof: 0x4f86b8, wall: 0xf4ead2, door: 0x8a4a3a, rh: 1.9 });
+    house(2.6, 0.4, { w: 2.2, d: 2.2, h: 1.7, roof: 0x3f6f9e, wall: 0xf4ead2, rh: 1.3 });
+    [[0xd9604f, 0], [0x59a86a, 0.36], [0xf2c14a, 0.72]].forEach(b => m(k.box(1.5 - b[1] * 0.3, 0.34, 1.05), b[0], -3, 0.42 + b[1], 2));
+  } else if (id === "plaza") {                         // 큰 나무 무대, 분수, 천막 가게
+    m(k.cyl(2.3, 2.5, 0.5, 20), 0xb98556, 0, 0.35, 0); m(k.cyl(1.9, 1.9, 0.1, 20), 0xd9ab73, 0, 0.65, 0);
+    k.tree(g, -0.3, 0.6, -0.3, 2.3, 0);
+    m(k.cyl(1.2, 1.3, 0.55, 18), 0xaab2bd, 3, 0.4, 1.4); m(k.cyl(1, 1, 0.08, 18), 0x6fc8ee, 3, 0.7, 1.4, { emissive: 0x1d6f99 }); m(new THREE.ConeGeometry(0.35, 1.1, 10), 0xd6f2ff, 3, 1.3, 1.4, { transparent: true, opacity: 0.8 });
+    [[0xe8564a, -3, 1.6], [0x4f9fe0, -1.6, 3]].forEach(s => { [-0.55, 0.55].forEach(x => m(k.box(0.09, 1.5, 0.09), 0x6b4428, s[1] + x, 0.95, s[2])); m(k.gable(1.6, 1.2, 0.5), s[0], s[1], 1.7, s[2]); m(k.box(1.3, 0.55, 0.7), 0xc99b62, s[1], 0.45, s[2]); });
+  } else if (id === "gym") {                           // 초록 둥근 지붕 체육관
+    m(k.box(6, 2, 3.8), 0xf1e2c0, 0, 1.2, 0); m(k.cyl(2.2, 2.2, 6.2, 24).rotateZ(Math.PI / 2).scale(1, 0.8, 0.95), 0x62a860, 0, 2.2, 0);
+    [-3.1, 3.1].forEach(x => m(k.cyl(2.32, 2.32, 0.22, 24).rotateZ(Math.PI / 2).scale(1, 0.8, 0.95), 0x6b4428, x, 2.2, 0));
+    m(k.box(1.5, 1.6, 0.16), 0x6b4428, 0, 0.95, 1.95); [-2.1, 2.1].forEach(x => m(k.box(0.9, 0.8, 0.12), 0xbfe3f7, x, 1.4, 1.93, { emissive: 0x2c5a73 }));
+    [[0xffffff, 0.7], [0xe2463f, 0.46], [0xffffff, 0.22]].forEach((c, i) => m(k.cyl(c[1], c[1], 0.1, 20).rotateX(Math.PI / 2), c[0], 0, 2.7, 1.95 + i * 0.05));
+    [-3.6, 3.6].forEach(x => { m(k.box(0.09, 2.6, 0.09), 0x6b4428, x, 1.3, 2.2); m(k.box(0.9, 0.55, 0.05), 0xe8564a, x + 0.45, 2.3, 2.2); });
+  } else {                                             // 빨간 지붕 우체국과 우체통
+    house(-0.4, -0.3, { w: 4.6, d: 3, h: 2, roof: 0xc4483a, wall: 0xfaf0da, door: 0x8a4a3a });
+    for (let i = 0; i < 5; i++) m(k.box(0.42, 0.12, 0.8), i % 2 ? 0xffffff : 0xd9483b, -1.24 + i * 0.42, 1.8, 1.6);
+    m(k.cyl(0.45, 0.45, 1.1, 14), 0xd3302a, 3, 0.75, 1.5); m(new THREE.SphereGeometry(0.46, 14, 8), 0xd3302a, 3, 1.3, 1.5); m(k.box(0.5, 0.1, 0.1), 0x222222, 3, 1.05, 1.95);
+  }
   return g;
 }
 function label(text, y, w) { const sp = EreverseModels.nameSprite(text, w, w / 4); sp.position.y = y; sp.material.depthTest = false; sp.renderOrder = 6; return sp; }
@@ -138,42 +154,84 @@ function road(parent, a, b, w) { const k = K(), dx = b[0] - a[0], dz = b[1] - a[
 function build() {
   const k = K();
   scene = new THREE.Scene(); scene.background = new THREE.Color(0x3fb0dd);
-  camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 600);
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x8aa86a, 0.75));
-  const sun = new THREE.DirectionalLight(0xfff1d6, 0.75); sun.position.set(-40, 80, 30); sun.castShadow = !coarse; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -80, right: 80, top: 80, bottom: -80, far: 250 }); sun.shadow.bias = -0.0006; scene.add(sun);
-  disc(scene, MR + 3.2, 0.3, -0.75, 0x86dbe8); disc(scene, MR + 1.6, 0.5, -0.35, 0xf2dfa6); disc(scene, MR, 0.7, 0, 0x8fce5a);
-  const ring = k.mesh(scene, new THREE.RingGeometry(RING - 1.3, RING + 1.3, 64).rotateX(-Math.PI / 2), k.mat(0x6f7884), 0, 0.09, 0); ring.castShadow = false;
-  k.mesh(scene, new THREE.RingGeometry(RING - 0.07, RING + 0.07, 64).rotateX(-Math.PI / 2), k.mat(0xf7f3df), 0, 0.13, 0).castShadow = false;
-  disc(scene, RING - 2.6, 0.1, 0.1, 0xe7e2d3);
-  for (let i = 0; i < 6; i++) road(scene, polar(6, ang(i)), polar(RING, ang(i)), 2);
-  Object.keys(SLOT).forEach(id => { const a = ang(SLOT[id]) + Math.PI / 6; road(scene, polar(RING, a), polar(BR - 3, a), 2); });
+  camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 900);
+  scene.add(new THREE.HemisphereLight(0xfff4e2, 0x66805a, 0.6));
+  const sun = new THREE.DirectionalLight(0xffeccb, 0.68); sun.position.set(-60, 110, 36); sun.castShadow = !coarse; sun.shadow.mapSize.set(4096, 4096); Object.assign(sun.shadow.camera, { left: -115, right: 115, top: 115, bottom: -115, far: 340 }); sun.shadow.bias = -0.0006; scene.add(sun);
+  const sea = k.mesh(scene, new THREE.PlaneGeometry(900, 900).rotateX(-Math.PI / 2), k.mat(0x2f9fd0, { transparent: true, opacity: 0.86 }), 0, k.SEA, 0); sea.castShadow = false;
+  buildMain();
   townG = new THREE.Group(); scene.add(townG);
-  for (let i = 0; i < 70; i++) { const a = i * 0.618 * 6.283, r = MR - 1 - (i % 3), p = polar(r, a); if ([0, 1, 2, 3, 4, 5].some(j => Math.abs(Math.atan2(Math.sin(a - ang(j)), Math.cos(a - ang(j)))) < 0.14) || Object.keys(SLOT).some(id => Math.hypot(bPos(id)[0] - p[0], bPos(id)[1] - p[1]) < 5)) continue; k.tree(scene, p[0], p[1], 1.1 + (i % 4) * 0.12, i % 3 === 0 ? 1 : i % 7 === 0 ? 2 : 0); }
   islands = new THREE.Group(); scene.add(islands); marks = new THREE.Group(); scene.add(marks); ship = makeShip(); scene.add(ship);
-  [0xf2c230, 0xe25c4f, 0x4f8fe0, 0xffffff].forEach((c, i) => { const m = k.car(c); m.scale.setScalar(1.4); scene.add(m); movers.push(t => { const a = t * 0.3 + i * 1.57, p = polar(RING + 0.6, a); m.position.set(p[0], 0.1, p[1]); m.rotation.y = -a - Math.PI / 2; }); });
-  [0, 1].forEach(i => { const b = k.boat(); scene.add(b); movers.push(t => { const a = t * 0.04 + i * 3.1; b.position.set(Math.cos(a) * 78, -0.6, Math.sin(a) * 78); b.rotation.y = -a - Math.PI / 2; }); });
-  const pl = k.plane(); scene.add(pl); movers.push(t => { const p = ((t * 7) % 220) - 110; pl.position.set(p, 26, -p * 0.3 - 20); pl.rotation.y = 0.29; });
-  for (let i = 0; i < 5; i++) { const c = k.cloud(); scene.add(c); movers.push(t => c.position.set(((t * (0.8 + i * 0.15) + i * 37) % 170) - 85, 30, -60 + i * 27)); }
+  [0xf2c230, 0xe25c4f, 0x4f8fe0].forEach((c, i) => { const m = k.car(c); m.scale.setScalar(1.3); scene.add(m); const n = main.ring.length; movers.push(t => { const u = (t * 1.6 + i * n / 3) % n, a = main.ring[Math.floor(u)], b = main.ring[(Math.floor(u) + 1) % n], f = u % 1, x = a[0] + (b[0] - a[0]) * f, z = a[1] + (b[1] - a[1]) * f; m.position.set(x, main.land.height(x, z) + 0.1, z); m.rotation.y = -Math.atan2(b[1] - a[1], b[0] - a[0]); }); });
+  [0, 1].forEach(i => { const b = k.boat(); scene.add(b); movers.push(t => { const a = t * 0.04 + i * 3.1; b.position.set(Math.cos(a) * 112, -0.5, Math.sin(a) * 112); b.rotation.y = -a - Math.PI / 2; }); });
+  const pl = k.plane(); scene.add(pl); movers.push(t => { const p = ((t * 7) % 220) - 110; pl.position.set(p, 30, -p * 0.3 - 20); pl.rotation.y = 0.29; });
+  for (let i = 0; i < 5; i++) { const c = k.cloud(); scene.add(c); movers.push(t => c.position.set(((t * (0.8 + i * 0.15) + i * 47) % 230) - 115, 34, -80 + i * 37)); }
 }
-const center = cls => polar(ISL, ang(cls - 1));
-/* 반 섬: 도로 격자와 학생 집을 줄여서 그린다 */
+const center = cls => polar(ISL + [0, 5, -2, 4, -1, 3][(cls - 1) % 6], ang(cls - 1));
+const rot = cls => { const a = ang(cls - 1); return Math.atan2(-Math.cos(a), -Math.sin(a)); };   // 섬의 부두가 본도를 보게
+const toWorld = (cls, p) => { const c = center(cls), t = rot(cls), x = p[0] * S, z = p[1] * S; return [c[0] + x * Math.cos(t) + z * Math.sin(t), c[1] - x * Math.sin(t) + z * Math.cos(t)]; };
+/* ---------- 본도: 언덕, 돌바닥 광장, 구불구불한 흙길, 연못·밭·우물 ---------- */
+function buildMain() {
+  const k = K(), r = k.rng(4242), pond = [-9, 27], farm = [27, -4], well = [9, 17], others = Object.keys(SPOT).filter(id => id !== "command");
+  const land = k.island({ seed: 17, R: MR, hill: 7, pads: [{ x: 0, z: -1, r: 11 }, { x: pond[0], z: pond[1], r: 4 }, { x: farm[0], z: farm[1], r: 4.5 }].concat(others.map(id => ({ x: SPOT[id][0], z: SPOT[id][1], r: 5 }))) });
+  const H = land.height;
+  mainG = new THREE.Group(); scene.add(mainG); mainG.add(k.terrain(land, coarse ? 110 : 150));
+  /* 광장 둘레를 도는 일그러진 길 */
+  const ringPts = []; for (let i = 0; i < 12; i++) ringPts.push(polar(11.5 + [0.5, -1, 1.2, 0, -0.8, 1.5, -0.5, 0.8, -1.2, 1, 0, -0.6][i], i / 12 * 6.283));
+  const ring = k.curve(ringPts, true); k.dirt(mainG, ring.concat([ring[0]]), 2.4, H);
+  const nearRing = p => ring.reduce((b, q, i) => Math.hypot(q[0] - p[0], q[1] - p[1]) < Math.hypot(ring[b][0] - p[0], ring[b][1] - p[1]) ? i : b, 0);
+  const paths = {}, spokes = {};
+  others.forEach(id => {
+    const p = SPOT[id], door = [p[0] * 0.86, p[1] * 0.86 + 3.4 * (p[1] < 6 ? 1 : 0.2)], at = nearRing(door), from = ring[at];
+    paths[id] = { at: at, pts: k.curve([from, [(from[0] + door[0]) / 2 + (r() - 0.5) * 5, (from[1] + door[1]) / 2 + (r() - 0.5) * 5], door], false) };
+    k.dirt(mainG, paths[id].pts, 1.8, H);
+  });
+  for (let i = 0; i < 6; i++) { const a = ang(i), at = nearRing(polar(11.5, a)); spokes[i] = { at: at, pts: k.curve([ring[at], polar(19, a + (r() - 0.5) * 0.3), polar(land.radius(a) * 0.9, a)], false) }; k.dirt(mainG, spokes[i].pts, 2, H); }
+  /* 광장: 돌바닥과 깃발, 가로등 */
+  const stones = [0xd9d2c3, 0xcfc6b6, 0xe6e0d3, 0xc9a99a];
+  for (let n0 = 0; n0 < 8; n0++) { const rad = 2 + n0 * 0.95, n = Math.round(rad * 5.2); for (let i = 0; i < n; i++) { const a = i / n * 6.283 + n0 * 0.3, q = polar(rad, a); k.mesh(mainG, k.box(0.95, 0.1, 0.82), k.mat(stones[n0 === 7 ? 3 : (i * 7 + n0) % 3]), q[0], H(q[0], q[1] - 1) + 0.12, q[1] - 1, -a + Math.PI / 2).castShadow = false; } }
+  const posts = [0.5, 1.75, 3.4, 4.7].map(a => { const q = polar(8.6, a), y = H(q[0], q[1] - 1); k.lamp(mainG, q[0], y, q[1] - 1); return [q[0], y + 2.2, q[1] - 1]; });
+  posts.forEach((p, i) => k.bunting(mainG, p, posts[(i + 1) % 4]));
+  /* 연못과 오리 */
+  const py = H(pond[0], pond[1]);
+  k.mesh(mainG, k.cyl(3.6, 3.8, 0.16, 14), k.mat(0x6fc3e8, { emissive: 0x174f6b }), pond[0], py + 0.1, pond[1]).scale.z = 0.75;
+  for (let i = 0; i < 22; i++) { const a = i / 22 * 6.283; k.mesh(mainG, new THREE.DodecahedronGeometry(0.4 + r() * 0.2), k.mat(0xa4a9a2, { flatShading: true }), pond[0] + Math.cos(a) * 3.8, py + 0.15, pond[1] + Math.sin(a) * 2.9); }
+  [[-1, 0.4], [1.1, -0.6]].forEach(d => { const x = pond[0] + d[0], z = pond[1] + d[1]; k.mesh(mainG, new THREE.SphereGeometry(0.34, 10, 8), k.mat(0xffffff), x, py + 0.4, z).scale.set(1.3, 0.8, 1); k.mesh(mainG, new THREE.SphereGeometry(0.19, 8, 6), k.mat(0xffffff), x + 0.4, py + 0.72, z); k.mesh(mainG, new THREE.ConeGeometry(0.08, 0.22, 5).rotateZ(-1.57), k.mat(0xf2a12f), x + 0.65, py + 0.7, z); });
+  /* 밭과 울타리 */
+  for (let row = 0; row < 5; row++) for (let i = 0; i < 9; i++) { const x = farm[0] - 3.2 + i * 0.8, z = farm[1] - 2.6 + row * 1.3, y = H(x, z); k.mesh(mainG, k.box(0.8, 0.12, 0.7), k.mat(0x9a6b42), x, y + 0.08, z).castShadow = false; if (row < 2) k.mesh(mainG, new THREE.ConeGeometry(0.16, 0.9, 5), k.mat(0xe4bb43), x, y + 0.55, z); else k.mesh(mainG, new THREE.IcosahedronGeometry(0.27, 0), k.mat(row === 2 ? 0xf08a2c : 0x7fbc50), x, y + 0.32, z); }
+  k.fence(mainG, [[farm[0] - 4.2, farm[1] - 3.6], [farm[0] + 4.2, farm[1] - 3.6], [farm[0] + 4.4, farm[1] + 3.8], [farm[0] - 4, farm[1] + 3.9]], H);
+  /* 우물 */
+  const wy = H(well[0], well[1]);
+  k.mesh(mainG, k.cyl(1, 1.1, 0.8, 12), k.mat(0xaaa59a), well[0], wy + 0.4, well[1]); k.mesh(mainG, k.cyl(0.75, 0.75, 0.05, 12), k.mat(0x3f8fbf), well[0], wy + 0.82, well[1]);
+  [-0.8, 0.8].forEach(x => k.mesh(mainG, k.box(0.16, 1.8, 0.16), k.mat(0x6b4428), well[0] + x, wy + 1.3, well[1])); k.mesh(mainG, k.gable(2.4, 1.6, 0.8), k.mat(0xc4503c), well[0], wy + 2.2, well[1]);
+  /* 나무, 풀꽃 */
+  const roadPts = ring.concat(...Object.values(paths).map(p => p.pts), ...Object.values(spokes).map(p => p.pts));
+  const free = (x, z) => Math.hypot(x, z + 1) > 10.5 && !Object.keys(SPOT).some(id => Math.hypot(SPOT[id][0] - x, SPOT[id][1] - z) < 6.5) && Math.hypot(x - pond[0], z - pond[1]) > 5 && Math.hypot(x - farm[0], z - farm[1]) > 6 && Math.hypot(x - well[0], z - well[1]) > 2.5 && !roadPts.some(p => Math.hypot(p[0] - x, p[1] - z) < 2.1);
+  for (let i = 0, made = 0; i < 2500 && made < 150; i++) { const x = (r() - 0.5) * MR * 2.2, z = (r() - 0.5) * MR * 2.2, y = H(x, z); if (y < 0.3 || !free(x, z)) continue; made++; k.tree(mainG, x, y - 0.1, z, 1.1 + r() * 0.8, r() < 0.35 ? 1 : r() < 0.12 ? 2 : r() < 0.1 ? 3 : 0); }
+  k.scatter(mainG, land, coarse ? 700 : 1400, 8, free);
+  k.bake(mainG);
+  main = { land: land, ring: ring, paths: paths, spokes: spokes };
+}
+/* 섬에서 본도까지의 다리: 살짝 휘고 가운데가 솟는다 */
+function bridge(cls) {
+  const a = ang(cls - 1), i = (cls - 1) % 6, start = toWorld(cls, L().layout(cls).gate), spoke = main.spokes[i].pts, end = spoke[spoke.length - 1], bend = i % 2 ? 4 : -4;
+  return L().curve([start, [(start[0] + end[0]) / 2 - Math.sin(a) * bend, (start[1] + end[1]) / 2 + Math.cos(a) * bend], end], false, 1.6);
+}
+/* 반 섬: 우리 섬과 같은 지형·길을 줄여서 그린다 */
 function buildIslands() {
-  const k = K(), V = EreverseVillage;
+  const k = K();
   EreverseModels.dispose(islands); islands.clear(); hits = hits.filter(h => h.userData.place);
   classesShown.forEach(cls => {
-    const g = new THREE.Group(), p = center(cls); g.position.set(p[0], 0, p[1]); g.userData.cls = cls; islands.add(g); hits.push(g);
-    disc(g, 17.5, 0.3, -0.75, 0x86dbe8); disc(g, 16, 0.5, -0.35, 0xf2dfa6); disc(g, 14.8, 0.7, 0, 0x8fce5a);
-    const half = k.N * k.C * S / 2;
-    for (let i = 0; i < k.N; i++) if (k.isRoad(i)) { road(g, [-half, k.at(i) * S], [half, k.at(i) * S], 1.5); road(g, [k.at(i) * S, -half], [k.at(i) * S, half], 1.5); }
-    V.lotList.forEach(l => { const o = (lotsData[cls] || {})[l.n]; if (!o) return; const x = l.x * S, z = l.z * S;
-      if (o.mine) k.mesh(g, k.box(1.9, 0.1, 1.9), k.mat(0xffdc6b), x, 0.08, z);
-      if (o.wall) { const h = EreverseHouse.model(o.wall); h.scale.setScalar(1.5); h.position.set(x, 0.1, z); g.add(h); } else k.mesh(g, new THREE.ConeGeometry(0.6, 0.9, 4), k.mat(0xf28a5c), x, 0.5, z);
+    const g = new THREE.Group(), p = center(cls); g.position.set(p[0], 0, p[1]); g.rotation.y = rot(cls); g.scale.setScalar(S); g.userData.cls = cls; islands.add(g); hits.push(g);
+    const v = k.villageBase(g, cls, false), H = v.land.height;
+    v.layout.lots.forEach(l => { const o = (lotsData[cls] || {})[l.n]; if (!o) return; const y = H(l.x, l.z);
+      if (o.mine) k.mesh(g, k.cyl(3, 3, 0.2, 9), k.mat(0xffdc6b), l.x, y + 0.1, l.z);
+      if (o.wall) { const w = EreverseHouse.model(o.wall); w.scale.setScalar(3.4); w.position.set(l.x, y + 0.15, l.z); g.add(w); } else k.mesh(g, new THREE.ConeGeometry(1.4, 2, 5), k.mat(0xf28a5c), l.x, y + 1.1, l.z, l.n);
     });
-    for (let i = 0; i < 18; i++) { const q = polar(13.4, i * 0.35 + cls); if (Math.abs(q[0]) < 11 && Math.abs(q[1]) < 11) continue; k.tree(g, q[0], q[1], 0.9, i % 3 === 0 ? 1 : 0); }
-    g.add(label("🏝 " + cls + "반", 6, 8));
-    /* 다리: 본도 끝에서 섬까지 */
-    const a = ang(cls - 1), from = polar(RING, a), to = polar(ISL - 10, a); road(islands, from, to, 2.4);
-    for (let d = MR + 1; d < ISL - 14; d += 3) [-1.4, 1.4].forEach(s => { const q = polar(d, a); k.mesh(islands, k.box(0.25, 2, 0.25), k.mat(0xb98a52), q[0] - Math.sin(a) * s, -0.3, q[1] + Math.cos(a) * s); });
+    k.bake(g);
+    const sp = label("🏝 " + cls + "반", 0, 10); sp.position.set(p[0], 7, p[1]); islands.add(sp);
+    const line = bridge(cls), n = line.length - 1, deck = (x, z) => { let b = 0, bd = 1e9; line.forEach((q, i) => { const d = (q[0] - x) ** 2 + (q[1] - z) ** 2; if (d < bd) { bd = d; b = i; } }); return 0.3 + Math.sin(b / n * Math.PI) * 1.7; };
+    k.ribbon(islands, line, 2.3, deck, 0xc39460, 0.05);
+    line.forEach((q, i) => { if (i % 3 !== 1) return; const o = line[Math.min(n, i + 1)], a = Math.atan2(o[1] - q[1], o[0] - q[0]), y = deck(q[0], q[1]); [-1.2, 1.2].forEach(s => { const x = q[0] - Math.sin(a) * s, z = q[1] + Math.cos(a) * s; k.mesh(islands, k.box(0.22, y + 2, 0.22), k.mat(0x7a5230), x, (y - 2) / 2 + 0.4, z); k.mesh(islands, k.box(0.3, 0.14, 0.3), k.mat(0xe3c995), x, y + 0.72, z); }); });
   });
 }
 /* d: { classes:[1,..], lots:{cls:{n:{wall,mine}}}, tower:1~4, marks:{건물:개수} } */
@@ -184,35 +242,36 @@ function setData(d) {
   const lv = d.levels || {};
   if (townKey !== JSON.stringify(lv)) {
     townKey = JSON.stringify(lv); EreverseModels.dispose(townG); townG.clear();
-    Object.keys(SLOT).forEach(id => { const n = lv[id] || 1, p = bPos(id), g = evolved(id, n); g.position.set(p[0], 0, p[1]); g.userData.place = id; g.add(label(PLACES[id].i + " " + PLACES[id].n + " Lv." + n, n === 4 ? 10 : 7, 11)); townG.add(g); });
+    Object.keys(SPOT).filter(id => id !== "command").forEach(id => { const n = lv[id] || 1, p = bPos(id), g = evolved(id, n); g.position.set(p[0], main.land.height(p[0], p[1]), p[1]); g.rotation.y = -p[0] * 0.014; g.scale.setScalar(1.25); g.userData.place = id; g.add(label(PLACES[id].i + " " + PLACES[id].n + " Lv." + n, n === 4 ? 10 : 7, 11)); townG.add(g); });
   }
   hits = hits.filter(h => !h.userData.place); townG.children.forEach(g => hits.push(g));
   const tl = lv.command || 1;
-  if (towerKey !== d.tower + "-" + tl) { towerKey = d.tower + "-" + tl; if (towerG) scene.remove(towerG); towerG = commandTower(d.tower, tl); towerG.userData.place = "command"; towerG.add(label("🗼 사령탑 Lv." + tl, [0, 11, 14, 17, 19.5][tl], 12)); scene.add(towerG); spin = towerG.userData.anim; }
+  if (towerKey !== d.tower + "-" + tl) { towerKey = d.tower + "-" + tl; if (towerG) scene.remove(towerG); towerG = commandTower(d.tower, tl); towerG.position.set(SPOT.command[0], main.land.height(SPOT.command[0], SPOT.command[1]), SPOT.command[1]); towerG.userData.place = "command"; towerG.add(label("🗼 사령탑 Lv." + tl, [0, 11, 14, 17, 19.5][tl], 12)); scene.add(towerG); spin = towerG.userData.anim; }
   hits.push(towerG);
   EreverseModels.dispose(marks); marks.clear();
-  Object.keys(d.marks || {}).forEach(id => { if (!PLACES[id]) return; const p = bPos(id), sp = label("❗ 새 활동 " + d.marks[id], id === "command" ? 22 : 9.6, 7); sp.position.x = p[0]; sp.position.z = p[1]; marks.add(sp); });
+  Object.keys(d.marks || {}).forEach(id => { if (!PLACES[id]) return; const p = bPos(id), sp = label("❗ 새 활동 " + d.marks[id], id === "command" ? 22 : 9.6, 7); sp.position.x = p[0]; sp.position.z = p[1]; sp.position.y += main.land.height(p[0], p[1]) + 2; marks.add(sp); });
 }
 /* ---------- 우주선 이동 ---------- */
 function route(cls, lot, place) {
-  const pts = [], a = ang(cls - 1), c = center(cls), k = K(), l = EreverseVillage.lotList[lot - 1];
-  if (cls && classesShown.includes(cls)) {
-    const x = l ? l.x * S : 0, z = l ? l.z * S : 0, rz = l ? (l.z + (k.isRoad(l.r - 1) ? -k.C : k.C)) * S : 0;
-    pts.push([c[0] + x, c[1] + z], [c[0] + x, c[1] + rz], [c[0], c[1] + rz], [c[0], c[1]], polar(ISL - 11, a), polar(RING, a));
-  } else pts.push(polar(RING, ang(0)));
-  if (place === "command") pts.push(polar(5.8, cls ? a : ang(0)));
-  else {
-    const b = ang(SLOT[place]) + Math.PI / 6, from = cls ? a : ang(0), turn = Math.atan2(Math.sin(b - from), Math.cos(b - from));
-    for (let i = 1; i <= 8; i++) pts.push(polar(RING, from + turn * i / 8));
-    pts.push(polar(BR - 4.2, b));
-  }
+  let pts = [];
+  const ring = main.ring, n = ring.length, along = (i, j) => { const out = [], step = (j - i + n) % n <= n / 2 ? 1 : -1; for (let k = i; k !== j; k = (k + step + n) % n) out.push(ring[k]); out.push(ring[j]); return out; };
+  const home = cls && classesShown.includes(cls), spoke = main.spokes[home ? (cls - 1) % 6 : 0];
+  if (home) pts = L().routeToGate(cls, lot).map(p => toWorld(cls, p)).concat(bridge(cls), spoke.pts.slice().reverse());
+  if (place === "command") pts = pts.concat([ring[spoke.at], [SPOT.command[0], SPOT.command[1] + 7]]);
+  else { const way = main.paths[place]; pts = pts.concat(along(spoke.at, way.at), way.pts); }
   return pts;
+}
+/* 지금 위치의 땅(또는 다리) 높이 */
+function ground(x, z) {
+  if (Math.hypot(x, z) < MR * 1.1) return Math.max(0.3, main.land.height(x, z));
+  for (const c of classesShown) { const o = center(c); if (Math.hypot(x - o[0], z - o[1]) < 36 * S) return 1.4; }
+  return 2;
 }
 function travel(cls, lot, place, seconds, done) {
   if (!built || reduce) return done();
   if (trip) return;
   const pts = route(cls, lot, place), len = [0]; for (let i = 1; i < pts.length; i++) len.push(len[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
-  const keep = [cx, cz, zoom]; ship.visible = true;
+  const keep = [cx, cz, zoom]; ship.visible = true; ship.userData.y = 0;
   const finish = () => { if (!trip) return; trip = null; ship.visible = false; cx = keep[0]; cz = keep[1]; zoom = keep[2]; place_(); done(); };
   trip = { t0: performance.now(), dur: seconds * 1000, pts: pts, len: len, finish: finish };
 }
@@ -221,15 +280,15 @@ function moveTrip(now, t) {
   let i = 1; while (i < trip.len.length - 1 && trip.len[i] < d) i++;
   const a = trip.pts[i - 1], b = trip.pts[i], f = (d - trip.len[i - 1]) / ((trip.len[i] - trip.len[i - 1]) || 1), x = a[0] + (b[0] - a[0]) * f, z = a[1] + (b[1] - a[1]) * f;
   const rise = Math.min(1, u / board);                       // 타는 동안 떠오른다
-  ship.position.set(x, 0.8 + rise * 1.4 + Math.sin(t * 8) * 0.12, z); ship.rotation.y = Math.atan2(b[0] - a[0], b[1] - a[1]);
+  const gy = ground(x, z); ship.userData.y = (ship.userData.y || gy) * 0.8 + gy * 0.2; ship.position.set(x, ship.userData.y + 0.6 + rise * 1.6 + Math.sin(t * 8) * 0.12, z); ship.rotation.y = Math.atan2(b[0] - a[0], b[1] - a[1]);
   rider.position.set((1 - rise) * 1.4, (1 - rise) * -0.4, 0);   // 집에서 나와 올라탄다
-  cx += (x - cx) * 0.18; cz += (z - cz) * 0.18; zoom += (3.2 - zoom) * 0.08; place_();
+  cx += (x - cx) * 0.18; cz += (z - cz) * 0.18; zoom += (4.4 - zoom) * 0.08; place_();
   if (u >= 1) trip.finish();
 }
 function place_() {
-  const w = host.clientWidth || 1, h = host.clientHeight || 1, view = Math.max(92, 140 / (w / h)) / zoom, vw = view * (w / h);
+  const w = host.clientWidth || 1, h = host.clientHeight || 1, view = Math.max(140, 215 / (w / h)) / zoom, vw = view * (w / h);
   Object.assign(camera, { left: -vw / 2, right: vw / 2, top: view / 2, bottom: -view / 2 }); camera.updateProjectionMatrix();
-  camera.position.set(cx + 140, 132, cz + 140); camera.lookAt(cx, 0, cz);
+  camera.position.set(cx + 190, 180, cz + 190); camera.lookAt(cx, 0, cz);
 }
 function resize() { if (!built) return; const w = host.clientWidth, h = host.clientHeight; if (w && h) { renderer.setSize(w, h, false); place_(); } }
 function frame(now) {
@@ -238,11 +297,11 @@ function frame(now) {
 }
 function wire() {
   const el = renderer.domElement, pts = new Map(); let moved = 0, pinch = 0;
-  const setZoom = z => { zoom = Math.max(0.8, Math.min(5, z)); place_(); };
+  const setZoom = z => { zoom = Math.max(0.8, Math.min(7, z)); place_(); };
   el.addEventListener("pointerdown", e => { pts.set(e.pointerId, [e.clientX, e.clientY]); el.setPointerCapture(e.pointerId); if (pts.size === 1) moved = 0; pinch = 0; });
   el.addEventListener("pointermove", e => {
     const p = pts.get(e.pointerId); if (!p || trip) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; p[0] = e.clientX; p[1] = e.clientY; moved += Math.abs(dx) + Math.abs(dy);
-    if (pts.size === 1) { const k = (camera.right - camera.left) / host.clientWidth; cx -= (dx * 0.707 + dy * 1.32) * k; cz -= (-dx * 0.707 + dy * 1.32) * k; cx = Math.max(-60, Math.min(60, cx)); cz = Math.max(-60, Math.min(60, cz)); place_(); }
+    if (pts.size === 1) { const k = (camera.right - camera.left) / host.clientWidth; cx -= (dx * 0.707 + dy * 1.32) * k; cz -= (-dx * 0.707 + dy * 1.32) * k; cx = Math.max(-90, Math.min(90, cx)); cz = Math.max(-90, Math.min(90, cz)); place_(); }
     else { const a = [...pts.values()], d2 = Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1]); if (pinch) setZoom(zoom * d2 / pinch); pinch = d2; moved = 99; }
   });
   const up = e => {
@@ -284,6 +343,6 @@ return {
   start() { if (!built || running) return; running = true; resize(); raf = requestAnimationFrame(frame); },
   stop() { running = false; cancelAnimationFrame(raf); if (trip) trip.finish(); },
   busy: () => !!trip,
-  _screen(id) { const p = bPos(id), v = new THREE.Vector3(p[0], id === "command" ? 5 : 2, p[1]).project(camera), r = renderer.domElement.getBoundingClientRect(); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height }; }
+  _screen(id) { const p = bPos(id), v = new THREE.Vector3(p[0], main.land.height(p[0], p[1]) + (id === "command" ? 5 : 2), p[1]).project(camera), r = renderer.domElement.getBoundingClientRect(); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height }; }
 };
 })();

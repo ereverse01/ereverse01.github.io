@@ -503,7 +503,7 @@ function classChips(){
 function villageData(){
   const cls=viewCls(), no=me(), own=no&&S.students[no]&&S.students[no].cls===cls, lots={};
   classList(cls).forEach(s=>{if(S.lots[s.no])lots[S.lots[s.no]]={nick:s.nick,wall:wallOfNo(s.no),mine:s.no===no};});
-  return {lots:lots,canPick:!!own&&!S.lots[no]};
+  return {cls:cls,lots:lots,canPick:!!own&&!S.lots[no]};
 }
 function villageView(){
   if(S.oldLots)return '<div class="card muted">아직 구글 시트 쪽이 예전 버전이에요. 선생님이 새 Apps Script를 배포하면 열려요.</div>';
@@ -518,6 +518,7 @@ async function ensureVillage(){
   try{
     if(!window.THREE)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js');
     if(!window.EreverseModels)await loadScript('models.js');
+    if(!window.EreverseLand)await loadScript('land.js');
     if(!window.EreverseVillage)await loadScript('village.js');
     villageHost=document.createElement('div');villageHost.className='vhost';
     S.village=window.EreverseVillage.mount(villageHost,pickLot)?'ready':'fail';
@@ -614,7 +615,7 @@ async function ensureHub(){
   if(S.hub)return;S.hub='loading';
   try{
     if(!window.THREE)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js');
-    for(const [g,u] of [['EreverseModels','models.js'],['EreverseVillage','village.js'],['EreverseHub','hub.js']])if(!window[g])await loadScript(u);
+    for(const [g,u] of [['EreverseModels','models.js'],['EreverseLand','land.js'],['EreverseVillage','village.js'],['EreverseHub','hub.js']])if(!window[g])await loadScript(u);
     hubHost=document.createElement('div');hubHost.className='vhost';
     S.hub=window.EreverseHub.mount(hubHost,{onPlace:enterPlace,onIsland:c=>{S.viewCls=c;S.tab='village';render(true);window.scrollTo(0,0);}})?'ready':'fail';
   }catch(e){S.hub='fail';console.error('hub',e&&e.message||e);}

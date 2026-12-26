@@ -1,29 +1,12 @@
-/* 섬 마을(비스듬히 내려다보기): 도로는 미리 깔려 있고 학생은 빈 집터만 고른다. 반마다 섬 하나.
-   three.js(전역 THREE), models.js, house.js 가 먼저 로드되어 있어야 한다. */
+/* 섬 마을(비스듬히 내려다보기): 길은 미리 깔려 있고 학생은 빈 집터만 고른다. 반마다 섬 하나.
+   three.js(전역 THREE), models.js, house.js, land.js 가 먼저 로드되어 있어야 한다. */
 var EreverseVillage = (function () {
 "use strict";
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-const C = 4, N = 10;                       // 칸 크기, 가로·세로 칸 수
-const isRoad = i => i % 3 === 0;           // 0,3,6,9번 줄이 도로
-const at = i => (i - (N - 1) / 2) * C;
-/* 집터 36곳: 위 왼쪽부터 1번. 어느 집터든 도로에 닿는다 */
-const LOTS = [];
-for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (!isRoad(r) && !isRoad(c)) LOTS.push({ n: LOTS.length + 1, x: at(c), z: at(r), r, c });
-
+const L = () => EreverseLand, LOTS = 36;
 let host, renderer, scene, camera, built = false, running = false, raf = 0, lotGroup, onPick = null, last = 0, sig = "";
-let zoom = 1, cx = 0, cz = 0, lotHits = [], movers = [], fx = [];
-const mats = {};
-const mat = (c, o) => mats[c + JSON.stringify(o || "")] || (mats[c + JSON.stringify(o || "")] = new THREE.MeshLambertMaterial(Object.assign({ color: c }, o)));
-function mesh(parent, geo, m, x, y, z, ry) { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); if (ry) o.rotation.y = ry; o.castShadow = o.receiveShadow = true; parent.add(o); return o; }
-const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
-function rng(a) { return () => { a = (a * 16807) % 2147483647; return a / 2147483647; }; }
-
-function tree(parent, x, z, s, kind) {
-  const g = new THREE.Group(); g.position.set(x, 0, z); g.scale.setScalar(s); parent.add(g);
-  mesh(g, new THREE.CylinderGeometry(0.12, 0.17, 0.8, 7), mat(0x8a5a32), 0, 0.4, 0);
-  if (kind === 1) { mesh(g, new THREE.ConeGeometry(0.7, 1.2, 9), mat(0x2f8a4e), 0, 1.15, 0); mesh(g, new THREE.ConeGeometry(0.52, 1, 9), mat(0x3aa35b), 0, 1.75, 0); }
-  else mesh(g, EreverseModels.cloudGeo(0.68, 1), mat(kind === 2 ? 0xf4a8c4 : 0x58b04a), 0, 1.3, 0);
-}
+let zoom = 1, cx = 0, cz = 0, lotHits = [], movers = [], fx = [], world = null, cur = null, seaY = -0.55;
+const mat = (c, o) => L().mat(c, o), mesh = (...a) => L().mesh(...a), box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
 function car(color) {
   const g = new THREE.Group();
   mesh(g, box(1.1, 0.3, 0.6), mat(color), 0, 0.33, 0); mesh(g, box(0.56, 0.26, 0.54), mat(0xdff1ff), -0.06, 0.6, 0); mesh(g, box(0.58, 0.06, 0.56), mat(color), -0.06, 0.76, 0);
@@ -41,73 +24,64 @@ function plane() { const g = new THREE.Group(); mesh(g, box(3, 0.6, 0.6), mat(0x
 function cloud() { const g = new THREE.Group(); mesh(g, EreverseModels.cloudGeo(2, 1), mat(0xffffff, { transparent: true, opacity: 0.85 }), 0, 0, 0).castShadow = false; g.scale.y = 0.45; return g; }
 
 function build() {
-  scene = new THREE.Scene(); scene.background = new THREE.Color(0x3fb0dd);
-  camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 400);
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x8aa86a, 0.75));
-  const sun = new THREE.DirectionalLight(0xfff1d6, 0.75); sun.position.set(-30, 55, 20); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -38, right: 38, top: 38, bottom: -38 }); sun.shadow.bias = -0.0005; scene.add(sun);
-  const half = N * C / 2, R = rng(11);
-  /* 섬: 얕은 바다 → 모래 → 풀 */
-  const slab = (s, h, y, c) => { const sh = new THREE.Shape(), k = 6, a = s / 2; sh.moveTo(-a + k, -a); sh.lineTo(a - k, -a); sh.quadraticCurveTo(a, -a, a, -a + k); sh.lineTo(a, a - k); sh.quadraticCurveTo(a, a, a - k, a); sh.lineTo(-a + k, a); sh.quadraticCurveTo(-a, a, -a, a - k); sh.lineTo(-a, -a + k); sh.quadraticCurveTo(-a, -a, -a + k, -a); mesh(scene, new THREE.ExtrudeGeometry(sh, { depth: h, bevelEnabled: false }).rotateX(-Math.PI / 2), mat(c), 0, y - h, 0); };
-  slab(N * C + 18, 0.3, -0.75, 0x86dbe8); slab(N * C + 13, 0.5, -0.35, 0xf2dfa6); slab(N * C + 7, 0.6, 0, 0x8fce5a);
-  /* 도로 */
-  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
-    const x = at(c), z = at(r), rr = isRoad(r), rc = isRoad(c);
-    if (!rr && !rc) continue;
-    mesh(scene, box(C, 0.06, C), mat(0x6f7884), x, 0.03, z);
-    if (rr && rc) continue;
-    for (const d of [-1, 0, 1]) mesh(scene, box(rr ? 0.6 : 0.14, 0.02, rr ? 0.14 : 0.6), mat(0xf7f3df), x + (rr ? d * 1.3 : 0), 0.07, z + (rr ? 0 : d * 1.3));
-    for (const s of [-1, 1]) mesh(scene, box(rr ? C : 0.5, 0.1, rr ? 0.5 : C), mat(0xd9d4c6), x + (rr ? 0 : s * 1.75), 0.08, z + (rr ? s * 1.75 : 0));
-  }
-  /* 섬 둘레의 나무·바위·야자 */
-  for (let i = 0; i < 150; i++) {
-    const side = i % 4, t = (R() - 0.5) * (N * C + 2), o = half + 0.8 + R() * 1.8;
-    const x = side === 0 ? t : side === 1 ? o : side === 2 ? t : -o, z = side === 0 ? -o : side === 1 ? t : side === 2 ? o : t;
-    if (R() < 0.12) mesh(scene, new THREE.DodecahedronGeometry(0.35 + R() * 0.4), mat(0x9aa0a6), x, 0.25, z); else tree(scene, x, z, 0.7 + R() * 0.45, R() < 0.45 ? 1 : R() < 0.12 ? 2 : 0);
-  }
-  mesh(scene, box(2, 0.18, 7), mat(0xb98a52), 6, -0.15, half + 7.5);
+  scene = new THREE.Scene(); scene.background = new THREE.Color(0x2f9fd0);
+  camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 500);
+  scene.add(new THREE.HemisphereLight(0xfff4e2, 0x66805a, 0.6));
+  const sun = new THREE.DirectionalLight(0xffeccb, 0.66); sun.position.set(-35, 60, 18); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -48, right: 48, top: 48, bottom: -48, far: 200 }); sun.shadow.bias = -0.0006; scene.add(sun);
+  const sea = mesh(scene, new THREE.PlaneGeometry(600, 600).rotateX(-Math.PI / 2), mat(0x2f9fd0, { transparent: true, opacity: 0.86 }), 0, seaY, 0); sea.castShadow = false;
   lotGroup = new THREE.Group(); scene.add(lotGroup);
-  /* 움직이는 것들 */
-  const E = half - 2;
-  const roadZ = [at(0), at(3), at(6), at(9)];
-  [0xf2c230, 0xe25c4f, 0x4f8fe0, 0xffffff, 0x58b98a, 0x9b7bd8].forEach((col, i) => {
-    const m = car(col), along = i % 2, line = roadZ[i % 4], dir = i % 3 ? 1 : -1, off = dir * 0.6; scene.add(m);
-    movers.push(t => { const p = ((t * 3.2 * dir + i * 13) % (E * 2) + E * 2) % (E * 2) - E; if (along) { m.position.set(line - off, 0, p); m.rotation.y = -dir * Math.PI / 2; } else { m.position.set(p, 0, line + off); m.rotation.y = dir > 0 ? 0 : Math.PI; } });
+}
+/* 반이 바뀌면 그 반의 섬을 새로 만든다 */
+function buildWorld(cls) {
+  if (world) { scene.remove(world); EreverseModels.dispose(world); }
+  world = new THREE.Group(); scene.add(world); movers = []; cur = L().villageBase(world, cls, true); cur.cls = cls;
+  const H = cur.land.height, v = cur.layout, g = v.gate;
+  for (let i = 0; i < 9; i++) mesh(world, box(2.4, 0.18, 0.75), mat(i % 2 ? 0xb98a52 : 0xa87b46), g[0], 0.22, g[1] + i * 0.85);
+  [1, 4, 8].forEach(i => [-1.1, 1.1].forEach(x => mesh(world, L().cyl(0.14, 0.14, 1.6, 6), mat(0x7a5230), g[0] + x, -0.4, g[1] + i * 0.85)));
+  [4, 14, 24].forEach(i => { const p = v.spine[Math.min(i, v.spine.length - 1)]; L().lamp(world, p[0] + 1.7, H(p[0] + 1.7, p[1]), p[1]); });
+  L().bake(world);
+  [0xe25c4f, 0x4f8fe0, 0x58b98a].forEach((col, i) => {
+    const m = car(col); world.add(m); const n = v.loop.length;
+    movers.push(t => { const u = (t * 2.2 + i * n / 3) % n, a = v.loop[Math.floor(u)], b = v.loop[(Math.floor(u) + 1) % n], f = u % 1, x = a[0] + (b[0] - a[0]) * f, z = a[1] + (b[1] - a[1]) * f; m.position.set(x, H(x, z) + 0.05, z); m.rotation.y = -Math.atan2(b[1] - a[1], b[0] - a[0]); });
   });
-  for (let i = 0; i < 14; i++) {
-    const m = person([0xd95f4b, 0x3f7fc4, 0x2e9d6b, 0xe0a82f, 0x7b5bc4][i % 5]), line = roadZ[(i + 1) % 4] + (i % 2 ? 1.75 : -1.75), along = i % 3 === 0; scene.add(m);
-    movers.push(t => { const u = t * 0.7 + i * 5.3, p = Math.abs((u % (E * 4)) - E * 2) - E; m.position.set(along ? line : p, 0.13 + Math.abs(Math.sin(t * 8 + i)) * 0.05, along ? p : line); });
+  for (let i = 0; i < 12; i++) {
+    const line = i % 2 ? v.cross : v.spine, m = person([0xd95f4b, 0x3f7fc4, 0x2e9d6b, 0xe0a82f, 0x7b5bc4][i % 5]); world.add(m);
+    movers.push(t => { const n = line.length - 1, u = Math.abs(((t * 0.55 + i * 3.7) % (n * 2)) - n), k = Math.min(n - 1, Math.floor(u)), f = u - k, x = line[k][0] + (line[k + 1][0] - line[k][0]) * f + (i % 3 - 1) * 0.5, z = line[k][1] + (line[k + 1][1] - line[k][1]) * f; m.position.set(x, H(x, z) + 0.08 + Math.abs(Math.sin(t * 8 + i)) * 0.05, z); });
   }
-  const b = boat(); scene.add(b); movers.push(t => { const a = t * 0.07; b.position.set(Math.cos(a) * (half + 14), -0.7, Math.sin(a) * (half + 14)); b.rotation.y = -a - Math.PI / 2; });
-  const pl = plane(); scene.add(pl); movers.push(t => { const p = ((t * 5) % 160) - 80; pl.position.set(p, 13, -p * 0.3 - 8); pl.rotation.y = 0.29; });
-  for (let i = 0; i < 4; i++) { const c = cloud(); scene.add(c); movers.push(t => c.position.set(((t * (0.5 + i * 0.12) + i * 27) % 100) - 50, 15, -30 + i * 19)); }
+  const b = boat(); world.add(b); movers.push(t => { const a = t * 0.05; b.position.set(Math.cos(a) * 50, seaY + 0.05, Math.sin(a) * 50); b.rotation.y = -a - Math.PI / 2; });
+  const pl = plane(); world.add(pl); movers.push(t => { const p = ((t * 5) % 160) - 80; pl.position.set(p, 20, -p * 0.3 - 8); pl.rotation.y = 0.29; });
+  for (let i = 0; i < 4; i++) { const c = cloud(); world.add(c); movers.push(t => c.position.set(((t * (0.5 + i * 0.12) + i * 29) % 110) - 55, 20, -34 + i * 22)); }
 }
 
 /* d: { lots: { 번호: {nick, wall, mine} }, canPick } */
 function setData(d) {
   if (!built) return;
   const s = JSON.stringify(d); if (s === sig) return; sig = s;
+  if (!cur || cur.cls !== d.cls) buildWorld(d.cls);
   EreverseModels.dispose(lotGroup); lotGroup.clear(); lotHits = []; fx = [];
-  const R = rng(5);
-  LOTS.forEach(l => {
-    const o = d.lots[l.n], g = new THREE.Group(); g.position.set(l.x, 0, l.z); lotGroup.add(g);
-    mesh(g, box(C - 0.3, 0.08, C - 0.3), mat(o ? (o.mine ? 0xffdc6b : 0x79c24e) : d.canPick ? 0xd8ee9a : 0xa9d977), 0, 0.04, 0);
-    lotHits.push(mesh(g, box(C, 0.2, C), mat(0, { visible: false }), 0, 0.1, 0)); lotHits[lotHits.length - 1].userData.lot = l.n;
+  const H = cur.land.height, R = L().rng(d.cls + 3), still = new THREE.Group(); lotGroup.add(still);
+  cur.layout.lots.forEach(l => {
+    const o = d.lots[l.n], g = new THREE.Group(); g.position.set(l.x, H(l.x, l.z), l.z); g.rotation.y = Math.round(l.face / 0.785) * 0.785 * 0.5; still.add(g);
+    const pad = mesh(g, L().cyl(2.25, 2.35, 0.14, 9), mat(o ? (o.mine ? 0xffdc6b : 0x8fc655) : d.canPick ? 0xe6ee9a : 0xb5d672), 0, 0.09, 0); pad.scale.z = 0.86;
+    const hit = mesh(lotGroup, box(4.6, 3, 4.6), mat(0, { visible: false }), l.x, H(l.x, l.z) + 1, l.z); hit.castShadow = false; hit.userData.lot = l.n; lotHits.push(hit);
     if (o) {
-      if (o.wall) { const h = EreverseHouse.model(o.wall); h.scale.setScalar(2.5); h.position.set(0, 0.06, -0.25); g.add(h); }
-      else { mesh(g, new THREE.ConeGeometry(0.9, 1.1, 4), mat(0xf28a5c), 0, 0.63, -0.3, Math.PI / 4); }
-      tree(g, -1.5, 1.3, 0.55, R() < 0.3 ? 2 : 0);
-      const sp = EreverseModels.nameSprite((o.mine ? "⭐ " : "") + o.nick, 4.8, 1.2); sp.position.set(0, 2.6, 0); sp.material.depthTest = false; sp.renderOrder = 5; g.add(sp);
+      if (o.wall) { const h = EreverseHouse.model(o.wall); h.scale.setScalar(2.7); h.position.set(0, 0.12, -0.3); g.add(h); }
+      else mesh(g, new THREE.ConeGeometry(1.1, 1.4, 5), mat(0xf28a5c), 0, 0.85, -0.3, l.n);
+      L().tree(g, -1.8, 0.1, 1.2, 0.6, R() < 0.3 ? 2 : 0);
+      [-1, 0, 1].forEach(i => mesh(g, new THREE.IcosahedronGeometry(0.14, 0), mat([0xff7aa8, 0xffd33d, 0xffffff][i + 1]), 1.3 + i * 0.35, 0.28, 1.4));
+      const sp = EreverseModels.nameSprite((o.mine ? "⭐ " : "") + o.nick, 4.8, 1.2); sp.position.set(l.x, H(l.x, l.z) + 2.9, l.z); sp.material.depthTest = false; sp.renderOrder = 5; lotGroup.add(sp);
     } else {
-      mesh(g, box(0.14, 0.8, 0.14), mat(0x8a5a32), 0, 0.45, 0.4); mesh(g, box(1.2, 0.7, 0.14), mat(0xfff6dc), 0, 1.05, 0.4);
-      const sp = EreverseModels.nameSprite(l.n + "번", 2.6, 0.65); sp.position.set(0, 1.8, 0.4); g.add(sp);
-      if (d.canPick) { const a = mesh(g, new THREE.ConeGeometry(0.3, 0.6, 8), mat(0xffc93c, { emissive: 0x8a6500 }), 0, 2.7, 0.4); a.rotation.x = Math.PI; fx.push(t => a.position.y = 2.6 + Math.sin(t * 3 + l.n) * 0.2); }
+      mesh(g, box(0.14, 0.8, 0.14), mat(0x8a5a32), 0, 0.5, 0.4); mesh(g, box(1.2, 0.7, 0.14), mat(0xfff6dc), 0, 1.05, 0.4);
+      const sp = EreverseModels.nameSprite(l.n + "번", 2.6, 0.65); sp.position.set(l.x, H(l.x, l.z) + 1.9, l.z); lotGroup.add(sp);
+      if (d.canPick) { const a = mesh(lotGroup, new THREE.ConeGeometry(0.35, 0.7, 8), mat(0xffc93c, { emissive: 0x8a6500 }), l.x, 3, l.z); a.rotation.x = Math.PI; a.userData.keep = true; const y = H(l.x, l.z) + 2.9; fx.push(t => a.position.y = y + Math.sin(t * 3 + l.n) * 0.2); }
     }
   });
+  L().bake(still);
 }
 function place() {
-  const w = host.clientWidth || 1, h = host.clientHeight || 1, view = Math.max(42, 58 / (w / h)) / zoom, vw = view * (w / h);
+  const w = host.clientWidth || 1, h = host.clientHeight || 1, view = Math.max(56, 80 / (w / h)) / zoom, vw = view * (w / h);
   Object.assign(camera, { left: -vw / 2, right: vw / 2, top: view / 2, bottom: -view / 2 }); camera.updateProjectionMatrix();
-  camera.position.set(cx + 70, 66, cz + 70); camera.lookAt(cx, 0, cz);
+  camera.position.set(cx + 90, 88, cz + 90); camera.lookAt(cx, 0, cz);
 }
 function resize() { if (!built) return; const w = host.clientWidth, h = host.clientHeight; if (w && h) { renderer.setSize(w, h, false); place(); } }
 function frame(now) {
@@ -117,7 +91,7 @@ function frame(now) {
 function wire() {
   const el = renderer.domElement, pts = new Map(); let moved = 0, pinch = 0;
   const pan = (dx, dy) => { const k = (camera.right - camera.left) / host.clientWidth; /* 화면의 오른쪽·아래가 땅의 어느 방향인지 */
-    cx -= (dx * 0.707 + dy * 1.32) * k; cz -= (-dx * 0.707 + dy * 1.32) * k; cx = Math.max(-24, Math.min(24, cx)); cz = Math.max(-24, Math.min(24, cz)); place(); };
+    cx -= (dx * 0.707 + dy * 1.32) * k; cz -= (-dx * 0.707 + dy * 1.32) * k; cx = Math.max(-34, Math.min(34, cx)); cz = Math.max(-34, Math.min(34, cz)); place(); };
   const setZoom = z => { zoom = Math.max(0.8, Math.min(3.5, z)); place(); };
   el.addEventListener("pointerdown", e => { pts.set(e.pointerId, [e.clientX, e.clientY]); el.setPointerCapture(e.pointerId); if (pts.size === 1) moved = 0; pinch = 0; });
   el.addEventListener("pointermove", e => {
@@ -134,7 +108,7 @@ function wire() {
   el.addEventListener("wheel", e => { e.preventDefault(); setZoom(zoom * Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
 }
 return {
-  LOTS: LOTS.length, lotList: LOTS, kit: { mat, mesh, box, tree, car, cloud, boat, plane, C, N, isRoad, at },
+  LOTS: LOTS, kit: { car: car, cloud: cloud, boat: boat, plane: plane, person: person },
   mount(el, pick) {
     if (built) return true; host = el; onPick = pick;
     try { renderer = new THREE.WebGLRenderer({ antialias: true }); } catch (e) { return false; }
@@ -146,6 +120,6 @@ return {
   setData, resize,
   start() { if (!built || running) return; running = true; resize(); raf = requestAnimationFrame(frame); },
   stop() { running = false; cancelAnimationFrame(raf); },
-  _screen(n) { const l = LOTS[n - 1], v = new THREE.Vector3(l.x, 0.1, l.z).project(camera), r = renderer.domElement.getBoundingClientRect(); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height }; }
+  _screen(n) { const l = cur.layout.lots[n - 1], v = new THREE.Vector3(l.x, cur.land.height(l.x, l.z) + 0.6, l.z).project(camera), r = renderer.domElement.getBoundingClientRect(); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height }; }
 };
 })();
