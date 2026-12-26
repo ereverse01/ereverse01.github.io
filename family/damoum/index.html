@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <title>다모음 문장 게임</title>
-<meta name="claude:search" content="2~6명이 한 화면에서 하는 디지털 말판 보드게임. 주사위를 굴려 누가·어떻게·했다 그림 카드를 자동으로 받고, 세 장으로 문장을 만들어 점수를 얻는다. 한국어판과 영어판을 고를 수 있고 이름, 인원, 미션을 직접 정한다. 파란 하늘과 알록달록한 입체 칸의 문장 만들기 주사위 게임.">
+<meta name="claude:search" content="2~6명이 한 화면에서 하는 디지털 말판 보드게임. 목적어까지 넣는 4장 모드도 있다. 주사위를 굴려 누가·어떻게·했다 그림 카드를 자동으로 받고, 세 장으로 문장을 만들어 점수를 얻는다. 한국어판과 영어판을 고를 수 있고 이름, 인원, 미션을 직접 정한다. 파란 하늘과 알록달록한 입체 칸의 문장 만들기 주사위 게임.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
 <style>
-:root{color-scheme:light;--ink:#33241f;--deep:#17618f;--sun:#ffd23e;--A:#ff6f61;--P:#ffd02e;--N:#5cb3fa;--Ad:#c23a30;--Pd:#c99400;--Nd:#2574bd}
+:root{color-scheme:light;--ink:#33241f;--deep:#17618f;--sun:#ffd23e;--A:#ff6f61;--P:#ffd02e;--N:#5cb3fa;--O:#7fd694;--Ad:#c23a30;--Pd:#c99400;--Nd:#2574bd}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{min-height:100%}
@@ -20,7 +20,7 @@ svg{display:block}
 h1,h2{font-weight:400;margin:0}
 /* 카드: 그림 + 단어(+뜻) */
 .card{--c:var(--A);background:var(--c);border-radius:12px;padding:4px;text-align:center;line-height:1.1;display:flex;flex-direction:column;align-items:center;gap:3px;word-break:keep-all;overflow-wrap:break-word}
-.card.P{--c:var(--P)}.card.N{--c:var(--N)}
+.card.P{--c:var(--P)}.card.N{--c:var(--N)}.card.O{--c:var(--O)}
 .card>span{display:block;width:100%;background:#fff;border-radius:9px;padding:3px}
 .card svg{width:100%;height:auto;aspect-ratio:1}
 .card b,.card small{font-weight:400;display:block;max-width:100%}
@@ -32,9 +32,14 @@ h1,h2{font-weight:400;margin:0}
 <style>
 #setup{max-width:760px;margin:auto;padding:18px 16px 110px}
 #setup h1{font-size:clamp(38px,8vw,58px);line-height:1.05;color:#fff;-webkit-text-stroke:9px var(--deep);paint-order:stroke fill;text-align:center}
+#steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;text-align:center;line-height:1.25;word-break:keep-all}
+#steps li>div{height:74px;display:flex;align-items:center;justify-content:center;gap:4px;margin-bottom:8px;background:#e9f5fc;border-radius:16px}#steps svg{width:58px;height:58px}#steps i{width:21px;height:32px;border-radius:6px;box-shadow:0 3px 0 #0002}#steps small,#mode small{display:block;font-size:14px;color:#5f6c74}
+#mode button[aria-pressed=true] small{color:inherit}#mnote{margin:12px 0 0;font-size:16px;color:#5f6c74}#mnote:empty{display:none}
+@media(max-width:560px){#steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
 #hero{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;max-width:440px;margin:14px auto 6px}
 #hero .card{padding:7px;border-radius:18px;box-shadow:0 7px 0 #0003}
 #hero .card b{font-size:clamp(16px,4vw,22px)}
+#hero.four{grid-template-columns:repeat(4,1fr);max-width:560px;gap:9px}
 #hero .card:first-child{transform:rotate(-4deg)}#hero .card:last-child{transform:rotate(4deg)}
 #say{text-align:center;font-size:clamp(20px,4.5vw,28px);margin:14px 0}
 .box{background:#fff;border-radius:24px;padding:16px 18px 20px;box-shadow:0 8px 0 #2b86b8;margin-top:20px}
@@ -61,7 +66,9 @@ h1,h2{font-weight:400;margin:0}
 <h1>다모음!</h1>
 <div id="hero"></div>
 <p id="say"></p>
+<div class="box" id="how"><h2 id="hh"></h2><ol id="steps"></ol></div>
 <div class="box"><h2 id="hl">언어 · Language</h2><div class="row" id="lang"><button data-v="ko">한국어</button><button data-v="en">English<br><small>+ 한국어 뜻</small></button></div></div>
+<div class="box"><h2 id="hc"></h2><div class="row" id="mode"></div><p id="mnote"></p></div>
 <div class="box"><h2 id="hn"></h2><div class="row" id="count"></div><div id="names"></div></div>
 <div class="box"><h2 id="hg"></h2><div class="row" id="goal"></div></div>
 <div class="box"><h2 id="hm"></h2><div class="row"><button id="mall"></button><button id="mnone"></button></div><div id="mlist"></div><form id="addm"><input type="text" id="mnew" maxlength="80" autocomplete="off"><button id="madd"></button></form></div>
@@ -148,7 +155,7 @@ dialog[open]>div{animation:pop .4s cubic-bezier(.3,1.6,.5,1)}
 #pic>svg{width:100%;aspect-ratio:1;background:radial-gradient(circle at 35% 30%,#fff,#fff6dd);border-radius:50%;padding:14px;box-shadow:0 7px 0 #0002}
 #pic .card{background:#fff;border-radius:22px;padding:10px;box-shadow:0 7px 0 #0002}
 #pic .card b{font-size:30px}#pic .card small{font-size:20px}
-#pic.many{width:auto;display:flex;justify-content:center;gap:8px}#pic.many .card{flex:0 1 118px;background:var(--c);padding:6px}#pic.many .card b{font-size:19px}#pic.many .card small{font-size:15px}
+#pic.many{width:auto;display:flex;justify-content:center;gap:6px}#pic.many .card{flex:0 1 118px;background:var(--c);padding:6px}#pic.many .card b{font-size:19px}#pic.many .card small{font-size:15px}
 #pic.flip svg{animation:flip .22s linear infinite}@keyframes flip{50%{transform:scaleX(.05)}}
 dialog h2{font-size:clamp(25px,7vw,34px);line-height:1.15;word-break:keep-all;text-wrap:balance;outline:0;overflow-wrap:break-word}
 #sub{font-size:19px;opacity:.85;margin:4px 0 0;line-height:1.25;word-break:keep-all}
@@ -157,12 +164,12 @@ dialog h2{font-size:clamp(25px,7vw,34px);line-height:1.15;word-break:keep-all;te
 #btns button{min-height:52px;font-size:22px;line-height:1.15;border-radius:18px;background:#fff;box-shadow:0 6px 0 #0003;padding:6px}
 #btns button:not(.main):not(.pickb){background:#ffffffa6}
 #btns.two{grid-template-columns:1fr 1fr}#btns.three{grid-template-columns:repeat(3,1fr)}#btns svg{width:min(90px,18vh);max-width:100%;margin:4px auto 2px}
-#btns .cA{background:var(--A)!important}#btns .cP{background:var(--P)!important}#btns .cN{background:var(--N)!important}
+#btns .cA{background:var(--A)!important}#btns .cP{background:var(--P)!important}#btns .cN{background:var(--N)!important}#btns .cO{background:var(--O)!important}
 /* 문장 만들기 */
 #hd{width:min(820px,96vw)}
 #hbox{background:#eaf6fd;border:8px solid #fff;border-radius:30px;padding:14px 16px 16px;box-shadow:0 12px 0 var(--d,#2b86b8);display:flex;flex-direction:column;gap:12px;max-height:94vh}
 #hbox h2{font-size:clamp(22px,5vw,30px);text-align:center}
-#slots{display:flex;justify-content:center;gap:10px}
+#hbox>:not(#hgrid){flex:none}#slots{display:flex;justify-content:center;gap:10px}
 #slots>div{flex:0 1 128px}
 #slots .card{padding:6px;border-radius:16px}#slots .card b{font-size:18px}#slots .card small{font-size:14px}
 #slots .em{border:4px dashed var(--c);border-radius:16px;aspect-ratio:.82;display:grid;place-items:center;font-size:19px;background:#fff;text-align:center;line-height:1.2}
@@ -210,24 +217,26 @@ const crd=(x,y,f,o=0)=>`<rect x="${x}" y="${y}" width="28" height="40" rx="6" fi
 const KA={swap:crd(8,30,'#ff6f61',-8)+crd(64,30,'#5cb3fa',8)+arr('M30 18Q50 4 70 16','M60 20L71 17L67 6')+arr('M70 84Q50 97 30 86','M40 82L29 85L33 96'),get:crd(36,8,'#ffd02e')+arr('M50 56V88','M38 77L50 90L62 77'),give:crd(36,50,'#ff6f61')+arr('M50 42V10','M38 21L50 8L62 21'),two:crd(20,30,'#ff6f61',-10)+crd(50,30,'#5cb3fa',10)+l('M50 6V22M42 14H58','#0f8a5f',6),ring:crd(36,2,'#ff6f61')+crd(4,52,'#ffd02e')+crd(68,52,'#5cb3fa')+arr('M28 26L18 42','M16 30L17 44L30 39')+arr('M40 78H58','M50 69L60 78L50 87')+arr('M84 44L74 28','M86 31L73 26L71 39')};
 
 /* ---------- 언어 ---------- */
-let P={lang:'ko',n:2,names:['','','','','',''],goal:5,off:[],mine:[]};           // 설정
+let P={lang:'ko',n:2,names:['','','','','',''],goal:5,mode:3,off:[],mine:[]};           // 설정
 const en=()=>P.lang==='en',L=(ko,e)=>en()?e:ko;
-const NAMES={A:['누가','Who'],P:['어떻게','How'],N:['했다','Did'],S:['출발','Start'],M:['미션','Mission'],K:['황금열쇠','Key'],G:['미니게임','Game'],W:['세계여행','Travel'],L:['행운','Lucky'],X:['꽝','Oops'],F:['3칸 앞','Go 3'],B:['2칸 뒤','Back 2'],R:['한번 더','Again']};
-const COL={A:['#ff6f61','#c23a30'],P:['#ffd02e','#c99400'],N:['#5cb3fa','#2574bd'],S:['#ffe9c2','#d3a45c'],M:['#ffc2da','#d95a8c'],K:['#ffe7a0','#c99400'],G:['#c9f2dc','#4aa880'],W:['#c4ecff','#4a9cc4'],L:['#e6d6ff','#9a78d1'],X:['#d5dbe5','#96a1b3'],F:['#ddd0ff','#8c6bd6'],B:['#ffd2c8','#d97a68'],R:['#b5f0e5','#3aa997']};
+const NAMES={A:['누가','Who'],P:['어떻게','How'],N:['했다','Did'],O:['무엇을','What'],S:['출발','Start'],M:['미션','Mission'],K:['황금열쇠','Key'],G:['미니게임','Game'],W:['세계여행','Travel'],L:['행운','Lucky'],X:['꽝','Oops'],F:['3칸 앞','Go 3'],B:['2칸 뒤','Back 2'],R:['한번 더','Again']};
+const COL={A:['#ff6f61','#c23a30'],P:['#ffd02e','#c99400'],N:['#5cb3fa','#2574bd'],O:['#7fd694','#3a9a58'],S:['#ffe9c2','#d3a45c'],M:['#ffc2da','#d95a8c'],K:['#ffe7a0','#c99400'],G:['#c9f2dc','#4aa880'],W:['#c4ecff','#4a9cc4'],L:['#e6d6ff','#9a78d1'],X:['#d5dbe5','#96a1b3'],F:['#ddd0ff','#8c6bd6'],B:['#ffd2c8','#d97a68'],R:['#b5f0e5','#3aa997']};
 /* ---------- 카드 ---------- */
 const ink=d=>`<svg viewBox="0 0 200 200" fill="none" stroke="#2b2b2b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const word=i=>en()?CARDS[i].en:CARDS[i].ko,gloss=i=>CARDS[i].gloss||CARDS[i].ko;
-const cardIn=i=>`<span>${ink(CARDS[i].svg)}</span><b>${word(i)}</b>${en()?`<small>${gloss(i)}</small>`:''}`;
+const cardIn=i=>`<span>${ink(en()&&CARDS[i].svgEn||CARDS[i].svg)}</span><b>${word(i)}</b>${en()?`<small>${gloss(i)}</small>`:''}`;
 const card=i=>`<div class="card ${CARDS[i].t}">${cardIn(i)}</div>`;
 const cardBtn=(i,k,at='')=>`<button class="card ${CARDS[i].t}" data-k="${k}" ${at}>${cardIn(i)}</button>`;
-const ids=t=>CARDS.map((c,i)=>c.t===t?i:-1).filter(i=>i>=0);
-const josa=w=>w+((w.charCodeAt(w.length-1)-0xAC00)%28?'이':'가');
-/* 문장: 형용사는 누가 앞, 부사는 한국어에서 했다 앞 / 영어에서 맨 뒤 */
-function sentence(a,p,n,lang=P.lang){const A=CARDS[a],H=CARDS[p],V=CARDS[n];
- if(lang==='ko')return H.adj?`${H.ko} ${josa(A.ko)} ${V.ko}.`:`${josa(A.ko)} ${H.ko} ${V.ko}.`;
- const own=['Mom','Dad','Grandma','Grandpa'].includes(A.en);
- return H.adj?`The ${H.en} ${A.en.toLowerCase()} ${V.en}.`:`${own?A.en:'The '+A.en} ${V.en} ${H.en}.`}
-const koLine=(a,p,n)=>{const g=i=>gloss(i),A=CARDS[a],H=CARDS[p];return H.adj?`${H.ko} ${josa(A.ko)} ${g(n)}.`:`${josa(A.ko)} ${g(p)} ${g(n)}.`};
+/* 4장 모드(S.mode 4)는 무엇을 카드가 더해지고, 했다 카드는 목적어가 필요한 타동사(tr)로 바뀐다 */
+const four=()=>S?.mode===4,types=()=>four()?['A','P','O','N']:['A','P','N'];
+const ids=t=>CARDS.map((c,i)=>c.t===t&&(t!=='N'||!!c.tr===four())?i:-1).filter(i=>i>=0);
+const josa=(w,a='이',b='가')=>w+((w.charCodeAt(w.length-1)-0xAC00)%28?a:b);
+/* 문장: u = {A,P,O,N} 카드 번호. 형용사는 누가 앞, 부사는 한국어에서 했다 앞 / 영어에서 맨 뒤 */
+const order=(adj,lang=P.lang)=>[...(lang==='en'?(adj?'PANO':'ANOP'):(adj?'PAON':'AOPN'))];
+function sentence(u,lang=P.lang,f=i=>CARDS[i].ko){const H=CARDS[u.P],A=CARDS[u.A],O=CARDS[u.O],own=['Mom','Dad','Grandma','Grandpa'].includes(A.en);
+ const w=lang==='ko'?{A:josa(A.ko),P:H.adj?H.ko:f(u.P),O:O&&josa(O.ko,'을','를'),N:f(u.N)}:{A:H.adj?A.en.toLowerCase():own?A.en:'The '+A.en,P:H.adj?'The '+H.en:H.en,O:O&&`${O.art} ${O.en}`,N:CARDS[u.N].en};
+ return order(H.adj,lang).map(t=>w[t]).filter(Boolean).join(' ')+'.'}
+const koLine=u=>sentence(u,'ko',gloss);
 const canSay='speechSynthesis'in window&&'SpeechSynthesisUtterance'in window;
 function speak(t){if(!canSay||!snd)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang=en()?'en-US':'ko-KR';u.rate=.85;speechSynthesis.speak(u)}catch{}}
 /* ---------- 미션 (go = 말 이동, s = 초시계) ---------- */
@@ -252,20 +261,21 @@ const KEYS=[
 {t:['카드 2장 더 받기!','Get 2 more cards!'],a:'two'},{t:['카드 2장 더 받기!','Get 2 more cards!'],a:'two'},{t:['카드 3장 더 받기!','Get 3 more cards!'],a:'two',n:3},
 {t:['모두 왼쪽 사람에게 카드 한 장씩 주기','Everyone passes one card to the left'],a:'ring'},{t:['세계여행 떠나기!','Travel anywhere!'],x:'W'},{t:['출발지로 슝!','Fly to Start!'],x:'S'},{t:['주사위 한 번 더!','Roll again!'],x:'R'}];
 /* ---------- 상태와 저장 ---------- */
-const SEQ=[...'SAPKNMABPNGAPKNWAFPNLMARPKNXGM'],SHOWN={A:['토끼','왕','호랑이','공룡','소방관'],P:['신나게','천천히','빠르게','무섭게','반짝반짝'],N:['춤췄다','달렸다','먹었다','노래했다','날아갔다']},cnt={};
-const tiles=SEQ.map(k=>{const i=cnt[k]=(cnt[k]??-1)+1;return{k,art:SHOWN[k]?ink(CARDS.find(c=>c.ko===SHOWN[k][i]).svg):svg(PIC[k][0])}});
+const SEQS={3:'SAPKNMABPNGAPKNWAFPNLMARPKNXGM',4:'SAPKNOABPNGOPKNWAFPOLMAROKNXGM'},SHOWN={O:['피자','풍선','아이스크림','모자'],A:['토끼','왕','호랑이','공룡','소방관'],P:['신나게','천천히','빠르게','무섭게','반짝반짝'],N:['춤췄다','달렸다','먹었다','노래했다','날아갔다']},SHOWN4=['먹었다','던졌다','그렸다','샀다'];
+let tiles=[];
+function makeTiles(){const cnt={};tiles=[...SEQS[S.mode]].map(k=>{const i=cnt[k]=(cnt[k]??-1)+1,w=k==='N'&&four()?SHOWN4[i]:SHOWN[k]?.[i];return{k,art:w?ink(CARDS.find(c=>c.t===k&&c.ko===w&&(k!=='N'||!!c.tr===four())).svg):svg(PIC[k][0])}})}
 const KG='damoum-digital-game',KP='damoum-digital-setup';
 let S=null,saved=null,past=[],busy=false,snd=true,ac,rx=0,ry=0;
 const put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}},get=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}};
 const save=()=>{saved=copy(S);put(KG,saved)},keepP=()=>put(KP,P);
-const okS=s=>{try{const n=s.pos.length;return n>1&&n<7&&s.pos.every(v=>v>=0&&v<30)&&s.pt.length===n&&s.hands.length===n&&s.names.length===n&&s.hands.flat().every(i=>CARDS[i])&&s.turn<n&&['A','P','N'].every(t=>s.bag[t]&&s.used[t])}catch{return false}};
+const okS=s=>{try{const n=s.pos.length;return n>1&&n<7&&s.pos.every(v=>v>=0&&v<30)&&s.pt.length===n&&s.hands.length===n&&s.names.length===n&&s.hands.flat().every(i=>CARDS[i])&&s.turn<n&&['A','P','N'].every(t=>s.bag[t]&&s.used[t])&&(s.mode!==4||(s.bag.O&&s.used.O))}catch{return false}};
 /* 카드 더미: 같은 그림을 두 벌 넣고, 다 쓰면 썼던 카드를 섞어 다시 쓴다. 그것도 없으면 새 한 벌을 더 넣는다 */
-const fresh=()=>({pos:Array(P.n).fill(0),pt:Array(P.n).fill(0),hands:Array.from({length:P.n},()=>[]),names:Array.from({length:P.n},(_,i)=>nameOf(i)),turn:0,won:false,deck:[],keys:[],bag:Object.fromEntries(['A','P','N'].map(t=>[t,[...mix(ids(t)),...mix(ids(t))]])),used:{A:[],P:[],N:[]}});
+const fresh=()=>{S={mode:P.mode};return{mode:P.mode,pos:Array(P.n).fill(0),pt:Array(P.n).fill(0),hands:Array.from({length:P.n},()=>[]),names:Array.from({length:P.n},(_,i)=>nameOf(i)),turn:0,won:false,deck:[],keys:[],bag:Object.fromEntries(types().map(t=>[t,[...mix(ids(t)),...mix(ids(t))]])),used:Object.fromEntries(types().map(t=>[t,[]]))}};
 const nameOf=i=>P.names[i].trim()||L('플레이어 ','Player ')+(i+1);
 function drawCard(t,who){let b=S.bag[t];if(!b.length){b=S.bag[t]=mix(S.used[t]);S.used[t]=[]}if(!b.length)b=S.bag[t]=mix(ids(t));
  let j=b.length-1;while(j>0&&S.hands[who].includes(b[j]))j--;if(S.hands[who].includes(b[j]))j=b.length-1;const c=b.splice(j,1)[0];S.hands[who].push(c);sortHand(who);return c}
-const ORD={A:0,P:1,N:2},sortHand=w=>S.hands[w].sort((a,b)=>ORD[CARDS[a].t]-ORD[CARDS[b].t]||a-b);
-const ready=w=>['A','P','N'].every(t=>S.hands[w].some(i=>CARDS[i].t===t));
+const ORD={A:0,P:1,O:2,N:3},sortHand=w=>S.hands[w].sort((a,b)=>ORD[CARDS[a].t]-ORD[CARDS[b].t]||a-b);
+const ready=w=>types().every(t=>S.hands[w].some(i=>CARDS[i].t===t));
 /* 소리: 기기가 무음 모드여도 나도록 재생용으로 열고, 첫 터치에서 깨운다 */
 let out,noise,quiet;
 function wake(){if(!snd)return;try{
@@ -293,10 +303,11 @@ const phone=matchMedia('(max-width:619px)'),dim=()=>phone.matches?[7,10]:[10,7];
 const xy=i=>{const[C,Q]=dim();return i<C?[i,0]:i<C+Q-1?[C-1,i-C+1]:i<2*C+Q-2?[2*C+Q-3-i,Q-1]:[0,30-i]};
 const pawn=i=>svg(`<defs><radialGradient id="q${i}" cx=".35" cy=".25" r=".9"><stop stop-color="#fff" stop-opacity=".55"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".3"/></radialGradient></defs>`+[W[i][0],`url(#q${i})`].map((f,j)=>p('M30 28Q47 34 51 70Q51 81 30 81Q9 81 9 70Q13 34 30 28Z',f,j?'':'stroke="#fff" stroke-width="4"')+c(30,19,17,f,j?'':'stroke="#fff" stroke-width="4"')).join('')+c(24,18,2.8,'#fff')+c(36,18,2.8,'#fff')+l('M25 25q5 5 10 0','#fff',2.4)+`<text x="30" y="70" text-anchor="middle" font-size="25" fill="#fff" font-family="Jua,sans-serif">${esc(/^(플레이어|Player) \d$/.test(S.names[i])?i+1:[...S.names[i]][0].toUpperCase())}</text>`,'0 0 60 84');
 const COIN=svg(c(50,54,44,'#c98500')+c(50,48,44,'#ffd23e')+c(50,48,34,'#ffe680')+star(5,50,48,24,11,'#e8a800'));
+const CROWN=svg(p('M10 80L4 26L30 48L50 12L70 48L96 26L90 80Z','#ffd23e','stroke="#c98500" stroke-width="5" stroke-linejoin="round"')+c(50,64,7,'#f0413a'));
 const PIP={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]},AT={1:'',6:'rotateY(180deg)',3:'rotateY(90deg)',4:'rotateY(-90deg)',2:'rotateX(90deg)',5:'rotateX(-90deg)'},SHOW={1:[0,0],6:[0,180],3:[0,-90],4:[0,90],2:[-90,0],5:[90,0]};
 $('die').innerHTML=[1,2,3,4,5,6].map(n=>`<i style="transform:${AT[n]} translateZ(calc(var(--s)/2))">${PIP[n].map(k=>`<b style="grid-area:${Math.floor(k/3)+1}/${k%3+1}"></b>`).join('')}</i>`).join('');
 $('die').style.transform='rotateX(0deg) rotateY(0deg)';
-function buildBoard(){$('board').querySelectorAll('.t,.pawn').forEach(e=>e.remove());
+function buildBoard(){makeTiles();$('board').querySelectorAll('.t,.pawn').forEach(e=>e.remove());
  $('board').insertAdjacentHTML('beforeend',tiles.map((t,i)=>{const cat=SHOWN[t.k];return`<div class="t ${cat?'cat':''}" id="t${i}" style="--b:${cat?COL[t.k][0]:'#fffdf6'};--d:${cat?COL[t.k][1]:'#d9c9aa'}">${t.art}${NAMES[t.k][en()?1:0]}</div>`}).join('')+S.pos.map((_,i)=>`<div class="pawn" id="w${i}">${pawn(i)}</div>`).join(''));layout()}
 function layout(){if(!S)return;const[C,Q]=dim();$('mid').style.gridArea=`2/2/${Q}/${C}`;tiles.forEach((_,i)=>{const[x,y]=xy(i);$('t'+i).style.gridArea=`${y+1}/${x+1}`});pawns()}
 function pawns(){const[C,Q]=dim();S.pos.forEach((q,i)=>{const same=S.pos.map((v,j)=>v===q?j:-1).filter(j=>j>=0),k=same.indexOf(i),m=same.length,cols=m>4?3:2,[x,y]=xy(q),w=$('w'+i);
@@ -311,7 +322,7 @@ let timer;
 function pop({k,art,cards,h,d,b=[['좋아요!','OK!']],s,say}){$('box').style.setProperty('--b',COL[k][0]);$('box').style.setProperty('--d',COL[k][1]);
  const pic=$('pic'),box=$('btns');pic.className=cards&&cards.length>1?'many':'';pic.innerHTML=cards?cards.map(card).join(''):art||svg(PIC[k][0]);
  $('ttl').textContent=L(...h);$('sub').textContent=en()&&h[0]!==h[1]?h[0]:'';$('sub').hidden=!$('sub').textContent;$('txt').textContent=d?L(...d):'';$('txt').hidden=!d;box.textContent='';
- const pick=!Array.isArray(b[0]);box.className=pick&&b.length<4?(b.length===3?'three':b.length===2?'two':''):'';
+ const pick=!Array.isArray(b[0]);box.className=pick?(b.length===3?'three':b.length===2||(b.length===4&&b[0].c)?'two':''):'';
  return new Promise(res=>{const add=(t,cls,f,html='')=>{const q=document.createElement('button');q.className=cls;q.innerHTML=html;q.append(t);q.onclick=f;box.append(q);return q};
   if(s){const t=add(L(s+'초 시계 시작',s+'-second timer'),'',()=>{let n=s;t.disabled=true;t.textContent=n;clearInterval(timer);timer=setInterval(()=>{n--;t.textContent=n||L('끝! 잘했어요','Time’s up! Great!');tone([n?520:1040],n?.08:.3);if(!n)clearInterval(timer)},1000)})}
   const end=i=>()=>{clearInterval(timer);$('dlg').close();res(i)};
@@ -320,25 +331,26 @@ function pop({k,art,cards,h,d,b=[['좋아요!','OK!']],s,say}){$('box').style.se
   $('dlg').showModal();$('box').scrollTop=0;(pick?$('ttl'):box.querySelector('.main')).focus({preventScroll:true})})}
 /* ---------- 카드 받기 ---------- */
 async function gain(t,h){const me=S.turn,i=drawCard(t,me);tone([523,659,784]);panels();await pop({k:t,cards:[i],h:h||[`${NAMES[t][0]} 카드 획득!`,`You got a ${NAMES[t][1]} card!`],say:word(i)})}
-async function gainPick(h,times=1){for(let n=0;n<times;n++){const i=await pop({k:'L',art:svg(crd(4,30,'#ff6f61',-10)+crd(36,22,'#ffd02e')+crd(68,30,'#5cb3fa',10)),h:times>1?[`${h[0]} (${n+1}/${times})`,`${h[1]} (${n+1}/${times})`]:h,d:['어떤 색 카드를 받을까요?','Which color do you want?'],b:['A','P','N'].map(t=>({t:NAMES[t][en()?1:0],c:'c'+t}))});await gain('APN'[i])}}
+async function gainPick(h,times=1){for(let n=0;n<times;n++){const i=await pop({k:'L',art:svg(crd(4,30,'#ff6f61',-10)+crd(36,22,'#ffd02e')+crd(68,30,'#5cb3fa',10)),h:times>1?[`${h[0]} (${n+1}/${times})`,`${h[1]} (${n+1}/${times})`]:h,d:['어떤 색 카드를 받을까요?','Which color do you want?'],b:types().map(t=>({t:NAMES[t][en()?1:0],c:'c'+t}))});await gain(types()[i])}}
 const pickP=async(list,h)=>list[await pop({k:'K',art:svg(KA.give),h,b:list.map(i=>({t:S.names[i]}))})];
 /* 손에 든 카드에서 한 장 고르기 */
 function pickCard(w,h){return new Promise(res=>{openShell(w,L(...h));$('hgrid').innerHTML=S.hands[w].map((i,j)=>cardBtn(i,j)).join('');$('hgrid').onclick=v=>{const q=v.target.closest('.card');if(q){$('hd').close();res(+q.dataset.k)}}})}
 function openShell(w,title){$('hbox').style.setProperty('--d',W[w][0]);$('ht').textContent=title;for(const i of['slots','sent','hbtn'])$(i).hidden=true;$('hd').showModal();$('ht').focus({preventScroll:true});$('hgrid').scrollTop=0}
 /* ---------- 문장 만들기: 쓴 카드는 손에서 사라지고 더미로 돌아간다 ---------- */
 let cur=null;
-function openMake(w,j){if(busy||$('hd').open)return;cur={w,A:null,P:null,N:null};openShell(w,L(S.names[w]+'의 카드',S.names[w]+'’s cards'));for(const i of['slots','sent','hbtn'])$(i).hidden=false;$('hx').textContent=L('닫기','Close');$('hsay').textContent=L('듣기','Listen');$('hsay').hidden=!canSay;$('done').textContent=L('문장 완성! +1점','Done! +1');
+function openMake(w,j){if(busy||$('hd').open)return;cur={w,A:null,P:null,O:null,N:null};openShell(w,L(S.names[w]+'의 카드',S.names[w]+'’s cards'));for(const i of['slots','sent','hbtn'])$(i).hidden=false;$('hx').textContent=L('닫기','Close');$('hsay').textContent=L('듣기','Listen');$('hsay').hidden=!canSay;$('done').textContent=L('문장 완성! +1점','Done! +1');
  $('hgrid').innerHTML=S.hands[w].map((i,k)=>cardBtn(i,k,'aria-pressed="false"')).join('')||`<p>${L('아직 카드가 없어요. 주사위를 굴려 카드를 모아요!','No cards yet. Roll the die to collect cards!')}</p>`;
  $('hgrid').onclick=v=>{const q=v.target.closest('.card');if(q)toggle(+q.dataset.k)};if(j!=null)toggle(j);else drawMake()}
 function toggle(j){const t=CARDS[S.hands[cur.w][j]].t;cur[t]=cur[t]===j?null:j;tone([660],.07);drawMake()}
-function drawMake(){const H=S.hands[cur.w],g=t=>cur[t]==null?null:H[cur[t]],adj=g('P')!=null&&CARDS[g('P')].adj;
- $('slots').innerHTML=(adj?['P','A','N']:en()?['A','N','P']:['A','P','N']).map(t=>`<div>${g(t)!=null?card(g(t)):`<div class="em" style="--c:var(--${t})">${en()?NAMES[t][1]+'<br>':''}${NAMES[t][0]}</div>`}</div>`).join('');
- $('hgrid').querySelectorAll('.card').forEach(q=>q.setAttribute('aria-pressed',['A','P','N'].some(t=>cur[t]===+q.dataset.k)));
- const all=['A','P','N'].every(t=>cur[t]!=null);$('sent').innerHTML=all?esc(sentence(g('A'),g('P'),g('N')))+(en()?`<small>${esc(koLine(g('A'),g('P'),g('N')))}</small>`:''):L('세 가지 색 카드를 한 장씩 골라요','Pick one card of each color');$('done').disabled=$('hsay').disabled=!all}
+const chosen=()=>Object.fromEntries(types().filter(t=>cur[t]!=null).map(t=>[t,S.hands[cur.w][cur[t]]]));
+function drawMake(){const u=chosen(),adj=u.P!=null&&CARDS[u.P].adj;
+ $('slots').innerHTML=order(adj).filter(t=>types().includes(t)).map(t=>`<div>${u[t]!=null?card(u[t]):`<div class="em" style="--c:var(--${t})">${en()?NAMES[t][1]+'<br>':''}${NAMES[t][0]}</div>`}</div>`).join('');
+ $('hgrid').querySelectorAll('.card').forEach(q=>q.setAttribute('aria-pressed',types().some(t=>cur[t]===+q.dataset.k)));
+ const all=types().every(t=>u[t]!=null);$('sent').innerHTML=all?esc(sentence(u))+(en()?`<small>${esc(koLine(u))}</small>`:''):L(`${four()?'네':'세'} 가지 색 카드를 한 장씩 골라요`,'Pick one card of each color');$('done').disabled=$('hsay').disabled=!all}
 $('hx').onclick=()=>{$('hd').close();cur=null};
-$('hsay').onclick=()=>{const H=S.hands[cur.w];speak(sentence(H[cur.A],H[cur.P],H[cur.N]))};
-$('done').onclick=async()=>{if(!cur||$('done').disabled)return;const w=cur.w,H=S.hands[w],u=[H[cur.A],H[cur.P],H[cur.N]],js=[cur.A,cur.P,cur.N];remember();S.hands[w]=H.filter((_,j)=>!js.includes(j));u.forEach(i=>S.used[CARDS[i].t].push(i));S.pt[w]++;cur=null;$('hd').close();save();draw();party();tone([523,659,784,1047,1319]);
- await pop({k:'G',cards:CARDS[u[1]].adj?[u[1],u[0],u[2]]:en()?[u[0],u[2],u[1]]:u,h:[en()?koLine(...u):sentence(...u,'ko'),sentence(...u,'en')],d:[`다모음! ${S.names[w]} +1점`,`Damoum! ${S.names[w]} +1 point`],say:sentence(...u),b:[['멋진 문장이에요!','Great sentence!']]});
+$('hsay').onclick=()=>speak(sentence(chosen()));
+$('done').onclick=async()=>{if(!cur||$('done').disabled)return;const w=cur.w,u=chosen(),js=types().map(t=>cur[t]);remember();S.hands[w]=S.hands[w].filter((_,j)=>!js.includes(j));for(const t of types())S.used[t].push(u[t]);S.pt[w]++;cur=null;$('hd').close();save();draw();party();tone([523,659,784,1047,1319]);
+ await pop({k:'G',cards:order(CARDS[u.P].adj).map(t=>u[t]).filter(i=>i!=null),h:[en()?koLine(u):sentence(u,'ko'),sentence(u,'en')],d:[`다모음! ${S.names[w]} +1점`,`Damoum! ${S.names[w]} +1 point`],say:sentence(u),b:[['멋진 문장이에요!','Great sentence!']]});
  if(P.goal&&S.pt[w]>=P.goal&&!S.won){S.won=true;save();party();tone([523,659,784,1047,1319,1568]);if(await pop({k:'L',h:[`${S.names[w]} 승리!`,`${S.names[w]} wins!`],d:[`${S.pt[w]}점을 먼저 모았어요. 축하해요!`,`First to ${S.pt[w]} points. Congratulations!`],b:[['더 놀래요','Keep playing'],['새 게임 준비','New game']]}))showSetup()}};
 /* ---------- 진행 ---------- */
 const remember=()=>{past.push(copy(S));if(past.length>20)past.shift()};
@@ -368,7 +380,7 @@ async function mission(){for(;;){const all=missions().filter(m=>!P.off.includes(
  const r=await pop({k:'M',h:[m.ko,m.en],d:['성공하면 카드 1장!','Do it to get a card!'],s:m.s,b:[['성공!','Done!'],['다른 미션 볼래요','Another mission'],['다음에 할래요','Skip']]});
  if(r===1)continue;if(!r){tone([523,659,784,1047]);party();await gainPick(['미션 성공!','Mission complete!'])}return}}
 async function land(flown){const k=tiles[S.pos[S.turn]].k;await nap(250);
- if('APN'.includes(k))await gain(k);
+ if('APON'.includes(k))await gain(k);
  else if(k==='S'){if(flown)await freeCard()}
  else if(k==='K')return goldKey();
  else if(k==='G'){tone([659,784,659,1047]);await coinGame()}
@@ -400,8 +412,12 @@ function labels(){$('full').textContent=fsOn()?L('작게 보기','Exit full'):L(
 function showGame(){root.lang=P.lang;$('setup').hidden=true;$('game').hidden=false;labels();buildBoard();draw();scrollTo(0,0)}
 function showSetup(){$('game').hidden=true;$('setup').hidden=false;setupUI();scrollTo(0,0)}
 const bar=(id,vals,now,label)=>{$(id).innerHTML=vals.map(v=>`<button id="${id}${v}" data-v="${v}" aria-pressed="${v===now}">${label(v)}</button>`).join('')};
-function setupUI(){root.lang=P.lang;const f=ko=>CARDS.findIndex(q=>q.ko===ko),ex=[f('토끼'),f('몰래'),f('방귀를 뀌었다')];
- $('hero').innerHTML=(en()?[ex[0],ex[2],ex[1]]:ex).map(card).join('');$('say').textContent=sentence(...ex);
+function setupUI(){root.lang=P.lang;const m4=P.mode===4,f=(t,ko,tr)=>CARDS.findIndex(q=>q.t===t&&q.ko===ko&&!!q.tr===!!tr),ex=m4?{A:f('A','토끼'),P:f('P','몰래'),O:f('O','피자'),N:f('N','먹었다',1)}:{A:f('A','토끼'),P:f('P','몰래'),N:f('N','방귀를 뀌었다')};
+ $('hero').className=m4?'four':'';$('hero').innerHTML=order(0).map(t=>ex[t]).filter(i=>i!=null).map(card).join('');$('say').textContent=sentence(ex);
+ $('hh').textContent=L('놀이 방법','How to play');const cols=(m4?['A','P','O','N']:['A','P','N']).map(t=>`<i style="background:var(--${t})"></i>`).join(''),n4=m4?'네':'세';
+ $('steps').innerHTML=[[svg(PIC.R[0]),'주사위를 굴려요','Roll the die'],[cols,'멈춘 칸 색깔의 카드를 받아요','Get a card in the color you land on'],[svg(crd(6,30,'#ff6f61',-8)+crd(36,24,'#ffd02e')+crd(66,30,'#5cb3fa',8)),`${n4} 가지 색을 모아 문장을 만들면 1점!`,'Collect every color, make a sentence, get 1 point!'],[CROWN,P.goal?`${P.goal}점을 먼저 모으면 이겨요`:'점수를 많이 모아요',P.goal?`First to ${P.goal} points wins`:'Get as many points as you can']].map(([a,k,e])=>`<li><div>${a}</div>${L(k,e)}${en()?`<small>${k}</small>`:''}</li>`).join('');
+ $('hc').textContent=L('카드 모드','Card mode');$('mode').innerHTML=[[3,'3장 모드','3 cards','누가 + 어떻게 + 했다','Who + How + Did'],[4,'4장 모드','4 cards','누가 + 어떻게 + 무엇을 + 했다','Who + How + What + Did']].map(([v,k,e,a,b])=>`<button id="mode${v}" data-v="${v}" aria-pressed="${P.mode===v}">${L(k,e)}<small>${L(a,b)}</small></button>`).join('');
+ $('mnote').textContent=S&&(P.mode!==S.mode||P.n!==S.pos.length)?L('바꾼 인원과 카드 모드는 “새로 시작”을 눌러야 적용돼요.','Press “New game” to use the new players and card mode.'):'';
  $('lang').querySelectorAll('button').forEach(q=>q.setAttribute('aria-pressed',q.dataset.v===P.lang));
  $('hn').textContent=L('몇 명이 하나요?','How many players?');bar('count',[2,3,4,5,6],P.n,v=>L(v+'명',v));
  $('names').innerHTML=Array.from({length:P.n},(_,i)=>`<label><i style="background:${W[i][0]}"></i><input type="text" id="nm${i}" maxlength="10" autocomplete="off" aria-label="${L('이름 ','Name ')+(i+1)}" placeholder="${L('플레이어 ','Player ')+(i+1)}" value="${esc(P.names[i])}"></label>`).join('');
@@ -413,6 +429,7 @@ function misUI(){const all=missions(),on=all.filter(m=>!P.off.includes(m.id)).le
 $('lang').onclick=v=>{const q=v.target.closest('button');if(q){P.lang=q.dataset.v;keepP();setupUI()}};
 $('count').onclick=v=>{const q=v.target.closest('button');if(q){P.n=+q.dataset.v;keepP();setupUI();$('count'+P.n).focus()}};
 $('goal').onclick=v=>{const q=v.target.closest('button');if(q){P.goal=+q.dataset.v;keepP();setupUI();$('goal'+P.goal).focus()}};
+$('mode').onclick=v=>{const q=v.target.closest('button');if(q){P.mode=+q.dataset.v;keepP();setupUI();$('mode'+P.mode).focus()}};
 $('names').oninput=v=>{P.names[+v.target.id.slice(2)]=v.target.value;keepP()};
 $('mlist').onchange=v=>{const i=v.target.dataset.id,top=$('mlist').scrollTop;P.off=v.target.checked?P.off.filter(x=>x!==i):[...P.off,i];keepP();misUI();$('mlist').scrollTop=top;$('k'+i)?.focus({preventScroll:true})};
 $('mlist').onclick=v=>{const i=v.target.dataset.del;if(i){v.preventDefault();P.mine=P.mine.filter(m=>m.id!==i);P.off=P.off.filter(x=>x!==i);keepP();misUI()}};
@@ -421,8 +438,8 @@ $('addm').onsubmit=v=>{v.preventDefault();const t=$('mnew').value.trim();if(!t)r
 $('start').onclick=()=>{S=fresh();past=[];save();showGame();hopSound(true,2)};
 $('cont').onclick=()=>{S.names=S.names.map((_,i)=>nameOf(i));past.forEach(q=>q.names=[...S.names]);if(P.goal&&!S.pt.some(v=>v>=P.goal))S.won=false;save();showGame()};
 /* ---------- 시작 ---------- */
-{const q=get(KP);if(q&&typeof q==='object'){P={...P,...q};if(!['ko','en'].includes(P.lang))P.lang='ko';if(!(P.n>1&&P.n<7))P.n=2;P.names=Array.from({length:6},(_,i)=>String(P.names?.[i]??''));P.off=Array.isArray(P.off)?P.off:[];P.mine=Array.isArray(P.mine)?P.mine.filter(m=>m&&m.id&&m.t):[]}
- const s=get(KG);if(okS(s)){S=s;saved=copy(s)}}
+{const q=get(KP);if(q&&typeof q==='object'){P={...P,...q};if(!['ko','en'].includes(P.lang))P.lang='ko';if(!(P.n>1&&P.n<7))P.n=2;if(P.mode!==4)P.mode=3;P.names=Array.from({length:6},(_,i)=>String(P.names?.[i]??''));P.off=Array.isArray(P.off)?P.off:[];P.mine=Array.isArray(P.mine)?P.mine.filter(m=>m&&m.id&&m.t):[]}
+ const s=get(KG);if(okS(s)){s.mode=s.mode===4?4:3;S=s;saved=copy(s)}}
 setupUI();if(S&&S.hands.flat().length+S.pt.reduce((a,b)=>a+b,0)>0)showGame();
 }
 </script>
