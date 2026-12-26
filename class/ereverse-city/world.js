@@ -10,14 +10,14 @@ const CONT = {
 };
 const WORK_SPOTS = [[-2.9, 0], [-1.1, 2.3], [0.3, -0.9], [2.5, 1.4]]; // 자료실 · 보고소 · 사령탑 · 훈련장
 /* 작전기지의 장소: 누르면 해당 메뉴로 들어간다 */
-const PLACES = { work: "사령탑", archive: "자료실", training: "훈련장", report: "보고소" };
+const PLACES = { command: "사령탑", archive: "자료실", training: "훈련장", report: "보고소" };
 let placeGroup = null;
 const SPOTS = { work: WORK_SPOTS };
 const COLS = 6, GX = 1.2, GZ = 1.2;
 
 let host, renderer, scene, camera, controls, world, ro;
 let built = false, running = false, raf = 0, onPick = null, onEnter = null;
-let HOUSE, TREE, ship, shipIre, updateShip = null, shipGoTo = null, pauseShift = null, bubble = null, pausedAt = 0;
+let HOUSE, TREE, ship, shipIre, updateShip = null, pauseShift = null, bubble = null, pausedAt = 0;
 const say = { text: "", until: 0 };
 const barEls = {};
 let citizens = [], sig = "", cityGroup = null, hover = null, tip, labelEls = {}, frameN = 0;
@@ -284,7 +284,7 @@ function build() {
       const sp = EreverseModels.nameSprite(PLACES[key], 1.9, 0.48); sp.material.depthTest = false; sp.renderOrder = 5; sp.position.set(0, TOP + labelY, 0); g.add(sp);
       return g;
     };
-    const cmd = place("work", 2, 0xe8b04b, 3.0); mt(cmd, "tower", 0, 0, 1.2, 1.5);
+    const cmd = place("command", 2, 0xe8b04b, 2.3); mt(cmd, "tower", 0, 0, 1.2, 1.5);
     const arc = place("archive", 0, 0x5b8fd6, 1.8); mt(arc, "school", 0, 0, 1.5, 1.5, 0.3);
     const trn = place("training", 3, 0xd9694f, 1.7);
     [[-0.45, -0.15], [0.45, -0.15], [0, 0.4]].forEach(([x, z]) => {
@@ -419,71 +419,32 @@ function build() {
   })();
   ship.position.set(2.5, 3.2, 3.5);
 
-  /* 자동 운항: 대륙과 시민 집을 차례로 돌아다니며 인사한다 */
-  let leg = null, dwellUntil = 0, curKey = "class", queue = [];
-  const shipSayNow = (text, ms) => { say.text = text; say.until = performance.now() + ms; };
-  function slotPos(i, n) {
-    const rows = Math.max(1, Math.ceil(n / COLS));
-    return [(i % COLS - (COLS - 1) / 2) * GX, (Math.floor(i / COLS) - (rows - 1) / 2) * GZ];
-  }
-  function targets() {
-    const list = [
-      { key: "work", pos: new THREE.Vector3(CONT.work.center[0] + 4.6, 4.6, CONT.work.center[2] - 2.6), text: "여기는 작전기지예요! 사령탑에서 안내를 받고, 활동하고 과제를 제출해요." },
-      { key: "class", pos: new THREE.Vector3(CONT.class.center[0], 3.2, CONT.class.center[2]), text: "여기는 " + CONT.class.name + "예요. 결과물로 문명을 건설해요!" }
-    ];
-    citizens.forEach((c, i) => {
-      if (!c.opened) return;
-      const [x, z] = slotPos(i, citizens.length);
-      list.push({ key: "c" + c.no, pos: new THREE.Vector3(CONT.class.center[0] + x, TOP + 1.9, CONT.class.center[2] + z), text: c.nick + "의 마을이에요!" });
-    });
-    return list;
-  }
-  function launch(t) {
-    const now = performance.now(), from = ship.position.clone();
-    const mid = from.clone().lerp(t.pos, 0.5); mid.y += 1.8 + from.distanceTo(t.pos) * 0.12;
-    leg = { from, mid, to: t.pos.clone(), t0: now, ms: 2600 + from.distanceTo(t.pos) * 330, t };
-    curKey = t.key; say.until = 0;
-  }
-  shipGoTo = function (key) { const t = targets().find(x => x.key === key); if (t) { queue = [t]; dwellUntil = 0; if (leg) leg = null; launch(queue.shift()); } };
-  function nextTarget() {
-    if (queue.length) return queue.shift();
-    const all = targets().filter(t => t.key !== curKey);
-    if (!all.length) return null;
-    const cit = all.filter(t => t.key[0] === "c" && t.key !== "class");
-    const r = Math.random();
-    if (cit.length && r < 0.6) return cit[Math.floor(Math.random() * cit.length)];
-    const cont = all.filter(t => t.key === "work" || t.key === "class");
-    return (cont.length ? cont : all)[Math.floor(Math.random() * (cont.length ? cont.length : all.length))];
-  }
-  const bez = (a, m, b, e) => { const u = 1 - e; return new THREE.Vector3(u * u * a.x + 2 * u * e * m.x + e * e * b.x, u * u * a.y + 2 * u * e * m.y + e * e * b.y, u * u * a.z + 2 * u * e * m.z + e * e * b.z); };
-  const qLevel = new THREE.Quaternion(), eul = new THREE.Euler(), vtmp = new THREE.Vector3();
+  /* 자동 운항: 대륙을 가리지 않도록 카메라에서 볼 때 행성 너머의 우주를 오가며 가끔 인사한다 */
+  const LINES = ["작전기지의 사령탑에서 안내를 확인해요!", "과제는 보고소에 제출해요!", "받은 재료로 개척지에 문명을 건설해요!", "훈련장에서 활동과 게임을 해 봐요!"];
+  const ORBIT_R = 20, goal = new THREE.Vector3(), prev = new THREE.Vector3(), eul = new THREE.Euler(), qLevel = new THREE.Quaternion(), vtmp = new THREE.Vector3();
+  let nextSay = 0, lineNo = 0, placed = false;
   updateShip = function (t, now) {
-    if (leg) {
-      const k = Math.min(1, (now - leg.t0) / leg.ms), e = ease(k);
-      const pos = bez(leg.from, leg.mid, leg.to, e), ahead = bez(leg.from, leg.mid, leg.to, Math.min(1, e + 0.03));
-      ship.position.copy(pos);
-      if (ahead.distanceToSquared(pos) > 1e-6) ship.lookAt(ahead);
-      ship.rotateZ(0.25 * Math.sin(Math.PI * k));
-      if (k >= 1) { shipSayNow(leg.t.text, 4200); dwellUntil = now + 4600; leg = null; }
-    } else {
-      ship.position.y += 0.0035 * Math.sin(t * 2.2);
-      eul.set(0.05, Math.atan2(camera.position.x - ship.position.x, camera.position.z - ship.position.z), 0);
-      qLevel.setFromEuler(eul); ship.quaternion.slerp(qLevel, 0.06);
-      if (!reduce && now > dwellUntil) { const n = nextTarget(); if (n) launch(n); }
-    }
+    const sway = reduce ? 0.6 : Math.sin(t * 0.16);
+    const a = Math.atan2(camera.position.x, camera.position.z) + Math.PI + sway * 0.85;
+    goal.set(Math.sin(a) * ORBIT_R, 1.6 + (reduce ? 0 : Math.sin(t * 0.55) * 1.3), Math.cos(a) * ORBIT_R);
+    prev.copy(ship.position);
+    if (placed) ship.position.lerp(goal, 0.025); else { ship.position.copy(goal); placed = true; }
+    eul.set(0.05, Math.atan2(camera.position.x - ship.position.x, camera.position.z - ship.position.z), (prev.x - ship.position.x) * 1.5);
+    qLevel.setFromEuler(eul); ship.quaternion.slerp(qLevel, 0.08);
+    if (!reduce && now > nextSay) { say.text = LINES[lineNo++ % LINES.length]; say.until = now + 4200; nextSay = now + 14000; }
     shipLights.forEach((l, i) => { l.material.emissiveIntensity = 0.6 + 1.4 * (0.5 + 0.5 * Math.sin(t * 5 - i * 0.8)); });
-    const talking = !leg && now < say.until;
+    const talking = now < say.until;
     shipIre.armR.rotation.z += ((talking ? 2.5 + 0.35 * Math.sin(t * 7) : -0.15) - shipIre.armR.rotation.z) * 0.2;
     shipIre.legL.rotation.x = shipIre.legR.rotation.x = 0; shipIre.fig.position.y = 0.06 + 0.01 * Math.sin(t * 3);
     if (bubble) {
       if (bubble.textContent !== say.text && say.text) bubble.textContent = say.text;
-      bubble.classList.toggle("on", talking);
       vtmp.copy(ship.position); vtmp.y += 1.1; vtmp.project(camera);
+      bubble.classList.toggle("on", talking && vtmp.z < 1 && Math.abs(vtmp.x) < 0.9 && Math.abs(vtmp.y) < 0.9);
       bubble.style.left = ((vtmp.x + 1) / 2 * host.clientWidth) + "px"; bubble.style.top = ((1 - vtmp.y) / 2 * host.clientHeight) + "px";
     }
   };
-  pauseShift = function (d) { if (leg) leg.t0 += d; dwellUntil += d; say.until += d; };
-  say.text = "안녕! 나는 이레야. 우주선으로 도시를 돌아보는 중이야."; say.until = performance.now() + 5000; dwellUntil = performance.now() + 5200;
+  pauseShift = function (d) { say.until += d; nextSay += d; };
+  say.text = "안녕! 나는 이레야. 우주선으로 우주를 날아다니는 중이야."; say.until = performance.now() + 5000; nextSay = performance.now() + 12000;
 
 }
 
@@ -545,7 +506,7 @@ function ui() {
   const bar = document.createElement("div"); bar.className = "wbar";
   [["all", "전체 보기"], ["work"], ["class"]].forEach(([k, label]) => {
     const b = document.createElement("button"); b.type = "button"; b.className = "wbtn"; b.textContent = label || CONT[k].name; barEls[k] = b;
-    b.addEventListener("click", () => { focus(k); if (k !== "all" && shipGoTo) shipGoTo(k); }); bar.appendChild(b);
+    b.addEventListener("click", () => { focus(k); }); bar.appendChild(b);
   });
   host.appendChild(bar);
   const hint = document.createElement("div"); hint.className = "whint"; hint.textContent = "기지의 건물이나 섬 이름표를 누르면 안으로 들어가요. 가까이 확대해서 집을 누르면 그 시민의 땅이 열려요. 우주선의 이레도 눌러 보세요.";
@@ -558,6 +519,16 @@ function focus(k) {
   const c = CONT[k], to = c ? { t: [c.center[0], 0.6, c.center[2]], p: [c.center[0], k === "work" ? 11.5 : 8.2, c.center[2] + 10] } : { t: [0, 0, 0], p: [0, 17, 30] };
   tween = { t0: performance.now(), ms: reduce ? 1 : 1000, fp: camera.position.clone(), ft: controls.target.clone(), tp: new THREE.Vector3(...to.p), tt: new THREE.Vector3(...to.t) };
   controls.autoRotate = false;
+}
+
+/* 화면 전환: "all" 은 세계지도, "work" 는 작전기지를 화면 가득 확대한 모습 */
+let curView = "all";
+function view(k) {
+  if (!built || k === curView) return;
+  curView = k; tip.hidden = true; focus(k);
+  if (k === "all") { controls.autoRotate = !reduce; return; }
+  const c = CONT[k].center, far = Math.max(1, Math.min(1.45, 0.85 / ((host.clientWidth || 1) / (host.clientHeight || 1))));
+  tween.tt.set(c[0], 1.4, c[2] - 0.5); tween.tp.set(c[0], 1.4 + 9.8 * far, c[2] - 0.5 + 10.2 * far);
 }
 
 /* ---------- 선택과 말풍선 ---------- */
@@ -596,7 +567,8 @@ function wire() {
     if (pend || e.buttons) return; pend = true;
     requestAnimationFrame(() => {
       pend = false;
-      const hit = pickAt(e), no = hit && hit.no;
+      let hit = pickAt(e); if (hit && curView === "work" && hit.enter === "work") hit = null;
+      const no = hit && hit.no;
       hover = no || null; el.style.cursor = hit ? "pointer" : "grab";
       if (hit) {
         const c = citizens.find(x => x.no === no);
@@ -669,6 +641,6 @@ window.EreverseWorld = {
   },
   start() { if (!built || running) return; running = true; if (pausedAt && pauseShift) pauseShift(performance.now() - pausedAt); pausedAt = 0; resize(); raf = requestAnimationFrame(frame); },
   stop() { if (running) pausedAt = performance.now(); running = false; cancelAnimationFrame(raf); },
-  resize
+  view, resize
 };
 })();
