@@ -9,7 +9,7 @@ const head = `// eReverse (이레버스) — Apps Script
 // 4) 나온 웹 앱 URL(…/exec)을 index.html 의 SHEET_URL 에 넣기
 // 5) 코드를 고치면: 배포 > 배포 관리 > 연필(수정) > 버전: 새 버전 > 배포 (URL 은 그대로)
 //
-// 시트 다섯 개(학생, 게시글, 제출, 지급, 땅)가 자동으로 생겨요. 엑셀처럼 열어서 볼 수 있어요.
+// 필요한 시트 탭(학생, 게시글, 제출, 선택판, 내집, 아바타 등)이 자동으로 생겨요. 엑셀처럼 열어서 볼 수 있어요.
 // - 제출: 학생이 낸 답안.  - 지급: 선생님이 준 재료와 피드백(이 시트에서 직접 고쳐도 앱에 반영돼요).
 // - 학생: 접속 코드·닉네임. 학번과 이름은 저장하지 않아요.
 // 열 순서와 맨 윗줄 제목은 바꾸지 마세요.
@@ -29,6 +29,11 @@ function _sheet(t) {
     sh = ss.insertSheet(def.name);
     sh.getRange(1, 1, 1, def.labels.length).setValues([def.labels]).setFontWeight("bold");
     sh.setFrozenRows(1);
+    sh.getRange(1, 1, sh.getMaxRows(), def.cols.length).setNumberFormat("@");
+  }
+  else if (sh.getLastColumn() < def.labels.length) { // 앱이 새로워져 열이 늘었을 때: 새 제목만 덧붙인다
+    if (sh.getMaxColumns() < def.labels.length) sh.insertColumnsAfter(sh.getMaxColumns(), def.labels.length - sh.getMaxColumns());
+    sh.getRange(1, 1, 1, def.labels.length).setValues([def.labels]).setFontWeight("bold");
     sh.getRange(1, 1, sh.getMaxRows(), def.cols.length).setNumberFormat("@");
   }
   return sh;

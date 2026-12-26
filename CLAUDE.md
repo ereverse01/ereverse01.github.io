@@ -18,7 +18,7 @@
 | 몽타주 | `class/montage-maker/` | index.html, parts.js |
 | 보상카드, 강화카드 | `class/reinforcement-cards/` | index.html, cards.js |
 | 롤링페이퍼 | `class/rolling-paper/` | index.html, apps-script.gs |
-| eReverse, 이레버스, 시민 도시, 땅 | `class/ereverse-city/` | index.html, core.js, world.js, apps-script.gs |
+| eReverse, 이레버스, 시민 도시, 땅 | `class/ereverse-city/` | index.html, core.js(규칙·아이템 목록), house.js(집 바깥), interior.js(집 안), avatar.js(아바타), hub.js(본도), apps-script.gs(`node build.js`로 만듦). 시험은 주소 끝에 `?sim=1` |
 | 진도표, 수업 진도표 | `work/class-progress/` | index.html, google-apps-script.gs |
 | 모두의 진도표, 배포용 진도표 | `work/jindo-share/` | index.html, app.js(화면), core.js(계산), excel.js(엑셀 읽기), google-apps-script.gs. 여러 선생님이 쓰는 앱이라 개인 시간표·주소를 코드에 넣지 말 것. core.js를 고치면 `node test.js`로 시험. 위의 `class-progress`는 개인용으로 따로임 |
 | 개인시간표, 시간표, 학급시간표 | `work/personal-timetable/` | index.html, parser.js, gas/ |

@@ -1,5 +1,5 @@
 /* 섬 마을(비스듬히 내려다보기): 길은 미리 깔려 있고 학생은 빈 집터만 고른다. 반마다 섬 하나.
-   three.js(전역 THREE), models.js, house.js, land.js 가 먼저 로드되어 있어야 한다. */
+   three.js(전역 THREE), models.js, house.js, avatar.js, land.js 가 먼저 로드되어 있어야 한다. */
 var EreverseVillage = (function () {
 "use strict";
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -10,6 +10,15 @@ const mat = (c, o) => L().mat(c, o), mesh = (...a) => L().mesh(...a), box = (w, 
 /* 탈것도 단계에 맞춰: 3 매끈한 자율주행차, 4 떠다니는 비행차 */
 function car(color, era) {
   const g = new THREE.Group();
+  if (era === 5) {                                      // 증기 자동차
+    mesh(g, box(1, 0.2, 0.5), mat(0x3a2f2a), 0, 0.34, 0); mesh(g, new THREE.CylinderGeometry(0.2, 0.2, 0.55, 12).rotateZ(Math.PI / 2), mat(color), 0.3, 0.55, 0); mesh(g, box(0.45, 0.42, 0.5), mat(color), -0.25, 0.64, 0); mesh(g, box(0.62, 0.06, 0.62), mat(0xf3e6c8), -0.25, 0.92, 0); mesh(g, new THREE.CylinderGeometry(0.07, 0.05, 0.3, 8), mat(0xd9a441), 0.42, 0.85, 0);
+    [[-0.34, 0.3], [0.36, 0.3], [-0.34, -0.3], [0.36, -0.3]].forEach(p => mesh(g, new THREE.TorusGeometry(0.18, 0.045, 6, 14), mat(0xd9a441), p[0], 0.22, p[1])); return g;
+  }
+  if (era === 6) {                                      // 날개 달린 구름 마차
+    mesh(g, new THREE.SphereGeometry(1, 14, 10), mat(0xfdfbf6), 0, 0.62, 0).scale.set(0.62, 0.26, 0.34); mesh(g, new THREE.SphereGeometry(1, 12, 8), mat(color), 0, 0.78, 0).scale.set(0.34, 0.24, 0.26); mesh(g, new THREE.TorusGeometry(1, 0.05, 6, 28).rotateX(Math.PI / 2), mat(0xf0bf4a, { emissive: 0x9a6a10, emissiveIntensity: 0.5 }), 0, 0.6, 0).scale.set(0.64, 1, 0.36);
+    [-1, 1].forEach(s => { const w = mesh(g, new THREE.SphereGeometry(1, 10, 8), mat(0xffffff), -0.1, 0.78, s * 0.48); w.scale.set(0.26, 0.06, 0.34); w.rotation.x = -s * 0.5; }); [[0.3, 0.1], [-0.3, -0.08], [0, 0.12], [-0.5, 0.05]].forEach(p => mesh(g, new THREE.SphereGeometry(0.18, 8, 6), mat(0xffffff, { transparent: true, opacity: 0.85 }), p[0], 0.3, p[1]).castShadow = false); return g;
+  }
+  if (era === 7) era = 4;
   if (era >= 3) {
     const up = era === 4 ? 0.34 : 0, b = new THREE.SphereGeometry(1, 16, 10);
     mesh(g, b, mat(era === 4 ? color : 0xffffff), 0, 0.36 + up, 0).scale.set(0.72, 0.24, 0.38); mesh(g, b, mat(0x35506e, { emissive: 0x143a55 }), 0.04, 0.5 + up, 0).scale.set(0.45, 0.24, 0.3);
@@ -45,8 +54,8 @@ function buildWorld(cls, era) {
   if (world) { scene.remove(world); EreverseModels.dispose(world); }
   world = new THREE.Group(); scene.add(world); movers = []; cur = L().villageBase(world, cls, true, era); cur.cls = cls; cur.era = era;
   const H = cur.land.height, v = cur.layout, g = v.gate;
-  for (let i = 0; i < 9; i++) mesh(world, box(2.4, 0.18, 0.75), mat(era === 1 ? (i % 2 ? 0xb98a52 : 0xa87b46) : era === 2 ? 0xc3c9d0 : 0xf4f7ff), g[0], 0.22, g[1] + i * 0.85);
-  [1, 4, 8].forEach(i => [-1.1, 1.1].forEach(x => mesh(world, L().cyl(0.14, 0.14, 1.6, 6), era >= 3 ? mat(0x6ff2ff, { emissive: 0x22c4e4 }) : mat(0x7a5230), g[0] + x, -0.4, g[1] + i * 0.85)));
+  for (let i = 0; i < 9; i++) mesh(world, box(2.4, 0.18, 0.75), mat([0, i % 2 ? 0xb98a52 : 0xa87b46, 0xc3c9d0, 0xf4f7ff, 0xf4f7ff, i % 2 ? 0x9c5a44 : 0xb06a50, 0xfdfbf6, 0x4a35a0][era]), g[0], 0.22, g[1] + i * 0.85);
+  [1, 4, 8].forEach(i => [-1.1, 1.1].forEach(x => mesh(world, L().cyl(0.14, 0.14, 1.6, 6), era === 5 ? mat(0x3a4350) : era === 6 ? mat(0xf0bf4a, { emissive: 0x9a6a10 }) : era >= 3 ? mat(0x6ff2ff, { emissive: 0x22c4e4 }) : mat(0x7a5230), g[0] + x, -0.4, g[1] + i * 0.85)));
   [4, 14, 24].forEach(i => { const p = v.spine[Math.min(i, v.spine.length - 1)]; L().lamp(world, p[0] + 1.7, H(p[0] + 1.7, p[1]), p[1], era); });
   if (era > 1) for (let i = 4; i < v.loop.length; i += 9) { const a = v.loop[i], b = v.loop[i - 1], l = Math.hypot(a[0] - b[0], a[1] - b[1]), x = a[0] - (a[1] - b[1]) / l * 1.8, z = a[1] + (a[0] - b[0]) / l * 1.8; if (!v.lots.some(q => Math.hypot(q.x - x, q.z - z) < 2.8)) L().lamp(world, x, H(x, z), z, era); }
   L().bake(world);
@@ -63,23 +72,25 @@ function buildWorld(cls, era) {
   for (let i = 0; i < 4; i++) { const c = cloud(); world.add(c); movers.push(t => c.position.set(((t * (0.5 + i * 0.12) + i * 29) % 110) - 55, 20, -34 + i * 22)); }
 }
 
-/* d: { lots: { 번호: {nick, wall, mine} }, canPick } */
+/* d: { lots: { 번호: {nick, wall, h:{wall,u,m}, look, mine} }, canPick } */
 function setData(d) {
   if (!built) return;
   const s = JSON.stringify(d); if (s === sig) return; sig = s;
-  const era = d.era || 1; if (!cur || cur.cls !== d.cls || cur.era !== era) buildWorld(d.cls, era);
+  const era = L().style(d.era); if (!cur || cur.cls !== d.cls || cur.era !== era) buildWorld(d.cls, era);
   EreverseModels.dispose(lotGroup); lotGroup.clear(); lotHits = []; fx = [];
   const H = cur.land.height, R = L().rng(d.cls + 3), still = new THREE.Group(); lotGroup.add(still);
   cur.layout.lots.forEach(l => {
     const o = d.lots[l.n], g = new THREE.Group(); g.position.set(l.x, H(l.x, l.z), l.z); g.rotation.y = Math.round(l.face / 0.785) * 0.785 * 0.5; still.add(g);
-    const pad = mesh(g, L().cyl(2.25, 2.35, 0.14, 9), mat(o ? (o.mine ? 0xffdc6b : era === 4 ? 0x58d6b4 : era === 3 ? 0x8fe0a0 : 0x8fc655) : d.canPick ? 0xe6ee9a : 0xb5d672), 0, 0.09, 0); pad.scale.z = 0.86;
+    const pad = mesh(g, L().cyl(2.75, 2.85, 0.14, 11), mat(o ? (o.mine ? 0xffdc6b : [0, 0x8fc655, 0x8fc655, 0x8fe0a0, 0x58d6b4, 0x9ab85a, 0xa6e08a, 0x8a70e0][era]) : d.canPick ? 0xe6ee9a : 0xb5d672), 0, 0.09, 0); pad.scale.z = 0.86;
     const hit = mesh(lotGroup, box(4.6, 3, 4.6), mat(0, { visible: false }), l.x, H(l.x, l.z) + 1, l.z); hit.castShadow = false; hit.userData.lot = l.n; lotHits.push(hit);
     if (o) {
-      if (o.wall) { const h = EreverseHouse.model(o.wall); h.scale.setScalar(2.7); h.position.set(0, 0.12, -0.3); g.add(h); }
+      const yard = o.h && (o.h.u.fence || o.h.m.length);
+      if (o.wall) { const h = EreverseHouse.model(o.h || o.wall); h.scale.setScalar(2.5); h.position.set(0, 0.15, -0.35); g.add(h); }
       else mesh(g, new THREE.ConeGeometry(1.1, 1.4, 5), mat(0xf28a5c), 0, 0.85, -0.3, l.n);
-      L().tree(g, -1.8, 0.1, 1.2, 0.6, L().treeKind(era, R() * 0.99, R()));
-      [-1, 0, 1].forEach(i => mesh(g, new THREE.IcosahedronGeometry(0.14, 0), mat([0xff7aa8, 0xffd33d, 0xffffff][i + 1]), 1.3 + i * 0.35, 0.28, 1.4));
-      const sp = EreverseModels.nameSprite((o.mine ? "⭐ " : "") + o.nick, 4.8, 1.2); sp.position.set(l.x, H(l.x, l.z) + 2.9, l.z); sp.material.depthTest = false; sp.renderOrder = 5; lotGroup.add(sp);
+      if (!yard) L().tree(g, -1.8, 0.1, 1.2, 0.6, L().treeKind(era, R() * 0.99, R()));
+      if (o.look) { const a = EreverseAvatar.model(o.look); a.scale.setScalar(o.mine ? 0.95 : 0.72); a.position.set(1.15, 0.15, 2.5); g.add(a); }   // 집 앞에 선 아바타
+      if (!yard) [-1, 0, 1].forEach(i => mesh(g, new THREE.IcosahedronGeometry(0.14, 0), mat([0xff7aa8, 0xffd33d, 0xffffff][i + 1]), 1.3 + i * 0.35, 0.28, 1.4));
+      const sp = EreverseModels.nameSprite((o.mine ? "⭐ " : "") + o.nick, 4.8, 1.2); sp.position.set(l.x, H(l.x, l.z) + (o.h && o.h.u.roof ? 4 : 2.9), l.z); sp.material.depthTest = false; sp.renderOrder = 5; lotGroup.add(sp);
     } else {
       mesh(g, box(0.14, 0.8, 0.14), mat(0x8a5a32), 0, 0.5, 0.4); mesh(g, box(1.2, 0.7, 0.14), mat(0xfff6dc), 0, 1.05, 0.4);
       const sp = EreverseModels.nameSprite(l.n + "번", 2.6, 0.65); sp.position.set(l.x, H(l.x, l.z) + 1.9, l.z); lotGroup.add(sp);

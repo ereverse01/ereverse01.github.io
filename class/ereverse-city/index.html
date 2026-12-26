@@ -107,6 +107,23 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--star)}
 button.wcard{cursor:pointer}
 .wcard.on{border-color:var(--star);background:var(--accent-soft)}
 .wcard .btn{margin-top:auto}
+.wph{display:grid;place-items:center;font-size:34px;background:rgba(255,255,255,.08)}
+.mygrps{display:flex;flex-wrap:wrap;gap:12px 18px}.mylist{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}.mylist .wcard{width:104px}
+.steps{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px}
+.stp{display:flex;flex-direction:column;gap:2px;text-align:left;background:rgba(255,255,255,.06);border:2px solid var(--line);border-radius:14px;padding:8px 10px;color:var(--paper)}
+button.stp{cursor:pointer}
+.stp.done{border-color:#58b98a}.stp.open{border-color:var(--star);background:var(--accent-soft)}.stp.on{outline:3px solid var(--star)}
+.stp i{font-style:normal;font-size:20px;line-height:1.2}
+.rslot{position:relative;border-radius:18px;overflow:hidden;height:min(58vh,520px);min-height:320px;background:#35406f}
+.rbar{position:absolute;left:8px;right:8px;bottom:8px;display:flex;gap:6px;justify-content:center;flex-wrap:wrap;z-index:2;pointer-events:none}
+.rbar>*{pointer-events:auto}.rbar .tip{background:rgba(20,26,53,.86);border-radius:999px;padding:6px 14px;font-size:13px;font-weight:700}
+.rtop{position:absolute;left:8px;top:8px;display:flex;gap:6px;z-index:2}.rslot .btn:not(.primary){background:rgba(20,26,53,.86)}
+.avwrap{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:16px;align-items:start}
+.avpic{width:100%;border-radius:18px;display:block;aspect-ratio:4/3;object-fit:cover}
+.opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px}
+.opts .wcard{padding:5px;font-size:12px}.dots{display:flex;flex-wrap:wrap;gap:8px}.dot{width:38px;height:38px;border-radius:50%;border:3px solid var(--line);cursor:pointer;padding:0}.dot.on{border-color:var(--star);outline:2px solid var(--night)}
+.av img{width:100%;height:100%;object-fit:cover;display:block}
+@media (max-width:760px){.avwrap{grid-template-columns:minmax(0,1fr)}.avwrap>.avl{position:sticky;top:calc(var(--top,60px) + 4px);z-index:5;display:grid;grid-template-columns:150px 1fr;gap:8px;background:var(--night);border-radius:18px;padding:6px}.steps{grid-template-columns:repeat(3,minmax(0,1fr))}.stp{padding:6px;font-size:12px}}
 .wsw{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px;display:block}
 select{font:inherit;color:var(--paper);background:var(--night-2);border:1px solid rgba(255,255,255,.2);border-radius:12px;padding:9px 12px}
 .slips{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}
@@ -335,6 +352,9 @@ function avatarSVG(seed){
   return '<svg viewBox="0 0 64 64" aria-hidden="true">'+s+'</svg>';
 }
 const ghostSVG='<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="32" fill="var(--line)"/><circle cx="32" cy="26" r="10" fill="var(--muted)" opacity=".45"/><path d="M12 66 C12 49 22 43 32 43 C42 43 52 49 52 66Z" fill="var(--muted)" opacity=".45"/></svg>';
+/* 꾸민 아바타가 있고 3D가 준비되면 그 얼굴, 아니면 기본 그림 */
+const lookOf=no=>S.avatars[no]||(window.EreverseAvatar&&window.THREE&&S.students[no]?EreverseAvatar.fromSeed(S.students[no].seed||S.students[no].nick):null);
+const avOf=(no,px)=>{const s=S.students[no]||{};if(S.kit!=='ready'||!lookOf(no))return av(s.seed||s.nick,px);return '<span class="av" style="width:'+px+'px;height:'+px+'px"><img alt="" src="'+EreverseRoom.face(lookOf(no))+'"></span>';};
 const av=(seed,px,ghost)=>'<span class="av" style="width:'+px+'px;height:'+px+'px">'+(ghost?ghostSVG:avatarSVG(seed))+'</span>';
 const ADJ=['Brave','Swift','Calm','Bright','Clever','Gentle','Happy','Lucky','Mighty','Quiet','Rapid','Sunny','Witty','Zesty','Bold','Cosmic','Dapper','Eager','Fuzzy','Jolly','Keen','Lively','Merry','Noble','Plucky'];
 const ANI=['Otter','Fox','Panda','Falcon','Koala','Lynx','Heron','Badger','Dolphin','Gecko','Hawk','Ibis','Jaguar','Kiwi','Lemur','Marten','Newt','Owl','Pika','Quokka','Raven','Seal','Tapir','Urchin','Wren'];
@@ -351,7 +371,7 @@ const S={
   cred:null,role:'guest',me:null,teacher:false,v:null,
   tab:'hub',place:'command',went:{},config:{},progress:{},loaded:{},timeout:false,offline:false,err:'',
   students:{},posts:[],grants:[],lands:{},homes:{},mySubs:{},subsAll:{},
-  boards:[],picks:[],lots:{},viewCls:0,gifts:[],houses:{},oldServer:false,
+  boards:[],picks:[],lots:{},viewCls:0,gifts:[],houses:{},avatars:{},oldServer:false,oldSteps:false,kit:'',view3:'',visit:null,look:null,avPart:'outfit',sel3:'',moved3:false,
   myTiles:null,tool:null,
   draft:{},packs:{},sel:{},editing:{},openPost:null,openGrant:null,
   modal:null,toast:'',busy:false,landSeen:null,celebrate:false,dirty:false
@@ -396,16 +416,16 @@ function render(force){
   $app.innerHTML=header()+'<main>'+body()+'</main>'+(S.modal?modalHTML():'')+(S.toast?'<div class="toast" role="status">'+esc(S.toast)+'</div>':'');
   window.scrollTo(0,y);
   const top=$app.querySelector('.top');if(top)document.documentElement.style.setProperty('--top',top.offsetHeight+'px');
-  syncWorld();syncExplore();syncVillage();syncHub();
+  syncWorld();syncExplore();syncVillage();syncHub();syncRoom();
 }
 
 /* ---------- 화면 ---------- */
 function header(){
   const no=me(), st=no&&S.students[no];
-  const tabs=[['hub','지도'],['village','우리 섬'],['house','집 짓기']].concat(S.teacher?[['roster','시민 관리']]:[]);
+  const tabs=[['hub','지도'],['village','우리 섬'],['house','집 짓기'],['avatar','아바타']].concat(S.teacher?[['roster','시민 관리']]:[]);
   let who='';
   if(S.teacher)who='<div class="who"><div><b>선생님</b><small>도시 관리자</small></div><button class="btn sm" data-act="logout">나가기</button></div>';
-  else if(st){const opened=!!landOf(no);who='<div class="who">'+av(st.seed||st.nick,34,!opened)+'<div><b>'+esc(st.nick)+'</b><small>'+(opened?'시민':'땅을 기다리는 중')+'</small></div><button class="btn sm" data-act="logout">나가기</button></div>';}
+  else if(st){const opened=!!landOf(no);who='<div class="who"><button class="btn sm" style="padding:0;background:none" data-act="tab" data-tab="avatar" aria-label="내 아바타 꾸미기">'+avOf(no,38)+'</button><div><b>'+esc(st.nick)+'</b><small>'+(opened?'시민':'새 시민')+'</small></div><button class="btn sm" data-act="logout">나가기</button></div>';}
   else who='<div class="who"><button class="btn sm" data-act="open-login">로그인</button></div>';
   return '<header class="top"><div class="top-in"><button class="brand" type="button" data-act="tab" data-tab="hub" aria-label="eReverse 홈"><b>e</b>Reverse</button><nav class="tabs" aria-label="메뉴">'+
     tabs.map(t=>'<button class="tab" data-act="tab" data-tab="'+t[0]+'"'+(S.tab===t[0]||(t[0]==='hub'&&S.tab==='place')?' aria-current="page"':'')+'>'+t[1]+'</button>').join('')+
@@ -418,6 +438,7 @@ function body(){
   else if(S.tab==='world')v=worldView();
   else if(S.tab==='explore')v=exploreView();
   else if(S.tab==='house')v=houseView();
+  else if(S.tab==='avatar')v=avatarView();
   else if(S.tab==='village')v=villageView();
   else if(S.tab==='hub')v=hubView();
   else if(S.tab==='place')v=placeView();
@@ -440,52 +461,156 @@ function banners(){
   return b;
 }
 
-/* ---------- 집 짓기: 벽 선택판 ---------- */
-const wallName=id=>(EreverseCore.wallOf(id)||{n:id}).n;
-const sw=id=>'<img class="wsw" alt="" src="'+EreverseHouse.swatch(id)+'">';
-const wallOfNo=no=>(S.houses[no]&&S.houses[no].wall)||'';
-function ownedWalls(no){return [...new Set(S.picks.filter(p=>p.no===no).concat(S.gifts.filter(g=>g.no===no)).map(x=>x.item))];}
+/* ---------- 집 짓기: 11단계 전체판 ---------- */
+const C=EreverseCore, HSTEPS=C.STEPS, ALLSTEPS=C.STEPS.concat(C.EXTRA);
+const itName=id=>(C.itemOf(id)||{n:id}).n;
+/* 견본 그림: 3D가 준비되기 전에는 단계 그림문자로 */
+const sw=id=>{const o=C.itemOf(id);if(!o)return '';const src=o.step==='wall'&&S.kit!=='ready'?EreverseHouse.swatch(id):S.kit==='ready'?EreverseRoom.thumb(id):'';return src?'<img class="wsw" alt="" src="'+src+'">':'<span class="wsw wph">'+C.stepOf(o.step).e+'</span>';};
+const NOHOUSE={wall:'',u:{},m:[],p:{}};
+const houseOf=no=>{const h=S.houses[no];return h?{wall:h.wall||'',u:h.u||{},m:h.m||[],p:h.p||{}}:NOHOUSE;};
+const wallOfNo=no=>houseOf(no).wall;
+const ownedItems=no=>[...new Set(S.picks.filter(p=>p.no===no).concat(S.gifts.filter(g=>g.no===no)).map(x=>x.item))].map(C.itemOf).filter(Boolean);
+const usingItem=(h,o)=>o.step==='wall'?h.wall===o.id:C.stepOf(o.step).multi?h.m.includes(o.id):h.u[o.step]===o.id;
+const doneStep=(h,id)=>id==='wall'?!!h.wall:C.stepOf(id).multi?h.m.some(x=>(C.itemOf(x)||{}).step===id):!!C.itemOf(h.u[id]);
+const progressOf=no=>{const h=houseOf(no);return HSTEPS.filter(s=>doneStep(h,s.id)).length;};
+const OLDMSG='<div class="card muted">아직 구글 시트 쪽이 예전 버전이에요. 선생님이 새 Apps Script를 배포하면 열려요.</div>';
+function stepMap(){
+  const no=me(), h=no?houseOf(no):null, cls=viewCls(), list=classList(cls);
+  return '<div class="steps">'+HSTEPS.map((s,i)=>{
+    const open=S.boards.some(b=>b.open&&(b.step||'wall')===s.id), done=h&&doneStep(h,s.id), n=S.teacher?list.filter(x=>doneStep(houseOf(x.no),s.id)).length:0;
+    const txt=S.teacher?n+'/'+list.length+'명 완성'+(open?' · 열림':''):done?'✅ 완성'+(open?' · 고르는 중':''):open?'지금 고를 수 있어요':'🔒 아직';
+    return '<'+(S.teacher?'button data-act="step-pick" data-step="'+s.id+'"':'div')+' class="stp'+(open?' open':done?' done':'')+(S.teacher&&bdStep()===s.id?' on':'')+'"><i>'+s.e+'</i><b>'+(i+1)+'. '+s.n+'</b><span class="muted small">'+txt+'</span></'+(S.teacher?'button':'div')+'>';
+  }).join('')+'</div>';
+}
+/* 선생님이 고른 단계. 처음에는 아직 선택판을 연 적 없는 첫 단계 */
+const bdStep=()=>S.draft.bdStep||(HSTEPS.find(s=>!S.boards.some(b=>(b.step||'wall')===s.id))||HSTEPS[7]).id;
+function boardForm(){
+  const st=C.stepOf(bdStep()), hw=S.posts.filter(p=>p.board==='homework'), items=C.LIST.filter(o=>o.step===st.id), pick=S.draft.bdItems||(S.draft.bdItems={});
+  const on=o=>pick[o.id]!=null?pick[o.id]:!o.special;
+  return '<div class="card"><div class="row"><h3 class="grow">'+st.e+' '+st.n+' 선택판 열기</h3>'+C.EXTRA.map(x=>'<button class="btn sm'+(st.id===x.id?' primary':'')+'" data-act="step-pick" data-step="'+x.id+'">'+x.e+' '+x.n+'</button>').join('')+'</div>'+
+    '<p class="muted small">위의 단계 칸을 누르면 그 단계의 선택판을 준비해요. 아이템을 눌러 이번에 내놓을 것만 남기세요.'+(st.multi?' 이 단계는 진도에 맞춰 여러 번 열어서 조금씩 늘려 줄 수 있어요.':'')+'</p>'+
+    '<div class="row"><div class="field grow"><label for="bdT">제목</label><input type="text" id="bdT" data-draft="bdT" placeholder="예: 어휘퀴즈 상 · '+esc(st.n)+' 고르기" value="'+esc(S.draft.bdT||'')+'"></div>'+
+    '<div class="field" style="width:150px"><label for="bdL">하나당 인원 (0=무제한)</label><input type="text" id="bdL" inputmode="numeric" data-draft="bdL" value="'+esc(S.draft.bdL!=null?S.draft.bdL:'3')+'"></div>'+
+    (st.multi?'<div class="field" style="width:130px"><label for="bdN">한 사람이 고를 개수</label><select id="bdN" data-draft="bdN">'+[1,2,3,4,5].map(n=>'<option value="'+n+'"'+(Number(S.draft.bdN||1)===n?' selected':'')+'>'+n+'개</option>').join('')+'</select></div>':'')+'</div>'+
+    '<div class="walls mini">'+items.map(o=>'<button class="wcard'+(on(o)?' on':'')+'" aria-pressed="'+on(o)+'" data-act="bd-item" data-item="'+o.id+'">'+sw(o.id)+'<b>'+(on(o)?'✓ ':'')+o.n+'</b>'+(o.special?'<span class="chip warn">특별</span>':'')+'</button>').join('')+'</div>'+
+    '<div class="row"><label for="bdP" style="margin:0">고를 수 있는 학생</label><select id="bdP" data-draft="bdP"><option value="">모두</option>'+hw.map(p=>'<option value="'+esc(p.id)+'"'+(S.draft.bdP===p.id?' selected':'')+'>'+esc(p.title)+' 제출한 학생</option>').join('')+'</select><button class="btn primary" data-act="board-add">선택판 열기</button></div></div>';
+}
+async function addBoard(){
+  const st=C.stepOf(bdStep()), pick=S.draft.bdItems||{}, items=C.LIST.filter(o=>o.step===st.id&&(pick[o.id]!=null?pick[o.id]:!o.special)).map(o=>o.id);
+  if(!items.length)return toast('내놓을 아이템을 하나 이상 고르세요.');
+  await call('addBoard',{title:(S.draft.bdT||'').trim()||st.n+' 고르기',limit:S.draft.bdL!=null?S.draft.bdL:3,postId:S.draft.bdP||'',step:st.id,per:Number(S.draft.bdN||1),items:items});
+  S.draft.bdT='';S.draft.bdItems=null;S.draft.bdStep='';toast(st.n+' 선택판을 열었어요.');
+}
 function boardCard(b){
-  const cls=viewCls(), picks=S.picks.filter(p=>p.boardId===b.id&&S.students[p.no]&&S.students[p.no].cls===cls), no=me(), mine=picks.find(p=>p.no===no);
+  const st=C.stepOf(b.step||'wall')||HSTEPS[0], per=b.per||1;
+  const cls=viewCls(), picks=S.picks.filter(p=>p.boardId===b.id&&S.students[p.no]&&S.students[p.no].cls===cls), no=me(), mine=picks.filter(p=>p.no===no), people=new Set(picks.map(p=>p.no)).size, own=no?new Set(ownedItems(no).map(o=>o.id)):new Set();
   const post=S.posts.find(p=>p.id===b.postId), locked=!!(post&&no&&!S.mySubs[post.id]);
-  let h='<div class="card"><div class="row"><h3 class="grow">'+esc(b.title)+'</h3><span class="chip'+(b.open?'':' gray')+'">'+(b.open?'열림':'마감')+'</span><span class="chip gray">'+(b.limit?'한 벽에 '+b.limit+'명까지':'인원 제한 없음')+'</span><span class="chip">'+picks.length+'/'+classList(cls).length+'명 선택</span></div>';
-  if(post)h+='<p class="muted small">「'+esc(post.title)+'」 과제를 낸 학생만 고를 수 있어요.'+(locked?' <button class="btn sm" data-act="tab" data-tab="homework">과제 내러 가기</button>':'')+'</p>';
+  let h='<div class="card"><div class="row"><h3 class="grow">'+st.e+' '+esc(b.title)+'</h3><span class="chip'+(b.open?'':' gray')+'">'+(b.open?'열림':'마감')+'</span><span class="chip gray">'+(b.limit?'하나에 '+b.limit+'명까지':'인원 제한 없음')+'</span>'+(st.multi?'<span class="chip warn">'+(no&&!S.teacher?mine.length+'/'+per+'개 고름':'1인 '+per+'개')+'</span>':'')+'<span class="chip">'+people+'/'+classList(cls).length+'명 선택</span></div>';
+  if(post)h+='<p class="muted small">「'+esc(post.title)+'」 과제를 낸 학생만 고를 수 있어요.'+(locked?' <button class="btn sm" data-act="enter" data-place="'+placeOf(post)+'">과제 내러 가기</button>':'')+'</p>';
   if(S.teacher)h+='<div class="row"><button class="btn sm" data-act="board-open" data-id="'+esc(b.id)+'" data-open="'+(b.open?'':'1')+'">'+(b.open?'마감하기':'다시 열기')+'</button><button class="btn sm danger" data-act="board-del" data-id="'+esc(b.id)+'">삭제</button></div>';
-  h+='<div class="walls">'+EreverseCore.WALLS.filter(w=>!w.special).map(w=>{
-    const who=picks.filter(p=>p.item===w.id), isMine=mine&&mine.item===w.id, full=b.limit&&who.length>=b.limit&&!isMine;
+  const items=(b.items&&b.items.length?b.items.map(C.itemOf):C.LIST.filter(o=>o.step===st.id&&!o.special)).filter(Boolean);
+  h+='<div class="walls">'+items.map(w=>{
+    const who=picks.filter(p=>p.item===w.id), isMine=mine.some(p=>p.item===w.id), full=b.limit&&who.filter(p=>p.no!==no).length>=b.limit&&!isMine, have=st.multi&&!isMine&&own.has(w.id), max=st.multi&&!isMine&&per>1&&mine.length>=per;
     const names=who.map(p=>(S.students[p.no]||{}).nick).filter(Boolean);
     return '<div class="wcard'+(isMine?' on':'')+'">'+sw(w.id)+'<b>'+w.n+'</b><span class="muted small">'+who.length+(b.limit?'/'+b.limit:'')+'명'+(names.length?' · '+esc(names.join(', ')):'')+'</span>'+
-      (no&&!S.teacher&&b.open?'<button class="btn sm'+(isMine?' primary':'')+'" data-act="pick" data-id="'+esc(b.id)+'" data-item="'+w.id+'"'+(full||locked||isMine?' disabled':'')+'>'+(isMine?'내가 고름':full?'마감':'고르기')+'</button>':'')+'</div>';
+      (no&&!S.teacher&&b.open?'<button class="btn sm'+(isMine?' primary':'')+'" data-act="pick" data-id="'+esc(b.id)+'" data-item="'+w.id+'"'+(full||locked||have||max||(isMine&&!st.multi)?' disabled':'')+'>'+(isMine?(st.multi?'고름 (취소)':'내가 고름'):have?'이미 있음':full?'마감':'고르기')+'</button>':'')+'</div>';
   }).join('')+'</div></div>';
   return h;
 }
 function giftCard(){
-  const list=roster(), sel=list.filter(s=>S.sel[s.no]).length, item=S.draft.giftItem||'gold';
-  return '<div class="card"><h3>특별 지급: 지목한 학생에게 벽 주기</h3><p class="muted small">학생을 누르고 벽을 고른 뒤 보내세요. 받은 학생의 집에 바로 적용돼요.</p>'+
+  const list=roster().filter(s=>s.cls===viewCls()), sel=roster().filter(s=>S.sel[s.no]).length, step=S.draft.giftStep||'special', items=C.LIST.filter(o=>step==='special'?o.special&&o.step!=='costume':o.step===step), item=items.some(o=>o.id===S.draft.giftItem)?S.draft.giftItem:items[0].id;
+  return '<div class="card"><h3>🎁 특별 지급: 지목한 학생에게 바로 주기</h3><p class="muted small">학생을 누르고 아이템을 고른 뒤 보내세요. 집 아이템은 받은 학생 집에 바로 달리고, 코스튬은 아바타 꾸미기에서 열려요.</p>'+
     '<div class="row">'+list.map(s=>'<button class="btn sm'+(S.sel[s.no]?' primary':'')+'" data-act="who" data-no="'+esc(s.no)+'">'+esc(s.nick)+'</button>').join('')+'</div>'+
-    '<div class="walls mini">'+EreverseCore.WALLS.map(w=>'<button class="wcard'+(item===w.id?' on':'')+'" data-act="gift-item" data-item="'+w.id+'">'+sw(w.id)+'<b>'+w.n+'</b>'+(w.special?'<span class="chip warn">특별</span>':'')+'</button>').join('')+'</div>'+
-    '<div class="row"><div class="grow"><input type="text" aria-label="사유" placeholder="사유 (예: 브레인스토밍 최고 아이디어)" data-draft="giftNote" value="'+esc(S.draft.giftNote||'')+'"></div><button class="btn primary" data-act="gift"'+(sel?'':' disabled')+'>'+sel+'명에게 보내기</button></div></div>';
+    '<div class="row">'+[{id:'special',e:'🌟',n:'특별 아이템'}].concat(C.EXTRA,HSTEPS).map(x=>'<button class="btn sm'+(step===x.id?' primary':'')+'" data-act="gift-step" data-step="'+x.id+'">'+x.e+' '+x.n+'</button>').join('')+'</div>'+
+    '<div class="walls mini">'+items.map(w=>'<button class="wcard'+(item===w.id?' on':'')+'" data-act="gift-item" data-item="'+w.id+'">'+sw(w.id)+'<b>'+w.n+'</b>'+(w.special?'<span class="chip warn">특별</span>':'')+'</button>').join('')+'</div>'+
+    '<div class="row"><div class="grow"><input type="text" aria-label="사유" placeholder="사유 (예: 브레인스토밍 최고 아이디어)" data-draft="giftNote" value="'+esc(S.draft.giftNote||'')+'"></div><button class="btn primary" data-act="gift" data-item="'+item+'"'+(sel?'':' disabled')+'>「'+itName(item)+'」 '+sel+'명에게 보내기</button></div></div>';
+}
+/* 3D로 보는 집: 바깥과 안 */
+const roomNo=()=>S.visit||me();
+function roomCard(){
+  const no=roomNo(), s=S.students[no]; if(!s)return '';
+  const mode=S.view3||'out', mine=no===me();
+  return '<div class="rslot" id="rslot">'+(S.kit==='fail'?'<div class="center">이 기기에서는 3D를 볼 수 없어요.</div>':S.kit==='ready'?'':'<div class="center">집을 불러오는 중…</div>')+
+    '<div class="rtop"><button class="btn sm'+(mode==='out'?' primary':'')+'" data-act="view3" data-mode="out">🏠 바깥</button><button class="btn sm'+(mode==='in'?' primary':'')+'" data-act="view3" data-mode="in">🛋 안으로 들어가기</button></div>'+
+    '<div class="rbar" id="rbar">'+rbarHTML(mode,mine)+'</div></div>';
+}
+function rbarHTML(mode,mine){
+  if(mode==='out')return '<span class="tip">끌어서 돌려 봐요</span>';
+  if(!mine)return '<span class="tip">끌어서 움직이고, 두 손가락이나 휠로 확대해요</span>';
+  return '<span class="tip">'+(S.sel3?'「'+esc(S.sel3)+'」 놓을 바닥을 눌러요':'가구를 누르면 옮길 수 있어요')+'</span>'+(S.sel3?'<button class="btn sm" data-act="rot3">↻ 돌리기</button>':'')+(S.moved3?'<button class="btn primary sm" data-act="save3">자리 저장</button>':'');
 }
 function houseView(){
-  let h='<div class="head"><div><h2>집 짓기 · 1단계 벽</h2><p>집 크기는 모두 같고, 벽은 내가 골라요. 지붕·문·창문·마당이 차례로 열려요.</p></div></div>';
-  if(S.oldServer)return h+'<div class="card muted">아직 구글 시트 쪽이 예전 버전이에요. 선생님이 새 Apps Script를 배포하면 열려요.</div>';
   const no=me();
-  if(S.teacher){
-    if(!roster().length)return h+'<div class="card muted">먼저 시민 관리에서 접속 코드를 만드세요.</div>';
-    const hw=S.posts.filter(p=>p.board==='homework');
-    h+='<div class="card"><h3>새 벽 선택판 열기</h3><div class="row"><div class="field grow"><label for="bdT">제목</label><input type="text" id="bdT" data-draft="bdT" placeholder="예: 어휘퀴즈 상 · 벽 고르기" value="'+esc(S.draft.bdT||'')+'"></div>'+
-      '<div class="field" style="width:150px"><label for="bdL">한 벽당 인원 (0=무제한)</label><input type="text" id="bdL" inputmode="numeric" data-draft="bdL" value="'+esc(S.draft.bdL!=null?S.draft.bdL:'3')+'"></div></div>'+
-      '<div class="row"><label for="bdP" style="margin:0">고를 수 있는 학생</label><select id="bdP" data-draft="bdP"><option value="">모두</option>'+hw.map(p=>'<option value="'+esc(p.id)+'"'+(S.draft.bdP===p.id?' selected':'')+'>'+esc(p.title)+' 제출한 학생</option>').join('')+'</select><button class="btn primary" data-act="board-add">선택판 열기</button></div></div>';
-  }else if(no){
-    const own=ownedWalls(no), cur=wallOfNo(no);
-    h+='<div class="card"><h3>내 벽</h3>'+(own.length?'<div class="walls mini">'+own.map(id=>'<button class="wcard'+(cur===id?' on':'')+'" data-act="use-wall" data-item="'+id+'">'+sw(id)+'<b>'+wallName(id)+'</b><span class="muted small">'+(cur===id?'사용 중':'바꾸기')+'</span></button>').join('')+'</div>':'<p class="muted">아직 받은 벽이 없어요. 아래 선택판에서 골라 보세요.</p>')+
-      S.gifts.filter(g=>g.no===no&&g.note).map(g=>'<div class="banner"><b>선생님 선물: '+wallName(g.item)+'</b> · '+esc(g.note)+'</div>').join('')+
-      (cur?'<div><button class="btn primary" data-act="see-home">🏠 3D로 내 집 보기</button></div>':'')+'</div>';
-  }else h+=registerCard();
-  if(S.teacher)h+=classChips();
+  if(S.visit&&S.students[S.visit]){
+    const s=S.students[S.visit];
+    return '<div class="head"><div class="row">'+avOf(S.visit,56)+'<div><h2>'+esc(s.nick)+'의 집</h2><p>'+s.cls+'반 · 집 짓기 '+progressOf(S.visit)+'/'+HSTEPS.length+'단계</p></div></div><button class="btn" data-act="leave">← 돌아가기</button></div>'+(S.oldSteps?OLDMSG:roomCard());
+  }
+  let h='<div class="head"><div><h2>집 짓기</h2><p>'+(S.teacher?'단계마다 선택판을 열면 학생들이 아이템을 골라요.':no?'지금까지 '+progressOf(no)+'/'+HSTEPS.length+'단계를 지었어요. 바깥 크기는 모두 같지만, 안으로 들어가면 방을 계속 늘릴 수 있어요.':'집을 짓는 순서예요. 선생님이 선택판을 열면 하나씩 골라요.')+'</p></div></div>';
+  if(S.oldServer||S.oldSteps)return h+OLDMSG;
+  if(S.teacher&&!roster().length)return h+'<div class="card muted">먼저 시민 관리에서 접속 코드를 만드세요.</div>';
+  if(S.teacher)h+=classChips()+stepMap()+boardForm();
+  else if(no){
+    const own=ownedItems(no).filter(o=>o.step!=='costume'), hs=houseOf(no), open=S.boards.filter(b=>b.open);
+    h+=roomCard()+S.gifts.filter(g=>g.no===no).slice(0,3).map(g=>'<div class="banner"><b>🎁 선생님 선물: '+esc(itName(g.item))+'</b>'+(g.note?' · '+esc(g.note):'')+'</div>').join('');
+    if(open.length)h+=open.map(boardCard).join('');
+    h+=stepMap()+'<div class="card"><h3>내 아이템</h3>'+(own.length?'<div class="mygrps">'+ALLSTEPS.map(st=>{const l=own.filter(o=>o.step===st.id);return l.length?'<div class="mygrp"><b class="small">'+st.e+' '+st.n+'</b><div class="mylist">'+l.map(o=>{const on=usingItem(hs,o);return '<button class="wcard'+(on?' on':'')+'" data-act="use-item" data-item="'+o.id+'" data-on="'+(on?'':'1')+'"'+(on&&o.step==='wall'?' disabled':'')+'>'+sw(o.id)+'<b>'+o.n+'</b><span class="muted small">'+(on?(o.step==='wall'?'사용 중':'사용 중 (떼기)'):st.multi?'집에 두기':'바꾸기')+'</span></button>';}).join('')+'</div></div>':'';}).join('')+'</div>':'<p class="muted">아직 받은 아이템이 없어요. 선택판이 열리면 골라 보세요.</p>')+'</div>';
+    const shut=S.boards.filter(b=>!b.open);if(shut.length)h+='<details class="card"><summary>지난 선택판 '+shut.length+'개</summary>'+shut.map(boardCard).join('')+'</details>';
+    return h;
+  }else h+=registerCard()+stepMap();
   h+=S.boards.length?S.boards.map(boardCard).join(''):'<div class="card muted">아직 열린 선택판이 없어요.</div>';
   if(S.teacher)h+=giftCard();
   return h;
+}
+/* 집·아바타 3D 꾸러미. 집 짓기나 아바타 화면을 열 때, 또는 지도를 여는 김에 불러온다 */
+let roomHost=null, kitWait=null;
+const LIBS=[['EreverseModels','models.js'],['EreverseAvatar','avatar.js'],['EreverseLand','land.js']];
+async function loadLibs(more){
+  if(!window.THREE)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js');
+  for(const [g,u] of LIBS.concat(more||[]))if(!window[g])await loadScript(u);
+}
+function ensureKit(){
+  if(!kitWait)kitWait=(async()=>{
+    S.kit='loading';
+    try{
+      await loadLibs([['EreverseRoom','interior.js']]);
+      roomHost=document.createElement('div');roomHost.className='vhost';
+      S.kit=EreverseRoom.mount(roomHost,{onSelect:(n,mv)=>{S.sel3=n;S.moved3=mv;const b=document.getElementById('rbar');if(b)b.innerHTML=rbarHTML(S.view3||'out',roomNo()===me());}})?'ready':'fail';
+    }catch(e){S.kit='fail';console.error('room',e&&e.message||e);}
+    schedule();
+  })();
+  return kitWait;
+}
+function syncRoom(){
+  if((S.tab==='house'||S.tab==='avatar'||S.tab==='roster')&&ready()&&!S.kit){ensureKit();return;}
+  const R=window.EreverseRoom, slot=document.getElementById('rslot');
+  if(S.kit!=='ready'||!R)return;
+  if(S.tab==='house'&&slot){
+    if(roomHost.parentNode!==slot)slot.prepend(roomHost);
+    const no=roomNo();R.resize();R.setData({mode:S.view3||'out',key:no,house:houseOf(no),look:lookOf(no),mine:no===me()});R.start();
+  }else R.stop();
+}
+
+/* ---------- 아바타 꾸미기 ---------- */
+const AVP=[['outfit','👕 의상'],['color','🎨 옷 색'],['hair','💇 머리'],['hairC','🖌 머리색'],['hat','🎩 모자'],['eyes','👀 눈'],['mouth','👄 입'],['skin','🙂 피부색'],['acc','🕶 소품'],['held','🎈 손에 든 것'],['pet','🐾 반려동물']];
+const hasSp=v=>!v.sp||S.gifts.concat(S.picks).some(g=>g.no===me()&&g.item===v.sp);
+/* 색 말고는 고를 때 그 모습 그대로의 그림을 보여 준다 */
+function avatarView(){
+  let h='<div class="head"><div><h2>아바타 꾸미기</h2><p>옷과 머리, 모자, 반려동물을 마음대로 골라요. 특별 코스튬은 선생님께 선물로 받아요.</p></div></div>';
+  if(S.oldSteps)return h+OLDMSG;
+  const no=me();if(S.teacher)return h+'<div class="card muted">아바타는 학생이 꾸며요. 특별 코스튬은 집 짓기 화면 맨 아래 「특별 지급」에서 줄 수 있어요.</div><div class="card"><h3>'+viewCls()+'반 친구들</h3>'+classChips()+(S.kit==='ready'?'<div class="opts">'+classList(viewCls()).map(s=>'<div class="wcard"><img class="wsw" alt="" src="'+EreverseRoom.face(lookOf(s.no),true)+'"><b>'+esc(s.nick)+'</b></div>').join('')+'</div>':'<p class="muted">불러오는 중…</p>')+'</div>';
+  if(!no)return h+registerCard();
+  if(S.kit!=='ready')return h+'<div class="card muted">'+(S.kit==='fail'?'이 기기에서는 3D 아바타를 볼 수 없어요.':'옷장을 여는 중…')+'</div>';
+  const k=S.look||(S.look=Object.assign({},lookOf(no))), part=S.avPart, list=C.AV[part], color=part==='color'||part==='hairC'||part==='skin';
+  const dirty=JSON.stringify(k)!==JSON.stringify(S.avatars[no]||null);
+  h+='<div class="avwrap"><div class="avl"><img class="avpic" alt="내 아바타" src="'+EreverseRoom.face(k,2)+'"><div class="row" style="margin-top:8px"><button class="btn sm" data-act="av-rand">🎲 아무거나</button><button class="btn primary" data-act="av-save"'+(dirty?'':' disabled')+'>'+(dirty?'이 모습으로 저장':'저장됨')+'</button></div></div>'+
+    '<div class="card"><div class="row">'+AVP.map(p=>'<button class="btn sm'+(part===p[0]?' primary':'')+'" data-act="av-part" data-part="'+p[0]+'">'+p[1]+'</button>').join('')+'</div>'+
+    (color?'<div class="dots">'+list.map((c,i)=>'<button class="dot'+(k[part]===i?' on':'')+'" style="background:'+c+'" aria-label="'+(i+1)+'번 색" data-act="av-set" data-i="'+i+'"></button>').join('')+'</div>'+(part==='color'?'<p class="muted small">의상과 모자, 소품의 색이 함께 바뀌어요. 색이 정해진 의상도 있어요.</p>':''):
+    '<div class="opts">'+list.map((v,i)=>{const ok=hasSp(v),t=Object.assign({},k);t[part]=i;return '<button class="wcard'+(k[part]===i?' on':'')+'" data-act="av-set" data-i="'+i+'"'+(ok?'':' disabled style="opacity:.55"')+'><img class="wsw" alt="" src="'+EreverseRoom.face(t,part==='outfit'||part==='held'||part==='pet'||part==='acc')+'"><b>'+(ok?'':'🔒 ')+esc(v.n||v)+'</b></button>';}).join('')+'</div>')+'</div></div>';
+  return h;
+}
+function randomLook(){
+  const k={};for(const p in C.AV){const ok=C.AV[p].map((v,i)=>i).filter(i=>hasSp(C.AV[p][i]));k[p]=ok[Math.floor(Math.random()*ok.length)];}
+  if(!k.hair)k.hair=1+Math.floor(Math.random()*13);['hat','acc','held','pet'].forEach(p=>{if(Math.random()<0.4)k[p]=0;});return k;
 }
 
 /* ---------- 섬 마을 (반마다 섬 하나) ---------- */
@@ -500,15 +625,17 @@ function classChips(){
   const all=classes(), cur=viewCls(), mine=me()&&S.students[me()]?S.students[me()].cls:0;
   return all.length>1?'<div class="row">'+all.map(c=>'<button class="btn sm'+(c===cur?' primary':'')+'" data-act="cls" data-cls="'+c+'">🏝 '+c+'반'+(c===mine?' (우리 반)':'')+'</button>').join('')+'</div>':'';
 }
+/* 밖에서 보이는 것만 */
+const outer=no=>{const h=houseOf(no);return {wall:h.wall,u:{roof:h.u.roof,door:h.u.door,fence:h.u.fence},m:h.m.filter(x=>(C.itemOf(x)||{}).step==='yard')};};
 function villageData(){
   const cls=viewCls(), no=me(), own=no&&S.students[no]&&S.students[no].cls===cls, lots={};
-  classList(cls).forEach(s=>{if(S.lots[s.no])lots[S.lots[s.no]]={nick:s.nick,wall:wallOfNo(s.no),mine:s.no===no};});
+  classList(cls).forEach(s=>{if(S.lots[s.no])lots[S.lots[s.no]]={nick:s.nick,wall:wallOfNo(s.no),h:outer(s.no),look:lookOf(s.no),no:s.no,mine:s.no===no};});
   return {cls:cls,era:growth('command').lv,lots:lots,canPick:!!own&&!S.lots[no]};
 }
 function villageView(){
   if(S.oldLots)return '<div class="card muted">아직 구글 시트 쪽이 예전 버전이에요. 선생님이 새 Apps Script를 배포하면 열려요.</div>';
   const no=me(), cls=viewCls(), st=no&&S.students[no], own=st&&st.cls===cls;
-  const msg=own?(S.lots[no]?'내 집터는 '+S.lots[no]+'번이에요. 다른 빈 집터를 누르면 옮길 수 있어요.':'화살표가 있는 빈 집터를 눌러 내 집터를 골라요.'):st?'다른 반 마을을 구경 중이에요.':'끌어서 움직이고, 두 손가락이나 휠로 확대해요.';
+  const msg=own?(S.lots[no]?'내 집터는 '+S.lots[no]+'번이에요. 친구 집을 누르면 놀러 갈 수 있고, 빈 집터를 누르면 이사할 수 있어요.':'화살표가 있는 빈 집터를 눌러 내 집터를 골라요.'):st?'다른 반 마을을 구경 중이에요. 집을 누르면 놀러 갈 수 있어요.':'끌어서 움직이고, 두 손가락이나 휠로 확대해요.';
   return '<div class="row" style="justify-content:space-between"><h2>🏝 '+cls+'반 섬 마을</h2><span class="muted small">'+msg+'</span></div>'+classChips()+registerCard()+
     '<div class="vslot" id="vslot">'+(S.village==='fail'?'<div class="center">이 기기에서는 3D 마을을 열 수 없어요.</div>':S.village==='ready'?'':'<div class="center">마을을 불러오는 중…</div>')+'</div>';
 }
@@ -516,18 +643,16 @@ let villageHost=null;
 async function ensureVillage(){
   if(S.village)return;S.village='loading';
   try{
-    if(!window.THREE)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js');
-    if(!window.EreverseModels)await loadScript('models.js');
-    if(!window.EreverseLand)await loadScript('land.js');
-    if(!window.EreverseVillage)await loadScript('village.js');
+    await loadLibs([['EreverseVillage','village.js']]);
     villageHost=document.createElement('div');villageHost.className='vhost';
     S.village=window.EreverseVillage.mount(villageHost,pickLot)?'ready':'fail';
   }catch(e){S.village='fail';console.error('village',e&&e.message||e);}
   render(true);
+  ensureKit();
 }
 function pickLot(n){
   const d=villageData(), no=me(), st=no&&S.students[no];
-  if(d.lots[n])return toast(d.lots[n].mine?'여기가 내 집이에요.':d.lots[n].nick+'의 집이에요.');
+  if(d.lots[n]){S.visit=d.lots[n].mine?null:d.lots[n].no;S.view3='out';S.tab='house';render(true);window.scrollTo(0,0);return;}
   if(!st||st.cls!==viewCls())return;
   if(confirm(n+'번 집터를 고를까요?'))guard(async()=>{await call('setLot',{lot:n});toast(n+'번 집터가 내 땅이 됐어요!');});
 }
@@ -552,22 +677,22 @@ function openActs(){
   const today=new Date().toLocaleDateString('sv-SE');
   return S.posts.filter(p=>forMe(p)&&placeOf(p)!=='command'&&(p.board==='homework'?!S.mySubs[p.id]&&(!p.due||p.due>=today):Date.now()-p.at<7*DAY));
 }
-/* 문명 단계: 건물별 누적 제출 수 ÷ 전체 학생 수. 1인당 0.5번이면 2단계, 2번이면 3단계, 4번이면 4단계. 사령탑은 전체 합으로. */
-const STEPS=[0.5,2,4], TOWER_STEPS=[2,9,18];
+/* 문명 7단계: 건물별 누적 제출 수 ÷ 전체 학생 수(1인당 몇 번)가 아래 값을 넘으면 다음 단계. 사령탑은 다섯 건물의 합으로. */
+const STEPS=[0.5,1.5,3,5,7,9], TOWER_STEPS=[2,6,12,20,28,36];
+const ERA=['마을 시대','산업 시대','현대 도시','첨단 도시','하늘 도시','미래 도시','은하 문명'], TOP=ERA.length;
 function growth(id){
   const n=Math.max(1,roster().length), steps=id==='command'?TOWER_STEPS:STEPS;
   const have=id==='command'?Object.values(S.progress).reduce((a,b)=>a+b,0):(S.progress[id]||0);
   const lv=1+steps.filter(x=>have>=x*n).length;
-  return {lv:lv,have:have,need:lv<4?Math.ceil(steps[lv-1]*n):0,prev:lv>1?Math.ceil(steps[lv-2]*n):0};
+  return {lv:lv,have:have,need:lv<TOP?Math.ceil(steps[lv-1]*n):0,prev:lv>1?Math.ceil(steps[lv-2]*n):0};
 }
-const ERA=['마을 시대','현대 도시','첨단 도시','미래 도시'];
 function growthHTML(id){
   const g=growth(id), pct=g.need?Math.min(100,Math.round((g.have-g.prev)/(g.need-g.prev)*100)):100;
-  return '<div class="card"><div class="row"><b class="grow">'+ERA[g.lv-1]+' · Lv.'+g.lv+'</b><span class="muted small">'+(g.need?'다음 발전까지 활동 '+(g.need-g.have)+'번 남음':'최고 단계!')+'</span></div><div class="bar"><i style="width:'+pct+'%"></i></div></div>';
+  return '<div class="card"><div class="row"><b class="grow">'+ERA[g.lv-1]+' · '+g.lv+'/'+TOP+'단계</b><span class="muted small">'+(g.need?'다음 발전까지 활동 '+(g.need-g.have)+'번 남음':'최고 단계!')+'</span></div><div class="bar"><i style="width:'+pct+'%"></i></div></div>';
 }
 function hubData(){
   const lots={}, marks={};
-  roster().forEach(s=>{if(S.lots[s.no])(lots[s.cls]=lots[s.cls]||{})[S.lots[s.no]]={wall:wallOfNo(s.no),mine:s.no===me()};});
+  roster().forEach(s=>{if(S.lots[s.no])(lots[s.cls]=lots[s.cls]||{})[S.lots[s.no]]={wall:wallOfNo(s.no),h:outer(s.no),mine:s.no===me()};});
   openActs().forEach(p=>{const id=placeOf(p);marks[id]=(marks[id]||0)+1;});
   return {classes:classes(),lots:lots,tower:Number(S.config.tower)||1,marks:marks,levels:Object.fromEntries(Object.keys(PL).map(id=>[id,growth(id).lv]))};
 }
@@ -614,12 +739,12 @@ let hubHost=null;
 async function ensureHub(){
   if(S.hub)return;S.hub='loading';
   try{
-    if(!window.THREE)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js');
-    for(const [g,u] of [['EreverseModels','models.js'],['EreverseLand','land.js'],['EreverseCivic','civic.js'],['EreverseVillage','village.js'],['EreverseHub','hub.js']])if(!window[g])await loadScript(u);
+    await loadLibs([['EreverseCivic','civic.js'],['EreverseCivic2','civic2.js'],['EreverseVillage','village.js'],['EreverseHub','hub.js']]);
     hubHost=document.createElement('div');hubHost.className='vhost';
     S.hub=window.EreverseHub.mount(hubHost,{onPlace:enterPlace,onIsland:c=>{S.viewCls=c;S.tab='village';render(true);window.scrollTo(0,0);}})?'ready':'fail';
   }catch(e){S.hub='fail';console.error('hub',e&&e.message||e);}
   render(true);
+  ensureKit();
 }
 function openPlace(id){S.tab='place';S.place=id;render(true);window.scrollTo(0,0);}
 /* 학생: 내 집에서 우주선을 타고 건물까지 간 뒤 들어간다. 같은 건물은 두 번째부터 짧게 */
@@ -630,7 +755,7 @@ function enterPlace(id){
   if(H.busy())return;
   const slot=document.getElementById('hslot');if(slot)slot.scrollIntoView({block:'center'});
   const sec=S.went[id]?1.8:5;S.went[id]=true;
-  H.travel(myCls(),S.lots[me()]||0,id,sec,()=>openPlace(id));
+  H.travel(myCls(),S.lots[me()]||0,id,sec,()=>openPlace(id),lookOf(me()));
 }
 function syncHub(){
   const H=window.EreverseHub;
@@ -647,7 +772,7 @@ const simCodes=()=>getLocal().rows('students').filter(s=>s.no.startsWith('1-')).
 function simBar(){
   const b=(a,t,extra)=>'<button class="btn sm" data-act="'+a+'"'+(extra||'')+'>'+t+'</button>';
   return '<div class="banner warn"><b>시험 교실</b> · 1~6반 가짜 학생들(1반을 체험), 이 기기에만 저장돼요. 실제 구글 시트는 바뀌지 않아요.<div class="row" style="margin-top:6px">'+
-    b('sim-teacher','선생님으로 보기')+b('sim-student','학생으로 보기')+b('sim-fill','학생들이 벽 고르기 (자동)')+b('sim-grow','문명 발전시키기')+b('sim-reset','초기화')+'<a class="btn sm" href="'+location.pathname+'">실제 교실로</a></div></div>';
+    b('sim-teacher','선생님으로 보기')+b('sim-student','학생으로 보기')+b('sim-fill','열린 선택판 자동으로 고르기')+b('sim-next','집 다음 단계 짓기')+b('sim-grow','문명 발전시키기')+b('sim-reset','초기화')+'<a class="btn sm" href="'+location.pathname+'">실제 교실로</a></div></div>';
 }
 async function simSeed(){
   const st=getLocal(), run=req=>EreverseCore.handle(st,req);
@@ -669,35 +794,55 @@ async function simSeed(){
   codes.forEach((code,i)=>{if(i)run({action:'setLot',code:code,lot:i+1});});
   const ex=[['school','어휘 퀴즈 1회','퀴즈를 풀고 점수를 적어 내세요.'],['library','세 문장 글쓰기','오늘의 주제: 내가 살고 싶은 집'],['plaza','브레인스토밍: 우리 마을에 필요한 것','떠오르는 것을 3가지 적어 보세요.']];
   ex.forEach(x=>run({action:'addPost',tpw:SIMPW,board:'homework',place:x[0],title:x[1],body:x[2]}));
-  const walls=EreverseCore.WALLS.filter(w=>!w.special);
+  /* 다른 반은 서로 다른 단계까지 지어 둔다 (한꺼번에 저장) */
+  const gifts=[],houses=[],looks=[],lots=[],rnd=l=>l[Math.floor(Math.random()*l.length)];
   for(let c=2;c<=6;c++){
     run({action:'addStudents',tpw:SIMPW,cls:c,count:28});
-    st.rows('students').filter(s=>s.no.startsWith(c+'-')).forEach((s,i)=>{run({action:'setLot',code:s.no,lot:i+1});run({action:'gift',tpw:SIMPW,ids:['p'+s.plot],item:walls[(i*5+c)%walls.length].id});});
+    st.rows('students').filter(s=>s.no.startsWith(c+'-')).forEach((s,i)=>{
+      const u={},m=[],reach=Math.max(1,Math.min(11,[0,0,2,4,5,8,11][c]-Math.floor(Math.random()*2)));let wall='';
+      C.STEPS.slice(0,reach).forEach(x=>{const l=C.LIST.filter(o=>o.step===x.id&&(!o.special||Math.random()<0.15));for(let k=0;k<(x.multi?3+Math.floor(Math.random()*3):1);k++){const o=rnd(l);if(x.multi){if(!m.includes(o.id))m.push(o.id);}else if(x.id==='wall')wall=o.id;else u[x.id]=o.id;}});
+      if(c===6)C.LIST.filter(o=>o.step==='extra').sort(()=>Math.random()-0.5).slice(0,1+i%3).forEach(o=>m.push(o.id));
+      lots.push({no:s.no,nick:s.nick,lot:i+1,at:1});houses.push({no:s.no,nick:s.nick,wall:wall,updatedAt:1,parts:JSON.stringify({u:u,m:m,p:{}})});
+      [wall].concat(Object.values(u),m).forEach(id=>gifts.push({id:'sim'+gifts.length,no:s.no,nick:s.nick,item:id,note:'',at:1}));
+    });
   }
-  run({action:'addBoard',tpw:SIMPW,title:'첫 번째 벽 고르기',limit:3});
+  st.addAll('lots',lots);st.addAll('houses',houses);st.addAll('gifts',gifts);
+  run({action:'addBoard',tpw:SIMPW,title:'첫 번째 벽 고르기',limit:3,step:'wall'});
 }
-function simFill(){
+function simFill(quiet){
   const st=getLocal(), run=req=>EreverseCore.handle(st,req);
-  const b=st.rows('boards').filter(x=>String(x.open)==='1').pop();
-  if(!b)return toast('열린 선택판이 없어요.');
-  const done=new Set(st.rows('picks').filter(p=>p.boardId===b.id).map(p=>p.no));
-  const codes=simCodes();
-  const ids=EreverseCore.WALLS.filter(w=>!w.special).map(w=>w.id);
+  const open=st.rows('boards').filter(x=>String(x.open)==='1');
+  if(!open.length)return toast('열린 선택판이 없어요.');
   let n=0;
-  for(let i=0;i<28;i++){
-    if(!codes[i]||done.has(codes[i])||String(i)===String(S.me||'').slice(1))continue;
-    for(const item of ids.slice().sort(()=>Math.random()-0.5))if(run({action:'pick',code:codes[i],boardId:b.id,item:item}).ok){n++;break;}
-  }
-  toast(n+'명이 벽을 골랐어요.'+(S.me?' (나는 직접 골라 보세요)':''));
+  open.forEach(b=>{
+    const step=C.stepOf(b.step||'wall'), per=step.multi?Math.max(1,Number(b.per)||1):1, has={};st.rows('picks').filter(p=>p.boardId===b.id).forEach(p=>{has[p.no]=(has[p.no]||0)+1;});
+    const ids=C.LIST.filter(o=>o.step===step.id&&(b.items?String(b.items).split(',').includes(o.id):!o.special)).map(o=>o.id);
+    simCodes().forEach((code,i)=>{
+      if(String(i)===String(S.me||'').slice(1))return;let got=has[code]||0;if(got)return;
+      for(const item of ids.slice().sort(()=>Math.random()-0.5)){if(got>=per)break;if(run({action:'pick',code:code,boardId:b.id,item:item}).ok)got++;}
+      if(got)n++;
+    });
+  });
+  if(!quiet)toast(n+'명이 골랐어요.'+(S.me?' (나는 직접 골라 보세요)':''));
+}
+/* 다음 단계 선택판을 열고 모두가 고르게 한다 (나도 아직 안 골랐으면 하나 골라 준다) */
+function simNext(){
+  const st=getLocal(), run=req=>EreverseCore.handle(st,req), used=st.rows('boards').map(b=>b.step||'wall'), next=C.STEPS.find(x=>!used.includes(x.id));
+  const fillMe=()=>{const code=simCodes()[0];st.rows('boards').filter(b=>String(b.open)==='1'&&!st.rows('picks').some(p=>p.boardId===b.id&&p.no===code)).forEach(b=>{const l=C.LIST.filter(o=>o.step===(b.step||'wall')&&!o.special).sort(()=>Math.random()-0.5);let k=0;for(const o of l){if(k>=(Number(b.per)||1))break;if(run({action:'pick',code:code,boardId:b.id,item:o.id}).ok)k++;}});};
+  simFill(true);fillMe();
+  if(!next)return toast('11단계를 모두 지었어요. 가전·가구 선택판은 몇 번이든 더 열 수 있어요.');
+  st.rows('boards').filter(b=>String(b.open)==='1').forEach(b=>run({action:'setBoard',tpw:SIMPW,id:b.id,open:false}));
+  run({action:'addBoard',tpw:SIMPW,title:next.n+' 고르기',limit:next.multi?0:6,step:next.id,per:next.multi?4:1});
+  simFill(true);fillMe();toast('「'+next.n+'」 단계를 모두 지었어요.');
 }
 function simGrow(){
   const st=getLocal(), list=st.rows('students'), round=Date.now();
   const all=[];
-  ['school','library','plaza','gym','post'].forEach(id=>{for(let i=0;i<Math.ceil(list.length*1.5);i++){const s=list[i%list.length];all.push({postId:'sim-'+round+'-'+id+'-'+Math.floor(i/list.length),no:s.no,nick:s.nick,text:'(시험)',at:round,updatedAt:round,place:id});}});
+  ['school','library','plaza','gym','post'].forEach(id=>{const g=growth(id),add=g.need?g.need-g.have:list.length;for(let i=0;i<add;i++){const s=list[i%list.length];all.push({postId:'sim-'+round+'-'+id+'-'+Math.floor(i/list.length),no:s.no,nick:s.nick,text:'(시험)',at:round,updatedAt:round,place:id});}});
   st.addAll('subs',all);
   st.bump();
 }
-function simAs(cred){S.cred=cred;saveCred();S.v=null;S.me=null;S.landSeen=null;S.myTiles=null;S.sel={};S.viewCls=0;return refresh(true).then(()=>{S.tab='hub';render(true);});}
+function simAs(cred){S.cred=cred;saveCred();S.v=null;S.me=null;S.landSeen=null;S.myTiles=null;S.sel={};S.viewCls=0;S.visit=null;S.look=null;return refresh(true).then(()=>{S.tab='hub';render(true);});}
 
 function cityView(){
   const list=roster();
@@ -925,7 +1070,7 @@ async function api(action,extra){
   const r=await fetch(SHEET_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)});
   return await r.json();
 }
-const ERR={badtpw:'선생님 비밀번호가 맞지 않아요.',setup:'선생님 비밀번호가 아직 정해지지 않았어요. Apps Script 위쪽의 TEACHER_PW를 정해 주세요.',nostudent:'명단에 없는 학번이에요. 학번을 다시 확인하세요.',pinformat:'비밀번호는 숫자 4자리로 정해 주세요.',claimed:'이미 등록된 학번이에요. 비밀번호가 다르거나 다른 사람이 먼저 등록했어요. 본인이 맞다면 선생님께 초기화를 부탁하세요.',badpin:'비밀번호가 맞지 않아요.',unclaimed:'아직 등록하지 않은 학번이에요.',needteacher:'선생님만 할 수 있어요.',needstudent:'학생으로 로그인해야 해요.',nopost:'이 과제를 찾을 수 없어요.',empty:'내용을 입력하세요.',toolong:'너무 길어요. 줄여서 다시 제출하세요.',noland:'아직 땅이 없어요.',lack:'재료가 부족해요.',badtiles:'땅 정보가 올바르지 않아요.',badspot:'집을 지을 수 없는 곳이에요. 대륙 안쪽의 평평한 땅을 골라 주세요.',spotTaken:'다른 친구의 집과 너무 가까워요. 조금 떨어진 곳을 골라 주세요.',badid:'학번에는 숫자와 영문자만 쓸 수 있어요.',server:'서버에서 문제가 생겼어요. 잠시 뒤에 다시 해 보세요.',bad:'요청이 올바르지 않아요.',action:'알 수 없는 요청이에요.',badcode:'접속 코드가 맞지 않아요. 다시 확인하세요.',lotTaken:'친구가 먼저 골랐어요. 다른 집터를 골라 주세요.',badclass:'반은 1~20, 인원은 1~40명으로 입력하세요.',closed:'지금은 마감된 선택판이에요.',baditem:'고를 수 없는 벽이에요.',needsub:'과제를 먼저 제출해야 고를 수 있어요.',full:'방금 다 찼어요. 다른 벽을 골라 주세요.',notowned:'아직 받지 않은 벽이에요.'};
+const ERR={badtpw:'선생님 비밀번호가 맞지 않아요.',setup:'선생님 비밀번호가 아직 정해지지 않았어요. Apps Script 위쪽의 TEACHER_PW를 정해 주세요.',nostudent:'명단에 없는 학번이에요. 학번을 다시 확인하세요.',pinformat:'비밀번호는 숫자 4자리로 정해 주세요.',claimed:'이미 등록된 학번이에요. 비밀번호가 다르거나 다른 사람이 먼저 등록했어요. 본인이 맞다면 선생님께 초기화를 부탁하세요.',badpin:'비밀번호가 맞지 않아요.',unclaimed:'아직 등록하지 않은 학번이에요.',needteacher:'선생님만 할 수 있어요.',needstudent:'학생으로 로그인해야 해요.',nopost:'이 과제를 찾을 수 없어요.',empty:'내용을 입력하세요.',toolong:'너무 길어요. 줄여서 다시 제출하세요.',noland:'아직 땅이 없어요.',lack:'재료가 부족해요.',badtiles:'땅 정보가 올바르지 않아요.',badspot:'집을 지을 수 없는 곳이에요. 대륙 안쪽의 평평한 땅을 골라 주세요.',spotTaken:'다른 친구의 집과 너무 가까워요. 조금 떨어진 곳을 골라 주세요.',badid:'학번에는 숫자와 영문자만 쓸 수 있어요.',server:'서버에서 문제가 생겼어요. 잠시 뒤에 다시 해 보세요.',bad:'요청이 올바르지 않아요.',action:'알 수 없는 요청이에요.',badcode:'접속 코드가 맞지 않아요. 다시 확인하세요.',lotTaken:'친구가 먼저 골랐어요. 다른 집터를 골라 주세요.',badclass:'반은 1~20, 인원은 1~40명으로 입력하세요.',closed:'지금은 마감된 선택판이에요.',baditem:'고를 수 없는 아이템이에요.',have:'이미 가지고 있어요.',permax:'이번에 고를 수 있는 개수를 다 골랐어요. 고른 것을 취소하면 바꿀 수 있어요.',needsub:'과제를 먼저 제출해야 고를 수 있어요.',full:'방금 다 찼어요. 다른 것을 골라 주세요.',notowned:'아직 받지 않은 아이템이에요.'};
 const msg=code=>ERR[code]||'문제가 생겼어요. 다시 시도해 주세요.';
 function saveCred(){try{if(S.cred)localStorage.setItem(CRED_KEY,JSON.stringify(S.cred));else localStorage.removeItem(CRED_KEY);}catch(e){}}
 function loadCred(){try{return JSON.parse(localStorage.getItem(CRED_KEY)||'null');}catch(e){return null;}}
@@ -936,7 +1081,7 @@ function applyState(res){
   const st={};
   res.students.forEach(x=>{st[x.id]={no:x.id,realNo:x.no||'',nick:x.nick,seed:x.seed,plot:x.plot,cls:x.cls||0,claimed:!!x.claimed};});
   S.students=st;S.posts=res.posts;S.lands=res.lands;S.homes=res.homes||{};S.grants=res.grants;
-  S.oldServer=!res.boards;S.boards=res.boards||[];S.picks=res.picks||[];S.gifts=res.gifts||[];S.houses=res.houses||{};S.config=res.config||{};S.progress=res.progress||{};S.oldHub=!res.config;S.lots=res.lots||{};S.oldLots=!res.lots;
+  S.oldServer=!res.boards;S.boards=res.boards||[];S.picks=res.picks||[];S.gifts=res.gifts||[];S.houses=res.houses||{};S.avatars=res.avatars||{};S.oldSteps=!res.steps;S.config=res.config||{};S.progress=res.progress||{};S.oldHub=!res.config;S.lots=res.lots||{};S.oldLots=!res.lots;
   S.mySubs={};S.subsAll={};
   res.subs.forEach(x=>{(S.subsAll[x.no]=S.subsAll[x.no]||{})[x.postId]=x;if(x.no===S.me)S.mySubs[x.postId]=x;});
   const l=S.me&&S.lands[S.me];
@@ -985,7 +1130,7 @@ async function loginTeacher(){
   applyState(res);S.draft.tpw='';S.modal=null;toast('선생님으로 로그인했어요.');
 }
 function logout(forced){
-  S.cred=null;saveCred();S.v=null;S.me=null;S.landSeen=null;S.myTiles=null;S.celebrate=false;S.teacher=false;S.role='guest';
+  S.cred=null;saveCred();S.v=null;S.me=null;S.landSeen=null;S.myTiles=null;S.celebrate=false;S.teacher=false;S.role='guest';S.visit=null;S.look=null;
   if(S.tab==='land'||S.tab==='roster')S.tab='hub';
   if(forced)toast('로그인 정보가 맞지 않아 로그아웃했어요. 다시 로그인해 주세요.');
   refresh(true);
@@ -1096,7 +1241,9 @@ function tileClick(r,c){
 
 /* ---------- 세계지도 (3D) ---------- */
 let worldHost=null;
-function loadScript(src){return new Promise((ok,no)=>{const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=()=>no(new Error(src));document.head.appendChild(e);});}
+/* 같은 파일을 두 화면이 동시에 불러도 한 번만 받는다 */
+const scripts={};
+function loadScript(src){return scripts[src]||(scripts[src]=new Promise((ok,no)=>{const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=()=>{delete scripts[src];no(new Error(src));};document.head.appendChild(e);}));}
 async function ensureWorld(){
   if(S.world==='loading'||S.world==='ready'||S.world==='fail')return;
   S.world='loading';
@@ -1226,14 +1373,25 @@ $app.addEventListener('click',e=>{
     case 'act-add':guard(addAct);break;
     case 'tower':guard(()=>call('setTower',{tower:Number(d.n)}));break;
     case 'pick':guard(()=>call('pick',{boardId:d.id,item:d.item}));break;
-    case 'use-wall':guard(()=>call('setWall',{item:d.item}));break;
-    case 'board-add':guard(async()=>{const t=(S.draft.bdT||'').trim();if(!t)return toast('제목을 입력하세요.');await call('addBoard',{title:t,limit:S.draft.bdL!=null?S.draft.bdL:3,postId:S.draft.bdP||''});S.draft.bdT='';toast('선택판을 열었어요.');});break;
+    case 'use-item':guard(()=>call('useItem',{item:d.item,on:!!d.on}));break;
+    case 'step-pick':S.draft.bdStep=d.step;S.draft.bdItems=null;render(true);break;
+    case 'bd-item':{const o=C.itemOf(d.item),p=S.draft.bdItems||(S.draft.bdItems={});p[o.id]=!(p[o.id]!=null?p[o.id]:!o.special);render(true);break;}
+    case 'gift-step':S.draft.giftStep=d.step;S.draft.giftItem='';render(true);break;
+    case 'view3':S.view3=d.mode;S.sel3='';S.moved3=false;render(true);break;
+    case 'rot3':EreverseRoom.rotate();break;
+    case 'save3':guard(async()=>{await call('placeItems',{pos:EreverseRoom.positions()});toast('자리를 저장했어요.');});break;
+    case 'leave':S.visit=null;S.tab='village';render(true);break;
+    case 'av-part':S.avPart=d.part;render(true);break;
+    case 'av-set':S.look[S.avPart]=Number(d.i);render(true);break;
+    case 'av-rand':S.look=randomLook();render(true);break;
+    case 'av-save':guard(async()=>{await call('setLook',{look:S.look});S.look=null;toast('아바타를 저장했어요!');});break;
+    case 'sim-next':guard(async()=>{simNext();await refresh(true);});break;
+    case 'board-add':guard(addBoard);break;
     case 'board-open':guard(()=>call('setBoard',{id:d.id,open:!!d.open}));break;
-    case 'board-del':if(confirm('이 선택판을 지울까요? 학생들이 이미 고른 벽은 그대로 남아요.'))guard(()=>call('delBoard',{id:d.id}));break;
+    case 'board-del':if(confirm('이 선택판을 지울까요? 학생들이 이미 고른 아이템은 그대로 남아요.'))guard(()=>call('delBoard',{id:d.id}));break;
     case 'who':S.sel[d.no]=!S.sel[d.no];render(true);break;
     case 'gift-item':S.draft.giftItem=d.item;render(true);break;
-    case 'gift':guard(async()=>{const ids=roster().filter(s=>S.sel[s.no]).map(s=>s.no);if(!ids.length)return;await call('gift',{ids:ids,item:S.draft.giftItem||'gold',note:S.draft.giftNote||''});S.sel={};S.draft.giftNote='';toast(ids.length+'명에게 보냈어요.');});break;
-    case 'see-home':S.tab='explore';S.wantHome=true;render(true);window.scrollTo(0,0);break;
+    case 'gift':guard(async()=>{const ids=roster().filter(s=>S.sel[s.no]).map(s=>s.no);if(!ids.length)return;await call('gift',{ids:ids,item:d.item,note:S.draft.giftNote||''});S.sel={};S.draft.giftNote='';toast(ids.length+'명에게 보냈어요.');});break;
     case 'sim-teacher':guard(()=>simAs({role:'teacher',tpw:SIMPW}));break;
     case 'sim-student':guard(()=>simAs({role:'student',code:simCodes()[0]}));break;
     case 'sim-grow':guard(async()=>{simGrow();await refresh(true);toast('모두가 활동을 했어요. 문명이 발전해요!');});break;
@@ -1241,7 +1399,7 @@ $app.addEventListener('click',e=>{
     case 'sim-reset':if(confirm('시험 교실을 처음 상태로 되돌릴까요?')){localStorage.removeItem(STORE_KEY);localStorage.removeItem(CRED_KEY);location.reload();}break;
     case 'full':if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen().catch(()=>toast('이 기기에서는 전체화면을 켤 수 없어요.'));break;
     case 'demo':S.demo=!S.demo;render(true);break;
-    case 'tab':S.tab=d.tab;S.modal=null;if(S.tab==='land')S.celebrate=S.celebrate&&true;else S.celebrate=false;
+    case 'tab':S.tab=d.tab;S.modal=null;S.visit=null;S.look=null;if(S.tab==='land')S.celebrate=S.celebrate&&true;else S.celebrate=false;
       render(true);window.scrollTo(0,0);break;
     case 'plot':S.modal={type:'plot',no:d.no};render(true);break;
     case 'modal-close':S.modal=null;render(true);break;
