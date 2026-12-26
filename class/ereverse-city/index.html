@@ -181,6 +181,55 @@ body.home{overflow:hidden}
 .basemap .wbar,.basemap .wtag,.basemap .whint{display:none}
 .basemap .wcta{left:12px;right:12px;bottom:18px;flex-direction:row;justify-content:center;flex-wrap:wrap}
 .basemap .wcta .btn:not(.primary){background:rgba(20,26,53,.85)}
+/* 휴대폰·태블릿: 한 화면에 들어오도록 */
+@media (max-width:900px){
+  .top-in{gap:6px;padding:6px 10px;justify-content:space-between}
+  .tabs{order:3;flex:0 0 100%;gap:4px}
+  .tab{flex:1;padding:6px 2px;font-size:13px}
+  .who{font-size:13px;gap:6px}
+  .who small,.full-t{display:none}
+  .who .av{width:26px!important;height:26px!important}
+  .wtag{padding:4px 10px}
+  .wtag b{font-size:15px}
+  .wtag span{display:none}
+  .home .whint{display:none}
+  .home .worldslot:not(.basemap) .wcta{left:8px;right:8px;bottom:64px;flex-direction:row;justify-content:center;flex-wrap:wrap}
+}
+@media (max-width:1100px),(max-height:820px){
+  main{padding:10px 12px 12px;gap:10px}
+  h2{font-size:24px}
+  h3{font-size:18px}
+  .head p{font-size:13px;margin-top:0}
+  .card{padding:12px 14px;gap:8px;border-radius:16px}
+  .btn{padding:8px 12px}
+  .btn.sm{padding:6px 10px}
+  input[type=text],input[type=date],input[type=password]{padding:7px 10px}
+  .banner{padding:8px 12px;font-size:13px}
+  body.explore main{padding:6px;gap:6px}
+  body.explore .head h2,body.explore .head p{display:none}
+  body.explore .head{justify-content:flex-end}
+  body.explore #app{height:100vh;height:100dvh;display:flex;flex-direction:column}
+  body.explore main{flex:1;min-height:0;width:100%}
+  body.explore .exslot{flex:1;height:auto;min-height:0}
+  body.land .head p,body.land .who-row{display:none}
+  .grid8{max-width:min(100%,calc(100dvh - var(--top,100px) - 150px))}
+}
+@media (max-width:760px){
+  body.command .head{display:none}
+  .card .row>.field{flex:1 1 120px;min-width:0}
+  .mats{gap:4px}
+  .mat{padding:3px 8px;gap:4px;font-size:13px}
+  .mat b{font-size:15px}
+  .land-wrap{gap:8px;justify-items:center}
+  .land-wrap>.card{width:100%;padding:8px}
+  .land-wrap>.card h3,.land-wrap>.card>p{display:none}
+  .grid8{max-width:min(100%,calc(100dvh - var(--top,100px) - 355px))}
+  .palette{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+  .tool{padding:3px 4px;gap:4px;font-size:12px}
+  .tool svg,.tool>span:first-child{width:24px!important;height:24px!important}
+  .tool .cost{font-size:10px;gap:2px}
+  .tool .cost .sw{width:7px;height:7px}
+}
 </style>
 </head>
 <body>
@@ -309,8 +358,12 @@ function render(force){
   S.dirty=false;
   const y=window.scrollY;
   document.body.classList.toggle('home',S.tab==='world'||S.tab==='base');
+  document.body.classList.toggle('explore',S.tab==='explore');
+  document.body.classList.toggle('land',S.tab==='land');
+  document.body.classList.toggle('command',S.tab==='command');
   $app.innerHTML=header()+'<main>'+body()+'</main>'+(S.modal?modalHTML():'')+(S.toast?'<div class="toast" role="status">'+esc(S.toast)+'</div>':'');
   window.scrollTo(0,y);
+  const top=$app.querySelector('.top');if(top)document.documentElement.style.setProperty('--top',top.offsetHeight+'px');
   syncWorld();syncExplore();
 }
 
@@ -324,7 +377,7 @@ function header(){
   else who='<div class="who"><button class="btn sm" data-act="open-login">로그인</button></div>';
   return '<header class="top"><div class="top-in"><button class="brand" type="button" data-act="tab" data-tab="world" aria-label="eReverse 홈"><b>e</b>Reverse</button><nav class="tabs" aria-label="메뉴">'+
     tabs.map(t=>'<button class="tab" data-act="tab" data-tab="'+t[0]+'"'+(S.tab===t[0]||(t[0]==='base'&&['command','activity','training','homework'].includes(S.tab))?' aria-current="page"':'')+'>'+t[1]+'</button>').join('')+
-    '</nav>'+who+'</div></header>';
+    '</nav>'+(document.fullscreenEnabled?'<button class="btn sm" data-act="full" aria-label="전체화면 켜기/끄기">⛶<span class="full-t"> 전체화면</span></button>':'')+who+'</div></header>';
 }
 function body(){
   if(!ready())return '<div class="center muted">'+(S.timeout?'데이터를 아직 불러오지 못했어요. 네트워크를 확인하고 잠시 기다려 주세요.':'도시를 불러오는 중…')+'</div>';
@@ -397,8 +450,6 @@ function baseView(){
   h+='<div class="card"><h3>\uD83D\uDDFC 사령탑 안내</h3><h4>'+(S.teacher||!me()?'올라온 과제':'아직 제출하지 않은 과제')+'</h4>'+
     rows(todo,p=>p.due?'<span class="chip gray">마감 '+esc(p.due)+'</span>':'','지금은 제출할 과제가 없어요.')+
     '<h4>새 안내</h4>'+rows(news,p=>'<span class="muted small">'+fmt(p.at)+'</span>','아직 올라온 안내가 없어요.')+'</div>';
-  h+='<div class="list">'+[['\uD83D\uDCDA 자료실','수업 자료 파일과 안내를 받아요.','activity'],['\uD83C\uDFAF 훈련장','활동과 게임을 해요.','training'],['\uD83D\uDCEE '+NAMES.task.name,'과제를 제출하고 피드백과 재료를 받아요.','homework']].map(x=>
-    '<div class="card"><div class="row"><div class="grow"><h3>'+x[0]+'</h3><p class="muted small">'+x[1]+'</p></div><button class="btn primary" data-act="tab" data-tab="'+x[2]+'">들어가기</button></div></div>').join('')+'</div>';
   return h;
 }
 
@@ -521,7 +572,7 @@ function landView(){
   const w=wallet(no), tiles=S.myTiles||l.tiles||{};
   let h='<div class="head"><div><h2>내 땅</h2><p>재료를 골라 땅에 건물을 지어 보세요. 철거하면 재료가 돌아와요.</p></div></div>';
   if(S.celebrate)h+='<div class="banner"><b>아바타와 땅이 생겼어요!</b> 이제 나는 eReverse의 시민이에요. 과제와 활동으로 재료를 모아 도시를 키워 보세요.</div>';
-  h+='<div class="row">'+av(st.seed||st.nick,56,false)+'<div class="grow"><h3>'+esc(st.nick)+'</h3><span class="muted small">땅 '+((st.plot||0)+1)+'번 · 건물 '+count(tiles)+'채</span></div></div>';
+  h+='<div class="row who-row">'+av(st.seed||st.nick,56,false)+'<div class="grow"><h3>'+esc(st.nick)+'</h3><span class="muted small">땅 '+((st.plot||0)+1)+'번 · 건물 '+count(tiles)+'채</span></div></div>';
   h+='<div class="mats">'+MK.map(m=>'<span class="mat"><span class="sw" style="background:var(--m-'+m+')"></span>'+MATS[m]+' <b>'+w[m]+'</b></span>').join('')+'</div>';
   let grid='';
   for(let r=0;r<8;r++)for(let c=0;c<8;c++){
@@ -863,6 +914,7 @@ $app.addEventListener('click',e=>{
   if(el.tagName==='INPUT'&&a==='sel'){S.sel[d.no]=el.checked;render(true);return;}
   if(el.tagName==='INPUT')return;
   switch(a){
+    case 'full':if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen().catch(()=>toast('이 기기에서는 전체화면을 켤 수 없어요.'));break;
     case 'demo':S.demo=!S.demo;render(true);break;
     case 'tab':S.tab=d.tab;S.modal=null;if(S.tab==='land')S.celebrate=S.celebrate&&true;else S.celebrate=false;
       render(true);window.scrollTo(0,0);break;

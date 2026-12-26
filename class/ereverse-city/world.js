@@ -522,13 +522,19 @@ function focus(k) {
 }
 
 /* 화면 전환: "all" 은 세계지도, "work" 는 작전기지를 화면 가득 확대한 모습 */
-let curView = "all";
+let curView = "all", lastShape = "";
+/* 화면 비율에 맞춘 카메라 자리. 세로 화면에서는 뒤로 물러나 두 섬(또는 기지)이 모두 들어오게 한다 */
+function framing(k) {
+  const aspect = (host.clientWidth || 1) / (host.clientHeight || 1);
+  if (k !== "work") { const far = Math.max(1, Math.min(1.55, 0.68 / aspect)); return { t: [0, 0, 0], p: [0, 17 * far, 30 * far] }; }
+  const c = CONT.work.center, far = Math.max(1, Math.min(1.45, 0.85 / aspect));
+  return { t: [c[0], 1.4, c[2] - 0.5], p: [c[0], 1.4 + 9.8 * far, c[2] - 0.5 + 10.2 * far] };
+}
 function view(k) {
   if (!built || k === curView) return;
-  curView = k; tip.hidden = true; focus(k);
-  if (k === "all") { controls.autoRotate = !reduce; return; }
-  const c = CONT[k].center, far = Math.max(1, Math.min(1.45, 0.85 / ((host.clientWidth || 1) / (host.clientHeight || 1))));
-  tween.tt.set(c[0], 1.4, c[2] - 0.5); tween.tp.set(c[0], 1.4 + 9.8 * far, c[2] - 0.5 + 10.2 * far);
+  curView = k; tip.hidden = true;
+  const f = framing(k); focus("all"); tween.tt.set(...f.t); tween.tp.set(...f.p);
+  if (k === "all") controls.autoRotate = !reduce;
 }
 
 /* ---------- 선택과 말풍선 ---------- */
@@ -611,6 +617,8 @@ function resize() {
   renderer.setSize(w, h, false); camera.aspect = w / h;
   camera.fov = w / h < 0.8 ? 62 : w / h < 1.2 ? 52 : 42;
   camera.updateProjectionMatrix();
+  const shape = w + "x" + h;
+  if (controls && shape !== lastShape) { lastShape = shape; const f = framing(curView); tween = null; controls.target.set(...f.t); camera.position.set(...f.p); }
 }
 
 window.EreverseWorld = {
@@ -627,7 +635,7 @@ window.EreverseWorld = {
     build();
     controls = new THREE.OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true; controls.dampingFactor = 0.08;
-    controls.minDistance = 7; controls.maxDistance = 48; controls.maxPolarAngle = Math.PI * 0.49; controls.enablePan = false;
+    controls.minDistance = 7; controls.maxDistance = 60; controls.maxPolarAngle = Math.PI * 0.49; controls.enablePan = false;
     controls.autoRotate = !reduce; controls.autoRotateSpeed = 0.5;
     controls.target.set(0, 0, 0);
     built = true;
