@@ -34,16 +34,16 @@ var EreverseCore = (function () {
   var ANI = ["Otter", "Fox", "Panda", "Falcon", "Koala", "Lynx", "Heron", "Badger", "Dolphin", "Gecko", "Hawk", "Ibis", "Jaguar", "Kiwi", "Lemur", "Marten", "Newt", "Owl", "Pika", "Quokka", "Raven", "Seal", "Tapir", "Urchin", "Wren"];
   /* 표(시트)마다 열 순서와 시트에 보이는 한글 제목 */
   var TABLES = {
-    students: { name: "학생", cols: ["no", "nick", "seed", "plot", "pin", "claimedAt"], labels: ["학번", "닉네임", "아바타 씨앗", "땅 번호", "비밀번호", "가입 시각"] },
+    students: { name: "학생", cols: ["no", "nick", "seed", "plot", "pin", "claimedAt"], labels: ["접속 코드", "닉네임", "아바타 씨앗", "땅 번호", "(사용 안 함)", "처음 접속 시각"] },
     posts: { name: "게시글", cols: ["id", "board", "title", "body", "due", "at"], labels: ["글 번호", "게시판(activity/homework)", "제목", "내용", "마감일", "올린 시각"] },
-    subs: { name: "제출", cols: ["postId", "no", "nick", "text", "at", "updatedAt"], labels: ["과제 번호", "학번", "닉네임", "답안", "처음 제출", "마지막 수정"] },
-    grants: { name: "지급", cols: ["id", "no", "nick", "wood", "brick", "glass", "stone", "note", "ref", "at"], labels: ["지급 번호", "학번", "닉네임", "목재", "벽돌", "유리", "돌", "피드백·사유", "과제 번호", "지급 시각"] },
-    homes: { name: "집터", cols: ["no", "nick", "x", "z", "at"], labels: ["학번", "닉네임", "가로 위치(x)", "세로 위치(z)", "집터 정한 시각"] },
-    lands: { name: "땅", cols: ["no", "nick", "tiles", "openedAt", "updatedAt"], labels: ["학번", "닉네임", "건물 배치(JSON)", "땅 받은 시각", "마지막 수정"] },
+    subs: { name: "제출", cols: ["postId", "no", "nick", "text", "at", "updatedAt"], labels: ["과제 번호", "접속 코드", "닉네임", "답안", "처음 제출", "마지막 수정"] },
+    grants: { name: "지급", cols: ["id", "no", "nick", "wood", "brick", "glass", "stone", "note", "ref", "at"], labels: ["지급 번호", "접속 코드", "닉네임", "목재", "벽돌", "유리", "돌", "피드백·사유", "과제 번호", "지급 시각"] },
+    homes: { name: "집터", cols: ["no", "nick", "x", "z", "at"], labels: ["접속 코드", "닉네임", "가로 위치(x)", "세로 위치(z)", "집터 정한 시각"] },
+    lands: { name: "땅", cols: ["no", "nick", "tiles", "openedAt", "updatedAt"], labels: ["접속 코드", "닉네임", "건물 배치(JSON)", "땅 받은 시각", "마지막 수정"] },
     boards: { name: "선택판", cols: ["id", "title", "limit", "postId", "open", "at"], labels: ["선택판 번호", "제목", "한 보기당 인원(0=제한 없음)", "제출해야 하는 과제 번호", "열림(1)/마감(0)", "만든 시각"] },
-    picks: { name: "선택", cols: ["boardId", "no", "nick", "item", "at"], labels: ["선택판 번호", "학번", "닉네임", "고른 벽", "고른 시각"] },
-    gifts: { name: "특별지급", cols: ["id", "no", "nick", "item", "note", "at"], labels: ["지급 번호", "학번", "닉네임", "받은 벽", "사유", "지급 시각"] },
-    houses: { name: "내집", cols: ["no", "nick", "wall", "updatedAt"], labels: ["학번", "닉네임", "지금 쓰는 벽", "마지막 수정"] }
+    picks: { name: "선택", cols: ["boardId", "no", "nick", "item", "at"], labels: ["선택판 번호", "접속 코드", "닉네임", "고른 벽", "고른 시각"] },
+    gifts: { name: "특별지급", cols: ["id", "no", "nick", "item", "note", "at"], labels: ["지급 번호", "접속 코드", "닉네임", "받은 벽", "사유", "지급 시각"] },
+    houses: { name: "내집", cols: ["no", "nick", "wall", "updatedAt"], labels: ["접속 코드", "닉네임", "지금 쓰는 벽", "마지막 수정"] }
   };
   var HOME_R = 92 * 1.8, HOME_GAP = 26, TOWN_X = 40, TOWN_Z = -17, TOWN_KEEP = 54; // 대륙 안쪽 반지름, 집터 사이 최소 거리(미터)
   var LIM = { text: 3000, body: 5000, title: 100, note: 300 };
@@ -54,6 +54,26 @@ var EreverseCore = (function () {
   function pid(plot) { return "p" + plot; }
 
   function students(st) { return st.rows("students").map(function (r) { return { no: S(r.no), nick: S(r.nick), seed: S(r.seed), plot: N(r.plot), pin: S(r.pin), claimedAt: N(r.claimedAt) }; }); }
+  /* 접속 코드: "반-다섯 글자" (예: 3-K7P2M). 헷갈리는 글자(0 O 1 I L)는 뺀다. 학번·이름은 받지 않는다. */
+  var CODE_ABC = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+  function normCode(c) { var m = /^(\d{1,2})([A-Z0-9]{5})$/.exec(S(c).toUpperCase().replace(/[^A-Z0-9]/g, "")); return m ? m[1] + "-" + m[2] : ""; }
+  /* 반 번호가 두 자리면 "-" 없이 붙여 써도 뒤의 다섯 글자가 코드 */
+  function newCode(st, cls) {
+    for (;;) {
+      var c = cls + "-";
+      for (var i = 0; i < 5; i++) c += CODE_ABC[Math.floor(Math.random() * CODE_ABC.length)];
+      if (!byNo(st, c)) return c;
+    }
+  }
+  /* 학생의 접속 코드를 바꿀 때 모든 표를 함께 옮긴다 */
+  function moveRows(st, from, patch) {
+    ["subs", "grants", "lands", "homes", "picks", "gifts", "houses", "students"].forEach(function (t) {
+      var hit = st.rows(t).filter(function (r) { return S(r.no) === from; });
+      if (!hit.length) return;
+      st.del(t, function (r) { return S(r.no) === from; });
+      hit.forEach(function (r) { for (var k in patch) if (t === "students" || r[k] !== undefined) r[k] = patch[k]; st.add(t, r); });
+    });
+  }
   function byNo(st, no) { no = S(no); var l = students(st); for (var i = 0; i < l.length; i++) if (l[i].no === no) return l[i]; return null; }
   function byPid(st, id) { var l = students(st); for (var i = 0; i < l.length; i++) if (pid(l[i].plot) === S(id)) return l[i]; return null; }
   function parseTiles(s) { try { var o = JSON.parse(S(s) || "{}"); return o && typeof o === "object" ? o : {}; } catch (e) { return {}; } }
@@ -85,11 +105,9 @@ var EreverseCore = (function () {
       if (!pw) return { err: "setup" };
       return S(req.tpw) === pw ? { role: "teacher" } : { err: "badtpw" };
     }
-    if (req.no != null && req.no !== "") {
-      var stu = byNo(st, req.no);
-      if (!stu) return { err: "nostudent" };
-      if (!stu.pin) return { err: "unclaimed" };
-      return S(req.pin) === stu.pin ? { role: "student", stu: stu } : { err: "badpin" };
+    if (req.code != null && req.code !== "") {
+      var code = normCode(req.code), stu = code && byNo(st, code);
+      return stu ? { role: "student", stu: stu } : { err: "badcode" };
     }
     return { role: "guest" };
   }
@@ -100,7 +118,7 @@ var EreverseCore = (function () {
     list.forEach(function (s) { idOf[s.no] = pid(s.plot); });
     var out = { ok: true, v: st.version(), role: w.role, now: Date.now() };
     out.students = list.sort(function (a, b) { return a.plot - b.plot; }).map(function (s) {
-      var o = { id: pid(s.plot), nick: s.nick, seed: s.seed, plot: s.plot, claimed: !!s.pin };
+      var o = { id: pid(s.plot), nick: s.nick, seed: s.seed, plot: s.plot, claimed: s.claimedAt > 0 };
       if (w.role === "teacher") o.no = s.no;
       return o;
     });
@@ -148,26 +166,13 @@ var EreverseCore = (function () {
     return { o: o, any: any };
   }
 
-  var WRITES = { register: 1, submit: 1, saveLand: 1, setHome: 1, addPost: 1, delPost: 1, addStudents: 1, reroll: 1, delStudent: 1, resetPin: 1, openLand: 1, grant: 1, addBoard: 1, setBoard: 1, delBoard: 1, gift: 1, pick: 1, setWall: 1 };
-  var TEACHER = { addPost: 1, delPost: 1, addStudents: 1, reroll: 1, delStudent: 1, resetPin: 1, openLand: 1, grant: 1, addBoard: 1, setBoard: 1, delBoard: 1, gift: 1 };
+  var WRITES = { login: 1, newCode: 1, submit: 1, saveLand: 1, setHome: 1, addPost: 1, delPost: 1, addStudents: 1, reroll: 1, delStudent: 1, openLand: 1, grant: 1, addBoard: 1, setBoard: 1, delBoard: 1, gift: 1, pick: 1, setWall: 1 };
+  var TEACHER = { newCode: 1, addPost: 1, delPost: 1, addStudents: 1, reroll: 1, delStudent: 1, openLand: 1, grant: 1, addBoard: 1, setBoard: 1, delBoard: 1, gift: 1 };
 
   function route(st, req) {
     var a = S(req.action), now = Date.now();
     if (a === "ping") return { ok: true, app: "ereverse" };
     var w = who(st, req);
-    if (a === "register") {
-      var stu = byNo(st, req.no);
-      if (!S(req.no).trim()) return fail("nostudent");
-      if (!stu) return fail("nostudent");
-      var pin = S(req.pin);
-      if (stu.pin) { if (stu.pin !== pin) return fail("claimed"); }
-      else {
-        if (!/^\d{4}$/.test(pin)) return fail("pinformat");
-        st.put("students", ["no"], { no: stu.no, nick: stu.nick, seed: stu.seed, plot: stu.plot, pin: pin, claimedAt: now });
-        st.bump();
-      }
-      return stateFor(st, who(st, { no: stu.no, pin: pin }));
-    }
     if (w.err) return fail(w.err);
     if (TEACHER[a] && w.role !== "teacher") return fail("needteacher");
     if (a === "state") {
@@ -176,7 +181,12 @@ var EreverseCore = (function () {
     }
     if (!WRITES[a]) return fail("action");
 
-    if (a === "submit") {
+    if (a === "login") {
+      if (w.role !== "student") return fail("badcode");
+      if (w.stu.claimedAt) return stateFor(st, w);
+      var me = w.stu;
+      st.put("students", ["no"], { no: me.no, nick: me.nick, seed: me.seed, plot: me.plot, pin: "", claimedAt: now });
+    } else if (a === "submit") {
       if (w.role !== "student") return fail("needstudent");
       var post = st.rows("posts").filter(function (p) { return S(p.id) === S(req.postId) && S(p.board) === "homework"; })[0];
       if (!post) return fail("nopost");
@@ -248,36 +258,27 @@ var EreverseCore = (function () {
     } else if (a === "delPost") {
       st.del("posts", function (p) { return S(p.id) === S(req.id); });
     } else if (a === "addStudents") {
-      var ids = (Array.isArray(req.ids) ? req.ids : []).map(function (x) { return S(x).trim(); }).filter(Boolean);
-      if (!ids.length) return fail("empty");
-      for (var k = 0; k < ids.length; k++) if (!/^[A-Za-z0-9_-]{1,20}$/.test(ids[k])) return fail("badid");
-      var cur = students(st), taken = {}, maxPlot = -1, added = 0;
+      var cls = Math.floor(N(req.cls)), num = Math.floor(N(req.count));
+      if (!(cls >= 1 && cls <= 20 && num >= 1 && num <= 40)) return fail("badclass");
+      var cur = students(st), taken = {}, maxPlot = -1;
       cur.forEach(function (s) { taken[s.nick] = 1; maxPlot = Math.max(maxPlot, s.plot); });
-      ids.forEach(function (id) {
-        if (byNo(st, id)) return;
+      for (var k = 0; k < num; k++) {
         var nick = newNick(st, taken); taken[nick] = 1;
-        st.add("students", { no: id, nick: nick, seed: nick + id, plot: ++maxPlot, pin: "", claimedAt: "" }); added++;
-      });
-      st.bump(); var r = stateFor(st, w); r.added = added; return r;
-    } else if (a === "reroll" || a === "delStudent" || a === "resetPin" || a === "openLand") {
+        st.add("students", { no: newCode(st, cls), nick: nick, seed: nick + st.uid(), plot: ++maxPlot, pin: "", claimedAt: "" });
+      }
+      st.bump(); var r = stateFor(st, w); r.added = num; return r;
+    } else if (a === "reroll" || a === "delStudent" || a === "newCode" || a === "openLand") {
       var s0 = byPid(st, req.id);
       if (!s0) return fail("nostudent");
       if (a === "reroll") {
         var tk = {}; students(st).forEach(function (s) { tk[s.nick] = 1; });
-        var nn = newNick(st, tk), seed = nn + s0.no;
-        st.put("students", ["no"], { no: s0.no, nick: nn, seed: seed, plot: s0.plot, pin: s0.pin, claimedAt: s0.claimedAt });
-        st.rows("subs").forEach(function (r) { if (S(r.no) === s0.no) { r.nick = nn; st.put("subs", ["postId", "no"], r); } });
-        st.rows("grants").forEach(function (r) { if (S(r.no) === s0.no) { r.nick = nn; st.put("grants", ["id"], r); } });
-        st.rows("lands").forEach(function (r) { if (S(r.no) === s0.no) { r.nick = nn; st.put("lands", ["no"], r); } });
-        st.rows("homes").forEach(function (r) { if (S(r.no) === s0.no) { r.nick = nn; st.put("homes", ["no"], r); } });
-        st.rows("houses").forEach(function (r) { if (S(r.no) === s0.no) { r.nick = nn; st.put("houses", ["no"], r); } });
-        st.rows("picks").forEach(function (r) { if (S(r.no) === s0.no) { r.nick = nn; st.put("picks", ["boardId", "no"], r); } });
-        st.rows("gifts").forEach(function (r) { if (S(r.no) === s0.no) { r.nick = nn; st.put("gifts", ["id"], r); } });
+        var nn = newNick(st, tk);
+        moveRows(st, s0.no, { nick: nn, seed: nn + st.uid() });
       } else if (a === "delStudent") {
         st.del("students", function (r) { return S(r.no) === s0.no; });
         ["subs", "grants", "lands", "homes", "picks", "gifts", "houses"].forEach(function (t) { st.del(t, function (r) { return S(r.no) === s0.no; }); });
-      } else if (a === "resetPin") {
-        st.put("students", ["no"], { no: s0.no, nick: s0.nick, seed: s0.seed, plot: s0.plot, pin: "", claimedAt: "" });
+      } else if (a === "newCode") {
+        moveRows(st, s0.no, { no: newCode(st, parseInt(s0.no, 10) || 1) });
       } else ensureLand(st, s0, now);
     } else if (a === "grant") {
       var it = items(req.items), note = S(req.note).trim().slice(0, LIM.note);

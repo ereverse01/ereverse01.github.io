@@ -109,6 +109,17 @@ button.wcard{cursor:pointer}
 .wcard .btn{margin-top:auto}
 .wsw{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px;display:block}
 select{font:inherit;color:var(--paper);background:var(--night-2);border:1px solid rgba(255,255,255,.2);border-radius:12px;padding:9px 12px}
+.slips{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}
+.slip{border:1px dashed var(--mist);border-radius:8px;padding:8px;display:flex;flex-direction:column;gap:2px;overflow-wrap:anywhere}
+.slip code{font-size:22px;font-weight:700;letter-spacing:.08em}
+@media print{
+  body{background:#fff!important;color:#000}
+  body::before,#app>header,#app>main,#app>.toast,.noprint{display:none!important}
+  .modal.codes{position:static;background:none;padding:0;display:block}
+  .modal.codes>.card{background:none;border:0;box-shadow:none;max-height:none;max-width:none;width:auto;overflow:visible;padding:0}
+  .slips{grid-template-columns:repeat(3,1fr)}
+  .slip{border-color:#000;break-inside:avoid}
+}
 .av{border-radius:50%;overflow:hidden;flex:none;display:block;border:2px solid var(--paper)}
 .av svg{display:block;width:100%;height:100%}
 
@@ -450,7 +461,7 @@ function houseView(){
   if(S.oldServer)return h+'<div class="card muted">아직 구글 시트 쪽이 예전 버전이에요. 선생님이 새 Apps Script를 배포하면 열려요.</div>';
   const no=me();
   if(S.teacher){
-    if(!roster().length)return h+'<div class="card muted">먼저 시민 관리에서 학번을 등록하세요.</div>';
+    if(!roster().length)return h+'<div class="card muted">먼저 시민 관리에서 접속 코드를 만드세요.</div>';
     const hw=S.posts.filter(p=>p.board==='homework');
     h+='<div class="card"><h3>새 벽 선택판 열기</h3><div class="row"><div class="field grow"><label for="bdT">제목</label><input type="text" id="bdT" data-draft="bdT" placeholder="예: 어휘퀴즈 상 · 벽 고르기" value="'+esc(S.draft.bdT||'')+'"></div>'+
       '<div class="field" style="width:150px"><label for="bdL">한 벽당 인원 (0=무제한)</label><input type="text" id="bdL" inputmode="numeric" data-draft="bdL" value="'+esc(S.draft.bdL!=null?S.draft.bdL:'3')+'"></div></div>'+
@@ -468,7 +479,7 @@ function houseView(){
 
 /* ---------- 시험 교실 (?sim=1) ---------- */
 const SIMPW='teacher';
-const simId=i=>String(10101+i);
+const simCodes=()=>getLocal().rows('students').sort((a,b)=>a.plot-b.plot).map(s=>s.no);
 function simBar(){
   const b=(a,t,extra)=>'<button class="btn sm" data-act="'+a+'"'+(extra||'')+'>'+t+'</button>';
   return '<div class="banner warn"><b>시험 교실</b> · 가짜 학생 28명, 이 기기에만 저장돼요. 실제 구글 시트는 바뀌지 않아요.<div class="row" style="margin-top:6px">'+
@@ -476,16 +487,17 @@ function simBar(){
 }
 async function simSeed(){
   const st=getLocal(), run=req=>EreverseCore.handle(st,req);
-  if(st.rows('students').length)return;
-  run({action:'addStudents',tpw:SIMPW,ids:Array.from({length:28},(_,i)=>simId(i))});
+  if(st.rows('students').length){if(st.rows('students').every(s=>/-/.test(s.no)))return;localStorage.removeItem(STORE_KEY);localStorage.removeItem(CRED_KEY);location.reload();return;}
+  run({action:'addStudents',tpw:SIMPW,cls:1,count:28});
+  const codes=simCodes();
   for(const [a,u] of [['three','https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js'],['EreverseModels','models.js'],['EreverseTown','town.js'],['EreverseExplore','explore.js']]){
     if(!window[a==='three'?'THREE':a])await loadScript(u);
   }
   const spots=window.EreverseExplore.demoHomes(60,11);
   let k=0;
   for(let i=0;i<28;i++){
-    const c={no:simId(i),pin:'1111'};
-    run(Object.assign({action:'register'},c));
+    const c={code:codes[i]};
+    run(Object.assign({action:'login'},c));
     run({action:'openLand',tpw:SIMPW,id:'p'+i});
     while(k<spots.length&&!run(Object.assign({action:'setHome',x:spots[k].x,z:spots[k].z},c)).ok)k++;
     k++;
@@ -497,11 +509,12 @@ function simFill(){
   const b=st.rows('boards').filter(x=>String(x.open)==='1').pop();
   if(!b)return toast('열린 선택판이 없어요.');
   const done=new Set(st.rows('picks').filter(p=>p.boardId===b.id).map(p=>p.no));
+  const codes=simCodes();
   const ids=EreverseCore.WALLS.filter(w=>!w.special).map(w=>w.id);
   let n=0;
   for(let i=0;i<28;i++){
-    if(done.has(simId(i))||String(i)===String(S.me||'').slice(1))continue;
-    for(const item of ids.slice().sort(()=>Math.random()-0.5))if(run({action:'pick',no:simId(i),pin:'1111',boardId:b.id,item:item}).ok){n++;break;}
+    if(!codes[i]||done.has(codes[i])||String(i)===String(S.me||'').slice(1))continue;
+    for(const item of ids.slice().sort(()=>Math.random()-0.5))if(run({action:'pick',code:codes[i],boardId:b.id,item:item}).ok){n++;break;}
   }
   toast(n+'명이 벽을 골랐어요.'+(S.me?' (나는 직접 골라 보세요)':''));
 }
@@ -511,7 +524,7 @@ function cityView(){
   const list=roster();
   if(!list.length){
     return '<div class="head"><div><h2>eReverse 도시</h2><p>아직 시민이 없어요.</p></div></div><div class="card">'+
-      (S.teacher?'<p>먼저 학번 명단을 등록하면 학생마다 영어 닉네임이 생기고 땅 번호가 정해져요.</p><div><button class="btn primary" data-act="tab" data-tab="roster">시민 명단 등록하기</button></div>':'<p>선생님이 시민 명단을 등록하면 이곳에 도시가 나타나요.</p>')+'</div>';
+      (S.teacher?'<p>먼저 접속 코드를 만들면 학생마다 영어 닉네임이 생기고 땅 번호가 정해져요.</p><div><button class="btn primary" data-act="tab" data-tab="roster">시민 명단 등록하기</button></div>':'<p>선생님이 시민 명단을 등록하면 이곳에 도시가 나타나요.</p>')+'</div>';
   }
   let opened=0,blds=0;
   for(const s of list){const l=landOf(s.no);if(l){opened++;blds+=count(l.tiles);}}
@@ -528,13 +541,12 @@ function cityView(){
 }
 
 function loginFields(){
-  return '<div class="row"><div class="field grow"><label for="reg">학번</label><input type="text" id="reg" inputmode="numeric" autocomplete="off" data-draft="reg" value="'+esc(S.draft.reg||'')+'"></div>'+
-    '<div class="field grow"><label for="regpin">비밀번호 (숫자 4자리)</label><input type="text" id="regpin" inputmode="numeric" maxlength="4" autocomplete="off" data-draft="regpin" value="'+esc(S.draft.regpin||'')+'"></div>'+
+  return '<div class="row"><div class="field grow"><label for="code">접속 코드</label><input type="text" id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="예: 3-K7P2M" data-draft="code" value="'+esc(S.draft.code||'')+'"></div>'+
     '<button class="btn primary" data-act="login-student" style="align-self:flex-end">입장하기</button></div>';
 }
 function registerCard(){
   if(S.teacher||me())return '';
-  return '<div class="card"><h3>시민 입장</h3><p class="muted">학번과 비밀번호를 입력하세요. 처음이면 정한 숫자 4자리가 내 비밀번호가 돼요. 잊어버리면 선생님께 초기화를 부탁하세요.</p>'+loginFields()+
+  return '<div class="card"><h3>시민 입장</h3><p class="muted">선생님께 받은 접속 코드를 입력하세요. 코드는 나만의 비밀번호예요. 잃어버리면 선생님께 새 코드를 받으세요.</p>'+loginFields()+
     '<div><button class="btn sm" data-act="open-login">선생님이세요?</button></div></div>';
 }
 
@@ -598,7 +610,7 @@ function hwCard(p){
       }else{
         const k='sub:'+p.id;
         const val=S.draft[k]!=null?S.draft[k]:(sub?sub.text:'');
-        h+='<div class="field"><label for="'+esc(k)+'">내 답안 (글이나 링크)</label><textarea id="'+esc(k)+'" data-draft="'+esc(k)+'">'+esc(val)+'</textarea></div>'+
+        h+='<div class="field"><label for="'+esc(k)+'">내 답안 (글이나 링크) · 이름, 학번, 연락처는 쓰지 마세요</label><textarea id="'+esc(k)+'" data-draft="'+esc(k)+'">'+esc(val)+'</textarea></div>'+
           '<div><button class="btn primary" data-act="sub-send" data-id="'+esc(p.id)+'"'+''+'>'+(sub?'다시 제출':'제출하기')+'</button></div>';
       }
       if(gs.length)h+='<div class="banner"><b>선생님 피드백</b><br>'+gs.map(g=>[itemsText(g.items)&&'<b>'+esc(itemsText(g.items))+'</b>',g.note&&esc(g.note)].filter(Boolean).join(' · ')).join('<br>')+'</div>';
@@ -620,7 +632,7 @@ function reviewPanel(p){
   for(const s of list){
     const sub=subOf(s.no,p.id), claimed=!!s.claimed, key='pk:'+p.id+':'+s.no, gs=grantsFor(s.no,p.id);
     h+='<div class="item"><div class="row">'+av(s.seed||s.nick,30,false)+'<b>'+esc(s.nick)+'</b><span class="muted small">'+esc(s.realNo)+'</span>'+
-      (sub?'<span class="chip">제출함 '+fmt(sub.updatedAt||sub.at)+'</span>':'<span class="chip gray">'+(claimed?'미제출':'미등록')+'</span>')+
+      (sub?'<span class="chip">제출함 '+fmt(sub.updatedAt||sub.at)+'</span>':'<span class="chip gray">'+(claimed?'미제출':'미접속')+'</span>')+
       (gs.length?'<span class="chip warn">지급됨 '+esc(gs.map(g=>itemsText(g.items)).join(' / '))+'</span>':'')+'</div>';
     if(sub)h+='<div class="sub-text">'+linkify(sub.text)+'</div>';
     if(claimed&&(sub||S.openGrant===key)){
@@ -633,10 +645,11 @@ function reviewPanel(p){
 
 function rosterView(){
   const list=roster();
-  let h='<div class="head"><div><h2>시민 관리</h2><p>학번을 등록하고, 재료를 나눠 주고, 가입 상태를 관리해요.</p></div></div>';
-  h+='<div class="card"><h3>학번 '+(list.length?'추가':'등록')+'</h3><p class="muted small">한 줄에 학번 하나씩, 또는 쉼표나 띄어쓰기로 구분해 붙여 넣으세요. 등록하면 영어 닉네임이 무작위로 정해져요. 이미 있는 학번은 건너뛰어요.</p>'+
-    '<div class="field"><label for="rost">학번 목록</label><textarea id="rost" data-draft="rost" placeholder="10101&#10;10102&#10;10103">'+esc(S.draft.rost||'')+'</textarea></div>'+
-    '<div><button class="btn primary" data-act="roster-add">시민 등록</button></div></div>';
+  let h='<div class="head"><div><h2>시민 관리</h2><p>반과 인원을 넣으면 닉네임과 접속 코드가 만들어져요. 학번과 이름은 저장하지 않아요.</p></div></div>';
+  h+='<div class="card"><h3>접속 코드 만들기</h3><div class="row"><div class="field" style="width:110px"><label for="cls">반</label><input type="text" id="cls" inputmode="numeric" placeholder="예: 3" data-draft="cls" value="'+esc(S.draft.cls||'')+'"></div>'+
+    '<div class="field" style="width:110px"><label for="num">인원</label><input type="text" id="num" inputmode="numeric" data-draft="num" value="'+esc(S.draft.num!=null?S.draft.num:'28')+'"></div>'+
+    '<button class="btn primary" data-act="roster-add" style="align-self:flex-end">만들기</button></div>'+
+    (list.length?'<p class="muted small">코드표를 인쇄해 잘라서 나눠 주세요. 누구에게 어떤 코드를 줬는지는 종이에 적어 선생님만 보관하세요.</p><div class="row">'+[...new Set(list.map(s=>parseInt(s.realNo,10)))].sort((a,b)=>a-b).map(c=>'<button class="btn sm" data-act="codes" data-cls="'+c+'">'+c+'반 코드표</button>').join('')+'</div>':'')+'</div>';
   if(!list.length)return h;
   h+='<div class="row"><button class="btn sm" data-act="export-citizens">시민 현황 엑셀(CSV)로 내보내기</button></div>';
   const sel=Object.keys(S.sel).filter(k=>S.sel[k]);
@@ -648,13 +661,13 @@ function rosterView(){
   h+='<div class="list">'+list.map(s=>{
     const w=wallet(s.no), claimed=!!s.claimed, l=landOf(s.no), key='pk:r:'+s.no;
     return '<div class="card"><div class="row"><input type="checkbox" id="c'+esc(s.no)+'" data-act="sel" data-no="'+esc(s.no)+'"'+(S.sel[s.no]?' checked':'')+' aria-label="'+esc(s.nick)+' 선택">'+
-      av(s.seed||s.nick,40,!l)+'<div class="grow"><b>'+esc(s.nick)+'</b> <span class="muted small">학번 '+esc(s.realNo)+' · 땅 '+((s.plot||0)+1)+'번</span><div class="row" style="gap:6px;margin-top:2px">'+
-      (claimed?'<span class="chip">가입함</span>':'<span class="chip gray">미가입</span>')+(l?'<span class="chip">땅 개척 · 건물 '+count(l.tiles)+'</span>':'<span class="chip gray">땅 없음</span>')+'</div></div></div>'+
+      av(s.seed||s.nick,40,!l)+'<div class="grow"><b>'+esc(s.nick)+'</b> <span class="muted small">코드 '+esc(s.realNo)+' · 땅 '+((s.plot||0)+1)+'번</span><div class="row" style="gap:6px;margin-top:2px">'+
+      (claimed?'<span class="chip">접속함</span>':'<span class="chip gray">미접속</span>')+(l?'<span class="chip">땅 개척 · 건물 '+count(l.tiles)+'</span>':'<span class="chip gray">땅 없음</span>')+'</div></div></div>'+
       '<div class="mats">'+MK.map(m=>'<span class="mat"><span class="sw" style="background:var(--m-'+m+')"></span>'+MATS[m]+' <b>'+w[m]+'</b></span>').join('')+'</div>'+
       '<div class="row"><button class="btn sm" data-act="open-grant" data-key="'+esc(key)+'">'+(S.openGrant===key?'지급창 닫기':'재료 지급')+'</button>'+
       (claimed&&!l?'<button class="btn sm" data-act="land-open" data-no="'+esc(s.no)+'">땅 열어 주기</button>':'')+
       '<button class="btn sm" data-act="reroll" data-no="'+esc(s.no)+'">닉네임 다시 뽑기</button>'+
-      (claimed?'<button class="btn sm" data-act="claim-reset" data-no="'+esc(s.no)+'">가입 초기화</button>':'')+
+      '<button class="btn sm" data-act="new-code" data-no="'+esc(s.no)+'">새 코드 발급</button>'+
       '<button class="btn sm danger" data-act="st-del" data-no="'+esc(s.no)+'">삭제</button></div>'+
       (S.openGrant===key?packHTML(key)+'<div class="row"><div class="grow"><input type="text" aria-label="한마디 메모" placeholder="사유 (선택)" data-draft="note:'+esc(key)+'" value="'+esc(S.draft['note:'+key]||'')+'"></div><button class="btn primary sm" data-act="grant" data-key="'+esc(key)+'" data-no="'+esc(s.no)+'" data-ref="">재료 지급</button></div>':'')+
       '</div>';
@@ -699,9 +712,14 @@ function modalHTML(){
     const l=landOf(m.no), tiles=(l&&tiles0(m.no))||{};
     const by={};for(const t of Object.values(tiles))by[t]=(by[t]||0)+1;
     return '<div class="modal" data-act="modal-bg"><div class="card" role="dialog" aria-modal="true" aria-label="'+esc(s.nick)+'의 땅">'+
-      '<div class="row">'+av(s.seed||s.nick,48,!l)+'<div class="grow"><h3>'+esc(s.nick)+'</h3><span class="muted small">'+(S.teacher?'학번 '+esc(s.realNo)+' · ':'')+'땅 '+((s.plot||0)+1)+'번</span></div><button class="btn sm" data-act="modal-close">닫기</button></div>'+
+      '<div class="row">'+av(s.seed||s.nick,48,!l)+'<div class="grow"><h3>'+esc(s.nick)+'</h3><span class="muted small">'+(S.teacher?'코드 '+esc(s.realNo)+' · ':'')+'땅 '+((s.plot||0)+1)+'번</span></div><button class="btn sm" data-act="modal-close">닫기</button></div>'+
       (l?'<div style="border-radius:8px;overflow:hidden">'+landSVG(tiles,s.nick+'의 땅')+'</div><div class="row">'+(Object.keys(by).length?Object.keys(by).map(k=>'<span class="chip">'+(BUILD[k]?BUILD[k].n:k)+' '+by[k]+'</span>').join(''):'<span class="muted small">아직 지은 건물이 없어요.</span>')+'</div>':'<p class="muted">이 시민은 아직 땅을 받지 못했어요.</p>')+
       (m.no===me()?'<div><button class="btn primary" data-act="tab" data-tab="land">내 땅 꾸미기</button></div>':'')+'</div></div>';
+  }
+  if(m.type==='codes'){
+    const url=location.origin+location.pathname;
+    return '<div class="modal codes" data-act="modal-bg"><div class="card" role="dialog" aria-modal="true" aria-label="접속 코드표"><div class="row noprint"><h3 class="grow">'+m.cls+'반 접속 코드표</h3><button class="btn primary sm" data-act="print">인쇄</button><button class="btn sm" data-act="modal-close">닫기</button></div><div class="slips">'+
+      roster().filter(s=>parseInt(s.realNo,10)===m.cls).map(s=>'<div class="slip"><small>eReverse · '+esc(url)+'</small><b>'+esc(s.nick)+'</b><code>'+esc(s.realNo)+'</code><small>이 코드는 나만 알고 있어요.</small></div>').join('')+'</div></div></div>';
   }
   if(m.type==='login'){
     return '<div class="modal" data-act="modal-bg"><div class="card" role="dialog" aria-modal="true" aria-label="로그인">'+
@@ -721,14 +739,14 @@ function getLocal(){
   if(!localStore)localStore=EreverseLocal.create(()=>JSON.parse(localStorage.getItem(STORE_KEY)||'null'),db=>localStorage.setItem(STORE_KEY,JSON.stringify(db)),'teacher');
   return localStore;
 }
-function credBody(){const c=S.cred;if(!c)return {};return c.role==='teacher'?{tpw:c.tpw}:{no:c.no,pin:c.pin};}
+function credBody(){const c=S.cred;if(!c)return {};return c.role==='teacher'?{tpw:c.tpw}:c.code?{code:c.code}:{};}
 async function api(action,extra){
   const body=Object.assign({action:action},credBody(),extra||{});
   if(!SHEET_URL)return EreverseCore.handle(getLocal(),body);
   const r=await fetch(SHEET_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)});
   return await r.json();
 }
-const ERR={badtpw:'선생님 비밀번호가 맞지 않아요.',setup:'선생님 비밀번호가 아직 정해지지 않았어요. Apps Script 위쪽의 TEACHER_PW를 정해 주세요.',nostudent:'명단에 없는 학번이에요. 학번을 다시 확인하세요.',pinformat:'비밀번호는 숫자 4자리로 정해 주세요.',claimed:'이미 등록된 학번이에요. 비밀번호가 다르거나 다른 사람이 먼저 등록했어요. 본인이 맞다면 선생님께 초기화를 부탁하세요.',badpin:'비밀번호가 맞지 않아요.',unclaimed:'아직 등록하지 않은 학번이에요.',needteacher:'선생님만 할 수 있어요.',needstudent:'학생으로 로그인해야 해요.',nopost:'이 과제를 찾을 수 없어요.',empty:'내용을 입력하세요.',toolong:'너무 길어요. 줄여서 다시 제출하세요.',noland:'아직 땅이 없어요.',lack:'재료가 부족해요.',badtiles:'땅 정보가 올바르지 않아요.',badspot:'집을 지을 수 없는 곳이에요. 대륙 안쪽의 평평한 땅을 골라 주세요.',spotTaken:'다른 친구의 집과 너무 가까워요. 조금 떨어진 곳을 골라 주세요.',badid:'학번에는 숫자와 영문자만 쓸 수 있어요.',server:'서버에서 문제가 생겼어요. 잠시 뒤에 다시 해 보세요.',bad:'요청이 올바르지 않아요.',action:'알 수 없는 요청이에요.',closed:'지금은 마감된 선택판이에요.',baditem:'고를 수 없는 벽이에요.',needsub:'과제를 먼저 제출해야 고를 수 있어요.',full:'방금 다 찼어요. 다른 벽을 골라 주세요.',notowned:'아직 받지 않은 벽이에요.'};
+const ERR={badtpw:'선생님 비밀번호가 맞지 않아요.',setup:'선생님 비밀번호가 아직 정해지지 않았어요. Apps Script 위쪽의 TEACHER_PW를 정해 주세요.',nostudent:'명단에 없는 학번이에요. 학번을 다시 확인하세요.',pinformat:'비밀번호는 숫자 4자리로 정해 주세요.',claimed:'이미 등록된 학번이에요. 비밀번호가 다르거나 다른 사람이 먼저 등록했어요. 본인이 맞다면 선생님께 초기화를 부탁하세요.',badpin:'비밀번호가 맞지 않아요.',unclaimed:'아직 등록하지 않은 학번이에요.',needteacher:'선생님만 할 수 있어요.',needstudent:'학생으로 로그인해야 해요.',nopost:'이 과제를 찾을 수 없어요.',empty:'내용을 입력하세요.',toolong:'너무 길어요. 줄여서 다시 제출하세요.',noland:'아직 땅이 없어요.',lack:'재료가 부족해요.',badtiles:'땅 정보가 올바르지 않아요.',badspot:'집을 지을 수 없는 곳이에요. 대륙 안쪽의 평평한 땅을 골라 주세요.',spotTaken:'다른 친구의 집과 너무 가까워요. 조금 떨어진 곳을 골라 주세요.',badid:'학번에는 숫자와 영문자만 쓸 수 있어요.',server:'서버에서 문제가 생겼어요. 잠시 뒤에 다시 해 보세요.',bad:'요청이 올바르지 않아요.',action:'알 수 없는 요청이에요.',badcode:'접속 코드가 맞지 않아요. 다시 확인하세요.',badclass:'반은 1~20, 인원은 1~40명으로 입력하세요.',closed:'지금은 마감된 선택판이에요.',baditem:'고를 수 없는 벽이에요.',needsub:'과제를 먼저 제출해야 고를 수 있어요.',full:'방금 다 찼어요. 다른 벽을 골라 주세요.',notowned:'아직 받지 않은 벽이에요.'};
 const msg=code=>ERR[code]||'문제가 생겼어요. 다시 시도해 주세요.';
 function saveCred(){try{if(S.cred)localStorage.setItem(CRED_KEY,JSON.stringify(S.cred));else localStorage.removeItem(CRED_KEY);}catch(e){}}
 function loadCred(){try{return JSON.parse(localStorage.getItem(CRED_KEY)||'null');}catch(e){return null;}}
@@ -753,7 +771,7 @@ async function call(action,extra){
   try{res=await api(action,extra);}catch(e){throw new Error('네트워크 연결을 확인하세요.');}
   if(!res||!res.ok){
     const code=res&&res.error;
-    if(S.cred&&(code==='badpin'||code==='badtpw'||code==='unclaimed'||code==='nostudent'))logout(true);
+    if(S.cred&&(code==='badcode'||code==='badtpw'))logout(true);
     throw Object.assign(new Error(msg(code)),{code:code});
   }
   applyState(res);
@@ -762,19 +780,19 @@ async function call(action,extra){
 async function refresh(force){
   try{
     const res=await api('state',force?{}:{v:S.v});
-    if(!res.ok){if(S.cred&&['badpin','badtpw','unclaimed','nostudent'].includes(res.error))logout(true);return;}
+    if(!res.ok){if(S.cred&&['badcode','badtpw'].includes(res.error))logout(true);return;}
     applyState(res);schedule();
   }catch(e){S.offline=true;if(!S.loaded.data)S.timeout=true;schedule();}
 }
 async function loginStudent(){
-  const no=(S.draft.reg||'').trim(), pin=(S.draft.regpin||'').trim();
-  if(!no||!pin)return toast('학번과 비밀번호를 입력하세요.');
+  const code=(S.draft.code||'').trim();
+  if(!code)return toast('접속 코드를 입력하세요.');
   const keep=S.cred;S.cred=null;
   let res;
-  try{res=await api('register',{no:no,pin:pin});}catch(e){S.cred=keep;throw new Error('네트워크 연결을 확인하세요.');}
+  try{res=await api('login',{code:code});}catch(e){S.cred=keep;throw new Error('네트워크 연결을 확인하세요.');}
   if(!res.ok){S.cred=keep;throw new Error(msg(res.error));}
-  S.cred={role:'student',no:no,pin:pin};saveCred();S.v=null;S.landSeen=null;
-  applyState(res);S.draft.reg='';S.draft.regpin='';S.modal=null;
+  S.cred={role:'student',code:code};saveCred();S.v=null;S.landSeen=null;
+  applyState(res);S.draft.code='';S.modal=null;
   toast('환영해요, '+S.students[res.me].nick+'!');
 }
 async function loginTeacher(){
@@ -833,11 +851,11 @@ async function grantBulk(who){
   toast(ids.length+'명에게 재료를 지급했어요.');
 }
 async function addRoster(){
-  const ids=(S.draft.rost||'').split(/[\s,;]+/).map(x=>x.trim()).filter(Boolean);
-  if(!ids.length)return toast('학번을 입력하세요.');
-  const r=await call('addStudents',{ids:ids});
-  S.draft.rost='';
-  toast(r.added+'명을 등록했어요.');
+  const cls=Number(S.draft.cls), num=Number(S.draft.num!=null?S.draft.num:28);
+  if(!cls)return toast('반을 입력하세요.');
+  const r=await call('addStudents',{cls:cls,count:num});
+  S.draft.cls='';
+  toast(r.added+'명의 닉네임과 접속 코드를 만들었어요.');
 }
 /* 엑셀(CSV) 내보내기: UTF-8 BOM을 붙여 엑셀에서 한글이 깨지지 않게 한다 */
 function csv(rows){
@@ -854,7 +872,7 @@ function saveCSV(name,rows){
 }
 function exportPost(id){
   const p=S.posts.find(x=>x.id===id);if(!p)return;
-  const rows=[['학번','닉네임','가입','제출','제출시각','답안','지급 재료','피드백']];
+  const rows=[['접속 코드','닉네임','가입','제출','제출시각','답안','지급 재료','피드백']];
   for(const s of roster()){
     const sub=subOf(s.no,id), gs=grantsFor(s.no,id);
     rows.push([s.realNo,s.nick,s.claimed?'O':'X',sub?'O':'X',sub?new Date(sub.updatedAt||sub.at).toLocaleString('ko-KR'):'',sub?sub.text:'',gs.map(g=>itemsText(g.items)).filter(Boolean).join(' / '),gs.map(g=>g.note).filter(Boolean).join(' / ')]);
@@ -862,7 +880,7 @@ function exportPost(id){
   saveCSV('ereverse_'+p.title.replace(/[^\w가-힣]+/g,'_').slice(0,30)+'.csv',rows);
 }
 function exportCitizens(){
-  const rows=[['학번','닉네임','땅 번호','가입','땅 개척','건물 수','목재','벽돌','유리','돌','받은 재료 합계 (목재/벽돌/유리/돌)']];
+  const rows=[['접속 코드','닉네임','땅 번호','가입','땅 개척','건물 수','목재','벽돌','유리','돌','받은 재료 합계 (목재/벽돌/유리/돌)']];
   for(const s of roster()){
     const w=wallet(s.no), l=landOf(s.no), tot={wood:0,brick:0,glass:0,stone:0};
     for(const g of S.grants)if(g.no===s.no)for(const k of MK)tot[k]+=(g.items&&g.items[k])||0;
@@ -1033,7 +1051,7 @@ $app.addEventListener('click',e=>{
     case 'gift':guard(async()=>{const ids=roster().filter(s=>S.sel[s.no]).map(s=>s.no);if(!ids.length)return;await call('gift',{ids:ids,item:S.draft.giftItem||'gold',note:S.draft.giftNote||''});S.sel={};S.draft.giftNote='';toast(ids.length+'명에게 보냈어요.');});break;
     case 'see-home':S.tab='explore';S.wantHome=true;render(true);window.scrollTo(0,0);break;
     case 'sim-teacher':guard(()=>simAs({role:'teacher',tpw:SIMPW}));break;
-    case 'sim-student':guard(()=>simAs({role:'student',no:simId(0),pin:'1111'}));break;
+    case 'sim-student':guard(()=>simAs({role:'student',code:simCodes()[0]}));break;
     case 'sim-fill':guard(async()=>{simFill();await refresh(true);});break;
     case 'sim-reset':if(confirm('시험 교실을 처음 상태로 되돌릴까요?')){localStorage.removeItem(STORE_KEY);localStorage.removeItem(CRED_KEY);location.reload();}break;
     case 'full':if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen().catch(()=>toast('이 기기에서는 전체화면을 켤 수 없어요.'));break;
@@ -1062,7 +1080,9 @@ $app.addEventListener('click',e=>{
     case 'open-grant':S.openGrant=S.openGrant===d.key?null:d.key;render(true);break;
     case 'roster-add':guard(addRoster);break;
     case 'reroll':guard(()=>call('reroll',{id:d.no}));break;
-    case 'claim-reset':if(confirm('이 학생의 비밀번호를 초기화할까요? 학생이 다시 정하게 돼요.'))guard(async()=>{await call('resetPin',{id:d.no});toast('초기화했어요.');});break;
+    case 'new-code':if(confirm('새 코드를 발급할까요? 예전 코드로는 들어올 수 없게 돼요. 집과 제출물은 그대로예요.'))guard(async()=>{await call('newCode',{id:d.no});toast('새 코드를 발급했어요.');});break;
+    case 'codes':S.modal={type:'codes',cls:Number(d.cls)};render(true);break;
+    case 'print':window.print();break;
     case 'st-del':if(confirm('이 시민을 지울까요? 제출물, 재료, 땅이 모두 사라져요.'))guard(()=>call('delStudent',{id:d.no}));break;
     case 'land-open':guard(()=>call('openLand',{id:d.no}));break;
     case 'tool':S.tool=S.tool===d.tool?null:d.tool;render(true);break;
