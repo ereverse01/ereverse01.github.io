@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>지문 어휘 체크</title>
+<style>
+:root{--bg:#f3f6f4;--card:#fff;--ink:#1c2a25;--mut:#5f6f68;--line:#d9e2dd;--acc:#1f7a5a;--on:#fff;--soft:#e4f1eb;--bad:#b83a32;--badbg:#fbe9e7;--warn:#8a5a00;--warnbg:#fdf1d6;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#141917;--card:#1d2421;--ink:#e6ece9;--mut:#9aaaa3;--line:#33403a;--acc:#6cc9a4;--on:#0d1f18;--soft:#24372f;--bad:#f0897f;--badbg:#3b2321;--warn:#ecc069;--warnbg:#3a2f18}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Pretendard","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;word-break:keep-all;overflow-wrap:break-word}
+header{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap;max-width:860px;margin:0 auto;padding:14px 16px 0}
+header b{margin-right:auto}header a{color:var(--mut)}header b a{color:var(--ink);text-decoration:none}
+main{max-width:860px;margin:0 auto;padding:14px 16px 60px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:14px}
+h1{font-size:1.3rem;margin:0 0 6px}h2{font-size:1.05rem;margin:0 0 8px}p{margin:6px 0}
+.mut{color:var(--mut);font-size:.9rem}.err{color:var(--bad)}
+label{display:block;font-weight:600;margin:12px 0 4px}
+input[type=text],input[type=password],input[type=number],select,textarea{width:100%;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:9px 11px}
+textarea{min-height:180px;resize:vertical}
+button,.btn{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 15px;min-height:44px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+button:hover,.btn:hover{border-color:var(--acc)}button:disabled{opacity:.5;cursor:default}
+.pri{background:var(--acc);color:var(--on);border-color:var(--acc);font-weight:700}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}.grow{flex:1;min-width:130px}
+.list{list-style:none;margin:0;padding:0}.list li{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--line)}.list li:first-child{border:0}
+.bar{height:8px;border-radius:9px;background:var(--line);overflow:hidden;margin:8px 0 0}.bar i{display:block;height:100%;background:var(--acc)}
+.quiz{max-width:560px;margin:0 auto}.ko{font-size:clamp(1.5rem,6vw,2.1rem);font-weight:800;text-align:center;line-height:1.35;margin:26px 0}
+.opt{width:100%;justify-content:flex-start;gap:12px;font-size:1.2rem;min-height:58px;margin-top:10px;text-align:left}
+.opt span{color:var(--mut);font-size:.9rem;min-width:1em}
+.opt.sel{border-color:var(--acc);background:var(--soft)}.opt.ok{border-color:var(--acc);background:var(--soft);font-weight:700}.opt.no{border-color:var(--bad);background:var(--badbg)}
+.opt:disabled{opacity:1}.idk{width:100%;margin-top:16px;color:var(--mut)}
+.tag{font-size:.8rem;border-radius:6px;padding:1px 8px;white-space:nowrap;background:var(--soft);color:var(--acc)}.tag.unk{background:var(--badbg);color:var(--bad)}.tag.guess{background:var(--warnbg);color:var(--warn)}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:8px 6px;border-top:1px solid var(--line);vertical-align:top}th{font-size:.85rem;color:var(--mut);white-space:nowrap}
+.en{font-weight:700;font-size:1.05rem}.num{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}.num div{flex:1;min-width:90px;background:var(--bg);border-radius:10px;padding:10px 12px}.num b{display:block;font-size:1.5rem}
+.pass{white-space:pre-wrap;font:1.1rem/1.9 Georgia,serif;word-break:normal}mark{background:var(--warnbg);color:inherit;border-radius:4px;padding:0 2px}
+.words td{padding:5px 4px;vertical-align:middle}.words input[type=checkbox]{width:22px;height:22px}.words input[type=text]{min-width:105px;padding:7px 9px}.words .blank{border-color:var(--bad)}
+summary{cursor:pointer;font-weight:600;padding:6px 0}.link{background:var(--bg);border-radius:9px;padding:10px;font-size:.85rem;word-break:break-all;margin-top:10px}
+.pr{display:none}
+@media print{:root{--bg:#fff;--card:#fff;--ink:#000;--mut:#444;--line:#bbb}header,.no-print,button,.btn{display:none!important}.pr{display:block}.card{border:0;padding:0}main{padding:0;max-width:none}tr{break-inside:avoid}}
+</style>
+</head>
+<body>
+<header class="no-print"><b><a href="#">지문 어휘 체크</a></b><a href="#book">내 단어장</a><a href="#teacher">선생님</a></header>
+<main id="app"></main>
+<script src="dict.js"></script>
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

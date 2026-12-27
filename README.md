@@ -5,6 +5,7 @@
 | 폴더 | 앱 |
 |---|---|
 | class/my-vocab | 내 맘대로 단어장 (word-puzzle: 낱말 조각 공방) |
+| class/vocab-check | 지문 어휘 체크 (지문으로 어휘 문제 자동 출제, 모르는 단어로 단어장 자동 만들기) |
 | class/preposition-room | Preposition Room |
 | class/finding-what-defines-us | Finding What Defines Us |
 | class/infographic-presentation | Infographic Presentation |

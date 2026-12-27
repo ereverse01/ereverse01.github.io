@@ -10,6 +10,7 @@
 |---|---|---|
 | 단어장, 내 맘대로 단어장 | `class/my-vocab/` | index.html, apps-script/ |
 | 낱말 조각 공방, 낱말 퍼즐, 단어 퍼즐 | `class/my-vocab/word-puzzle/` | index.html, app.js, app.css |
+| 지문 어휘 체크, 어휘 체크, 어휘 앱, 어휘 진단 | `class/vocab-check/` | index.html, app.js(화면. 맨 위 `API_URL`에 Apps Script 주소), core.js(출제·판정 계산), dict.js(사전), apps-script.gs. core.js를 고치면 `node test.js`로 시험. 1단계에서는 맞았는지 알려 주지 않는 것이 규칙(찍은 단어를 가려내려고). `my-vocab`(학생이 직접 단어를 고르는 단어장)과 다른 앱 |
 | 전치사, Preposition Room | `class/preposition-room/` | index.html, gas/ |
 | Finding What Defines Us, 정체성 수업 | `class/finding-what-defines-us/` | index.html, 선생님용.html |
 | 인포그래픽, 인포그래픽 수행평가, 인포그래픽 발표 | `class/infographic-presentation/` | index.html, google-apps-script.gs |

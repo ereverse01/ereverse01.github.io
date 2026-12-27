@@ -1,0 +1,434 @@
+// 선생님이 배포한 Apps Script 웹 앱 주소 (apps-script.gs). 비어 있으면 이 기기에만 저장된다.
+const API_URL = '';
+
+const C = Core, app = document.getElementById('app');
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const $ = (s) => app.querySelector(s);
+const on = (s, f, ev = 'click') => { const e = $(s); if (e) e.addEventListener(ev, f); };
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem('vchk.' + k)) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('vchk.' + k, JSON.stringify(v)); return true; } catch { return false; } },
+};
+const LABEL = { known: '확실히 앎', guess: '찍은 것 같음', unk: '몰랐음' };
+
+// ---------- 서버 ----------
+async function send(body) {
+  let j;
+  try { j = await (await fetch(API_URL, { method: 'POST', body: JSON.stringify(body) })).json(); } // text/plain이라 CORS 문제가 없다
+  catch { throw new Error('인터넷 연결을 확인해 주세요.'); }
+  if (!j.ok) throw new Error(j.error || '저장하지 못했어요.');
+  return j;
+}
+async function loadSets() {
+  if (!API_URL) return store.get('sets', []);
+  try {
+    const j = await (await fetch(API_URL, { cache: 'no-store' })).json();
+    if (!j.ok) throw new Error(j.error);
+    store.set('cache', j.sets); return j.sets;
+  } catch (e) { const c = store.get('cache'); if (c) return c; throw new Error('지문 목록을 불러오지 못했어요. 인터넷을 확인하고 새로고침해 주세요.'); }
+}
+
+// ---------- 학생 ----------
+let me = store.get('me', null);
+const recKey = (u) => `rec.${u.sid}|${u.name}`;
+const recs = () => store.get(recKey(me), {});
+function saveRec(rec) { const all = recs(); all[rec.set] = rec; if (!store.set(recKey(me), all)) alert('이 기기에 기록을 저장하지 못했어요. 저장 공간이나 비공개 창인지 확인해 주세요.'); }
+
+let sending = Promise.resolve();
+// 기록 보내기. 실패하면 dirty로 남아 다음에 다시 보낸다
+function sync(rec) {
+  if (!API_URL) return Promise.resolve(true);
+  const u = me, copy = JSON.parse(JSON.stringify(rec)); delete copy.dirty;
+  return (sending = sending.then(async () => {
+    try {
+      await send({ action: 'record', sid: u.sid, name: u.name, rec: copy });
+      const all = store.get(recKey(u), {}), r = all[rec.set];
+      if (r && r.run === copy.run && r.n === copy.n && r.phase === copy.phase) { delete r.dirty; delete rec.dirty; store.set(recKey(u), all); }
+      return true;
+    } catch { return false; }
+  }));
+}
+// 다른 기기에서 한 기록을 합치고, 못 보낸 기록을 다시 보낸다
+async function pull() {
+  if (!API_URL || !me) return;
+  try {
+    const u = me, j = await send({ action: 'mine', sid: u.sid, name: u.name }), all = store.get(recKey(u), {});
+    j.recs.forEach((r) => { all[r.set] = C.newer(all[r.set], r); });
+    store.set(recKey(u), all);
+  } catch { /* 이 기기 기록으로 계속 */ }
+  Object.values(recs()).filter((r) => r.dirty).forEach(sync);
+}
+
+function login(then) {
+  app.innerHTML = `<form class="card quiz"><h1>학번과 이름을 적어 주세요</h1><p class="mut">내 단어장을 만들고 이어서 하는 데 써요. 늘 똑같이 적어야 해요.</p>
+    <label for="sid">학번</label><input type="text" id="sid" inputmode="numeric" maxlength="20" autocomplete="off" required placeholder="예: 20315">
+    <label for="nm">이름</label><input type="text" id="nm" maxlength="30" autocomplete="off" required>
+    <div class="row"><button class="pri grow">시작하기</button></div></form>`;
+  on('form', async (e) => {
+    e.preventDefault();
+    const sid = $('#sid').value.replace(/[\s|]/g, ''), name = $('#nm').value.replace(/[\s|]/g, '');
+    if (!sid || !name) return;
+    me = { sid, name }; store.set('me', me);
+    app.innerHTML = '<p class="mut">기록을 불러오는 중…</p>';
+    await pull(); then();
+  }, 'submit');
+}
+
+async function home(tk) {
+  if (!me) return login(route);
+  app.innerHTML = '<p class="mut">지문을 불러오는 중…</p>';
+  let sets;
+  try { [sets] = await Promise.all([loadSets(), pull()]); } catch (e) { if (tk === token) app.innerHTML = `<div class="card err">${esc(e.message)}</div>`; return; }
+  if (tk !== token) return;
+  const all = recs(), n = Object.values(all).flatMap(C.book).filter((x) => !x.m).length;
+  app.innerHTML = `<div class="card"><h1>${esc(me.name)}</h1><p class="mut">학번 ${esc(me.sid)}</p>
+    <div class="row"><a class="btn" href="#book">내 단어장${n ? ` (외울 단어 ${n}개)` : ''}</a><button id="out">다른 학생으로 바꾸기</button></div></div>
+    <div class="card"><h2>지문 고르기</h2><ul class="list">${sets.map((s) => {
+      const r = all[s.id], st = !r ? '' : r.phase === 'done' ? '<span class="tag">끝냄</span>' : '<span class="tag guess">하던 중</span>';
+      return `<li><span class="grow">${esc(s.title)} <span class="mut">단어 ${s.words.length}개</span></span>${st}<a class="btn ${r ? '' : 'pri'}" href="#s=${encodeURIComponent(s.id)}">${!r ? '시작' : r.phase === 'done' ? '결과 보기' : '이어 하기'}</a></li>`;
+    }).join('') || '<li class="mut">아직 올라온 지문이 없어요.</li>'}</ul></div>`;
+  on('#out', () => { me = null; store.set('me', null); route(); });
+}
+
+async function openSet(get, tk) {
+  if (!me) return login(route);
+  app.innerHTML = '<p class="mut">불러오는 중…</p>';
+  let set;
+  try { set = await get(); if (!set) throw new Error('지문을 찾지 못했어요. 선생님께 링크를 확인해 주세요.'); await pull(); }
+  catch (e) { if (tk === token) app.innerHTML = `<div class="card err">${esc(e.message)}</div>`; return; }
+  if (tk !== token) return;
+  const old = recs()[set.id], rec = old ? C.sync(old, set) : C.newRec(set);
+  saveRec(rec);
+  if (rec.phase === 'done') return result(set, rec);
+  if (rec.n) return quiz(set, rec);
+  app.innerHTML = `<div class="card quiz"><h1>${esc(set.title)}</h1><p>한국어 뜻을 보고 알맞은 영어 단어를 고르세요. 단어 ${set.words.length}개가 보기를 바꿔 가며 여러 번 나와요.</p>
+    <p><b>모르면 찍지 말고 [모르겠어요]를 누르세요.</b> 점수를 매기는 게 아니라, 내가 모르는 단어를 찾아 단어장을 만드는 거예요.</p>
+    <p class="mut">처음에는 맞았는지 알려 주지 않아요.</p><div class="row"><button class="pri grow" id="go">시작하기</button></div></div>`;
+  on('#go', () => quiz(set, rec)); $('#go').focus();
+}
+
+let keys = null;
+document.addEventListener('keydown', (e) => { if (keys && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) keys(e); });
+
+function quiz(set, rec) {
+  const tk = token;
+  const step = () => {
+    if (tk !== token) return;
+    const q = C.next(rec, set);
+    if (!q) {
+      const was = rec.phase; C.advance(rec, set); rec.dirty = 1; saveRec(rec);
+      if (was === 'diag' && rec.phase === 'learn') { sync(rec); return result(set, rec); }
+      return result(set, rec);
+    }
+    const diag = rec.phase === 'diag', pct = Math.round(C.progress(rec, set) * 100), r = rec.words[q.w];
+    app.innerHTML = `<div class="quiz"><div class="mut">${diag ? '1단계 · 아는 단어인지 확인' : '2단계 · 모르는 단어 연습'} <span style="float:right">${pct}%</span></div><div class="bar"><i style="width:${pct}%"></i></div>
+      <div class="ko">${esc(q.k)}</div><div>${q.opts.map((o, i) => `<button class="opt" data-i="${i}"><span>${i + 1}</span>${esc(o)}</button>`).join('')}</div>
+      <button class="idk">모르겠어요</button><div id="fb" aria-live="polite"></div></div>`;
+    const btns = [...app.querySelectorAll('.opt')];
+    let locked = false;
+    const pick = (i) => {
+      if (locked) return; locked = true;
+      const choice = i < 0 ? null : q.opts[i], ok = C.answer(rec, q, choice);
+      rec.dirty = 1; saveRec(rec);
+      if (rec.n % 15 === 0) sync(rec);
+      btns.forEach((b) => { b.disabled = true; }); $('.idk').disabled = true;
+      if (diag) { if (i >= 0) btns[i].classList.add('sel'); setTimeout(step, 260); return; } // 맞았는지 알려 주면 다음 동형문제가 의미 없어진다
+      btns[q.opts.indexOf(q.w)].classList.add('ok');
+      if (ok) { $('#fb').innerHTML = `<p style="text-align:center">맞았어요${r.c ? (r.m ? ' · 외운 단어가 됐어요' : ` · 연속 ${r.q}/${C.GOAL}`) : ''}</p>`; setTimeout(step, 750); return; }
+      if (i >= 0) btns[i].classList.add('no');
+      $('.idk').remove();
+      $('#fb').innerHTML = `<div class="card" style="margin-top:14px"><span class="en">${esc(q.w)}</span> ${esc(q.k)}${q.s ? `<p class="mut">${esc(q.s)}</p>` : ''}<div class="row"><button class="pri grow" id="nx">다음</button></div></div>`;
+      on('#nx', step); $('#nx').focus(); $('#nx').scrollIntoView({ block: 'nearest' });
+    };
+    btns.forEach((b, i) => b.addEventListener('click', () => pick(i)));
+    on('.idk', () => pick(-1));
+    keys = (e) => { const i = '1234'.indexOf(e.key); if (e.key === '0') pick(-1); else if (e.key.length === 1 && i >= 0 && i < btns.length) pick(i); };
+  };
+  step();
+}
+
+const say = (w) => `<button data-say="${esc(w)}" class="no-print" aria-label="${esc(w)} 발음 듣기" style="padding:2px 10px;margin-top:4px;font-size:.85rem;font-weight:400;white-space:nowrap">듣기</button>`;
+app.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-say]'); if (!b || !window.speechSynthesis) return;
+  const u = new SpeechSynthesisUtterance(b.dataset.say); u.lang = 'en-US'; u.rate = 0.9; speechSynthesis.cancel(); speechSynthesis.speak(u);
+});
+const marks = (h) => [...h].map((c) => ({ O: '○', X: '✕', '?': '?' }[c])).join(' ');
+const bookTable = (list) => `<div class="scroll"><table><thead><tr><th>영어</th><th>뜻</th><th>상태</th></tr></thead><tbody>${list.map((x) => `<tr><td class="en">${esc(x.w)}<div>${say(x.w)}</div></td><td>${esc(x.k)}${x.s ? `<div class="mut">${esc(x.s)}</div>` : ''}</td>
+  <td><span class="tag ${x.c}">${LABEL[x.c]}</span>${x.m ? ' <span class="tag">외움</span>' : ''}<div class="mut">확인 ${marks(x.d) || '-'}${x.p ? `<br>연습 ${marks(x.p)}` : ''}</div></td></tr>`).join('')}</tbody></table></div>`;
+
+function passageHtml(set, words) {
+  const ws = new Set(words);
+  return esc(set.text).replace(/&[^;\s]+;|[A-Za-z]+/g, (m) => (m[0] !== '&' && ws.has(C.lemma(m)) ? `<mark>${m}</mark>` : m));
+}
+
+function result(set, rec) {
+  keys = null;
+  const v = { known: 0, guess: 0, unk: 0 };
+  set.words.forEach((x) => { const k = C.verdict(rec, rec.words[x.w]); if (k) v[k]++; });
+  const bk = C.book(rec), left = bk.filter((x) => !x.m).length;
+  app.innerHTML = `<div class="card"><h1>${esc(set.title)}</h1><div class="num"><div><b>${v.known}</b>확실히 앎</div><div><b>${v.guess}</b>찍은 것 같음</div><div><b>${v.unk}</b>몰랐음</div></div>
+    ${left ? `<p>모르는 단어 ${left}개를 단어장에 넣었어요. 아래에서 뜻을 보고, 연습으로 ${C.GOAL}번 연속 맞히면 외운 단어가 돼요.</p>` : bk.length ? '<p>단어장에 들어간 단어를 모두 외웠어요.</p>' : '<p>모든 단어를 확실히 알고 있어요. 이제 지문을 읽어 보세요.</p>'}
+    <div class="row">${left ? '<button class="pri" id="go">모르는 단어 연습하기</button>' : ''}<button id="again">처음부터 다시 확인</button><a class="btn" href="#book">내 단어장</a><a class="btn" href="#">지문 목록</a></div>
+    <p class="mut" id="sent"></p></div>
+    ${bk.length ? `<div class="card"><h2>이 지문의 내 단어장 (${bk.length})</h2>${bookTable(bk)}</div>` : ''}
+    <div class="card"><details ${left ? '' : 'open'}><summary>지문 읽기</summary><p class="pass">${passageHtml(set, bk.map((x) => x.w))}</p></details></div>`;
+  scrollTo(0, 0);
+  on('#go', () => { rec.phase = 'learn'; saveRec(rec); quiz(set, rec); });
+  on('#again', () => { C.restart(rec, set); rec.dirty = 1; saveRec(rec); quiz(set, rec); });
+  if (API_URL) {
+    const el = $('#sent'); el.textContent = '선생님께 기록을 보내는 중…';
+    (rec.dirty ? sync(rec) : Promise.resolve(true)).then((ok) => {
+      el.textContent = ok ? '선생님께 기록을 보냈어요.' : '기록을 아직 보내지 못했어요. 이 기기에 저장해 뒀고, 다음에 열면 다시 보내요.';
+    });
+  }
+}
+
+function bookPage() {
+  if (!me) return login(route);
+  const show = () => {
+    const all = Object.values(recs()).map((r) => ({ title: r.title, list: C.book(r) })).filter((x) => x.list.length);
+    app.innerHTML = `<div class="card"><h1>${esc(me.name)}의 단어장</h1><p class="mut">모르는 단어로 확인된 단어가 자동으로 모여요.</p>
+      <div class="row no-print"><button id="pr">인쇄 · PDF 저장</button><label style="margin:0;font-weight:400"><input type="checkbox" id="hide"> 외운 단어 숨기기</label></div></div><div id="bk"></div>`;
+    const draw = () => {
+      const hide = $('#hide').checked;
+      $('#bk').innerHTML = all.map((x) => ({ ...x, list: hide ? x.list.filter((y) => !y.m) : x.list })).filter((x) => x.list.length)
+        .map((x) => `<div class="card"><h2>${esc(x.title)} (${x.list.length})</h2>${bookTable(x.list)}</div>`).join('') || '<div class="card mut">단어가 없어요. 지문을 골라 어휘를 확인해 보세요.</div>';
+    };
+    draw(); on('#hide', draw, 'change'); on('#pr', () => print());
+  };
+  show();
+  const tk = token; pull().then(() => { if (tk === token && API_URL && !$('#hide').checked) show(); });
+}
+
+// ---------- 링크에 지문 담기 (#p=) ----------
+async function pack(obj) {
+  const b = new Uint8Array(await new Response(new Blob([JSON.stringify(obj)]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());
+  let s = ''; b.forEach((c) => { s += String.fromCharCode(c); });
+  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+async function unpack(str) {
+  try {
+    const b = Uint8Array.from(atob(str.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+    const o = JSON.parse(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text());
+    return Array.isArray(o.words) && o.words.length ? o : null;
+  } catch { throw new Error('링크가 잘렸거나 잘못됐어요. 링크 전체를 다시 받아 주세요.'); }
+}
+
+// ---------- 뜻 채우기 ----------
+// 기본 사전에 없는 단어: MyMemory 무료 번역 (키 필요 없음)
+async function translate(w) {
+  const c = store.get('ext', {}); if (c[w]) return c[w];
+  try {
+    const j = await (await fetch('https://api.mymemory.translated.net/get?langpair=en|ko&q=' + encodeURIComponent(w), { signal: AbortSignal.timeout(10000) })).json();
+    const t = ((j.responseData && j.responseData.translatedText) || '').trim().replace(/[.。]$/, '');
+    if (Number(j.responseStatus) !== 200 || !t || /[A-Za-z]{3,}/.test(t) || t.length > 40) return '';
+    c[w] = t; store.set('ext', c); return t;
+  } catch { return ''; }
+}
+const GEM = 'https://generativelanguage.googleapis.com/v1beta/';
+// 지문 문맥에 맞는 뜻과 단어 고르기: Gemini. 키는 이 기기에만 저장
+async function gemini(key, text, n) {
+  const headers = { 'x-goog-api-key': key, 'Content-Type': 'application/json' };
+  const fail = async (r) => {
+    const m = (await r.json().catch(() => ({}))).error?.message || '';
+    return new Error(/API key|API_KEY/i.test(m) || r.status === 401 || r.status === 403 ? 'API 키가 맞지 않아요. 다시 확인해 주세요.' : r.status === 429 ? '무료 사용량을 다 썼어요. 잠시 뒤 다시 해 주세요.' : r.status >= 500 ? 'Gemini가 붐벼요. 1~2분 뒤 다시 해 주세요.' : `Gemini 오류 (${r.status}) ${m.slice(0, 120)}`);
+  };
+  const get = async (url, opt) => { try { return await fetch(url, { headers, signal: AbortSignal.timeout(60000), ...opt }); } catch { throw new Error('Gemini에 연결하지 못했어요. 인터넷을 확인해 주세요.'); } };
+  const lr = await get(GEM + 'models?pageSize=1000'); if (!lr.ok) throw await fail(lr);
+  const models = ((await lr.json()).models || []).map((m) => m.name.replace('models/', '').match(/^gemini-(\d+(?:\.\d+)?)-flash$/)).filter(Boolean).sort((a, b) => b[1] - a[1]).slice(0, 3).map((m) => m[0]);
+  const str = { type: 'STRING' };
+  const body = JSON.stringify({
+    contents: [{ role: 'user', parts: [{ text: `한국 고등학생이 아래 영어 지문을 읽기 전에 확인할 핵심 어휘를 ${n}개 이내로 골라 줘. 독해에 중요하고 모를 만한 단어를 고르고, 아주 쉬운 단어와 고유명사는 빼 줘.\nform: 지문에 나온 형태 그대로(한 단어)\nword: 원형(동사원형, 단수형)\nmeaning: 이 지문의 문맥에 맞는 짧은 한국어 뜻 1~2개. word의 품사에 맞춰 쓰고, 영어나 설명은 넣지 마. 서로 뜻이 겹치는 단어는 구별되게 써 줘.\n\n[지문]\n${text}` }] }],
+    generationConfig: { responseMimeType: 'application/json', responseSchema: { type: 'ARRAY', items: { type: 'OBJECT', properties: { form: str, word: str, meaning: str }, required: ['form', 'word', 'meaning'] } } },
+  });
+  let err;
+  for (const m of models.length ? models : ['gemini-flash-latest']) {
+    const r = await get(`${GEM}models/${m}:generateContent`, { method: 'POST', body });
+    if (!r.ok) { err = await fail(r); if (r.status === 429 || r.status === 404 || r.status >= 500) continue; throw err; }
+    try { return JSON.parse((await r.json()).candidates[0].content.parts.filter((p) => p.text && !p.thought).map((p) => p.text).join('')); }
+    catch { err = new Error('AI 답을 읽지 못했어요. 다시 눌러 주세요.'); }
+  }
+  throw err;
+}
+
+// ---------- 선생님 ----------
+const pw = { get: () => { try { return sessionStorage.getItem('vchk.pw') || ''; } catch { return ''; } }, set: (v) => { try { sessionStorage.setItem('vchk.pw', v); } catch {} } };
+async function teacher(tk) {
+  const d = store.get('draft', null) || { id: '', title: '', text: '', words: [], rounds: 3, limit: 20 };
+  const keep = () => store.set('draft', d);
+  let sets = [];
+  app.innerHTML = `<div class="card"><h1>선생님 화면</h1>
+    ${API_URL ? '<label for="pw">교사 비밀번호</label><input type="password" id="pw" autocomplete="current-password" style="max-width:240px">' : '<p class="mut">구글 시트를 아직 연결하지 않아서 지문과 기록이 이 기기에만 저장돼요. 학생에게는 [학생 링크]로 나눠 줄 수 있지만, 학생 기록은 모이지 않아요.</p>'}
+    <div class="row"><button id="res">학생 기록 보기</button></div></div>
+    <div class="card"><h2>저장한 지문</h2><ul class="list" id="sets"><li class="mut">불러오는 중…</li></ul></div>
+    <div class="card"><h2 id="edt"></h2><label for="ti">제목</label><input type="text" id="ti" placeholder="예: 3과 본문 1">
+      <label for="tx">영어 지문</label><textarea id="tx" placeholder="지문을 붙여넣으세요."></textarea>
+      <div class="row"><span>단어 수</span><input type="number" id="lim" min="4" max="50" style="width:80px"><button class="pri" id="mk">문제 만들기</button><button id="ai">AI로 만들기 (문맥에 맞는 뜻)</button></div>
+      <details><summary class="mut">AI 키 (Gemini)</summary><p class="mut">Google AI Studio에서 받은 키를 넣으면 지문을 Gemini에 보내 단어와 뜻을 정해요. 키는 이 기기에만 저장돼요.</p><input type="password" id="key" autocomplete="off" aria-label="Gemini API 키"></details>
+      <p id="msg" role="status" class="mut"></p><div id="wl"></div></div>`;
+  const msg = (t, bad) => { const m = $('#msg'); if (m) { m.textContent = t; m.className = bad ? 'err' : 'mut'; } };
+  const P = $('#pw'); if (P) { P.value = pw.get(); P.oninput = () => pw.set(P.value); }
+  $('#key').value = store.get('gem', ''); $('#key').oninput = (e) => store.set('gem', e.target.value.trim());
+
+  const fill = () => {
+    $('#edt').textContent = d.id ? `고치는 중: ${d.title}` : '새 지문';
+    $('#ti').value = d.title; $('#tx').value = d.text; $('#lim').value = d.limit || 20; words();
+  };
+  const count = () => { const c = $('#cnt'); if (c) c.textContent = d.words.filter((x) => x.on).length; };
+  function words() {
+    $('#wl').innerHTML = !d.words.length ? '' : `<h2>출제할 단어 <span id="cnt"></span>개</h2><p class="mut">학생에게는 뜻만 보여요. 지문에 맞게 뜻을 고치고, 낼 단어만 체크하세요. 뜻이 빈 단어는 출제되지 않아요.</p>
+      <div class="scroll"><table class="words"><tbody>${d.words.map((x, i) => `<tr data-i="${i}"><td><input type="checkbox" ${x.on ? 'checked' : ''} aria-label="${esc(x.w)} 출제"></td><td><input type="text" data-k="w" value="${esc(x.w)}" aria-label="영어"></td><td style="width:60%"><input type="text" data-k="k" value="${esc(x.k)}" class="${x.k ? '' : 'blank'}" placeholder="뜻을 적어 주세요" aria-label="뜻"></td></tr>`).join('')}</tbody></table></div>
+      <div class="row"><button id="add">단어 추가</button></div>
+      <label for="rd">단어마다 동형문제 횟수 (1단계)</label><select id="rd">${[2, 3, 4].map((n) => `<option value="${n}" ${n === d.rounds ? 'selected' : ''}>${n}번 모두 맞혀야 아는 단어</option>`).join('')}</select>
+      <div class="row"><button class="pri" id="sv">${d.id ? '고친 내용 저장' : '저장하기'}</button><button id="lk">링크에 담아 나눠 주기</button><button id="nw">새 지문 쓰기</button></div><div id="lkb"></div>`;
+    count();
+    $('#rd') && ($('#rd').onchange = (e) => { d.rounds = +e.target.value; keep(); });
+    on('#add', () => { d.words.push({ w: '', k: '', f: '', s: '', on: true }); words(); $('#wl tr:last-child input[type=text]').focus(); });
+    on('#sv', save); on('#lk', share);
+    on('#nw', () => { if (d.text && !confirm('지금 쓰던 내용을 비우고 새로 쓸까요? 저장한 지문은 그대로 있어요.')) return; Object.assign(d, { id: '', title: '', text: '', words: [] }); keep(); fill(); msg(''); });
+  }
+  $('#wl').addEventListener('input', (e) => {
+    const tr = e.target.closest('tr'); if (!tr) return;
+    const x = d.words[tr.dataset.i];
+    if (e.target.type === 'checkbox') x.on = e.target.checked;
+    else { x[e.target.dataset.k] = e.target.value.trim(); if (e.target.dataset.k === 'k') e.target.classList.toggle('blank', !x.k); }
+    count(); keep();
+  });
+  $('#ti').oninput = (e) => { d.title = e.target.value; keep(); };
+  $('#tx').oninput = (e) => { d.text = e.target.value; keep(); };
+  $('#lim').onchange = (e) => { d.limit = Math.min(50, Math.max(4, +e.target.value || 20)); e.target.value = d.limit; keep(); };
+
+  const ready = () => {
+    if (!/[A-Za-z]{3}/.test(d.text)) { msg('영어 지문을 먼저 붙여넣어 주세요.', true); return false; }
+    return !d.words.length || confirm('지금 단어 목록을 지우고 새로 만들까요?');
+  };
+  on('#mk', async () => {
+    if (!ready()) return;
+    d.words = C.extract(d.text, d.limit); keep(); words();
+    const need = d.words.filter((x) => !x.k && x.on), list = d.words, btn = $('#mk'); btn.disabled = true;
+    for (let i = 0; i < need.length; i++) {
+      if (tk !== token || d.words !== list) break;
+      msg(`기본 사전에 없는 단어의 뜻을 찾는 중… (${i + 1}/${need.length})`);
+      const t = await translate(need[i].w);
+      if (tk !== token || d.words !== list) break;
+      if (t && !need[i].k) {
+        need[i].k = t; keep(); // 입력 중인 칸이 지워지지 않게 그 칸만 고친다
+        const el = $(`#wl tr[data-i="${list.indexOf(need[i])}"] [data-k=k]`); if (el) { el.value = t; el.classList.remove('blank'); }
+      }
+    }
+    if (tk !== token) return;
+    btn.disabled = false;
+    const no = d.words.filter((x) => x.on && !x.k).length;
+    msg(`단어를 뽑았어요. 뜻이 지문에 맞는지 확인하고 저장하세요.${no ? ` 뜻을 찾지 못한 단어가 ${no}개 있어요.` : ''}`);
+  });
+  on('#ai', async () => {
+    const key = store.get('gem', ''); if (!key) { $('details').open = true; $('#key').focus(); return msg('AI 키를 먼저 넣어 주세요.', true); }
+    if (!ready()) return;
+    const b = $('#ai'); b.disabled = true; msg('AI가 단어와 뜻을 정하는 중… (10~30초)');
+    try {
+      const text = d.text, out = await gemini(key, text, d.limit); if (tk !== token) return;
+      const ss = C.sentences(text), seen = new Set();
+      d.words = (Array.isArray(out) ? out : []).map((x) => { const f = String(x.form || '').trim(), re = new RegExp('(^|[^A-Za-z])' + f.replace(/[^A-Za-z' -]/g, '.') + '($|[^A-Za-z])', 'i'); return { w: String(x.word || '').trim(), k: String(x.meaning || '').trim(), f, s: ss.find((s) => re.test(s)) || '', on: true }; })
+        .filter((x) => x.w && x.k && !seen.has(x.w) && seen.add(x.w));
+      if (!d.words.length) throw new Error('AI가 단어를 고르지 못했어요. 다시 눌러 주세요.');
+      keep(); words(); msg('AI가 만든 목록이에요. 뜻을 한 번 확인하고 저장하세요.');
+    } catch (e) { if (tk === token) msg(e.message, true); }
+    if (tk === token) b.disabled = false;
+  });
+
+  function build() {
+    const seen = new Set();
+    const ws = d.words.filter((x) => x.on && x.w && x.k && !seen.has(x.w) && seen.add(x.w)).map(({ w, k, s }) => ({ w, k, s: (s || '').slice(0, 300) }));
+    if (ws.length < 1) { msg('출제할 단어를 하나 이상 골라 주세요.', true); return null; }
+    if (ws.length > 50) { msg(`한 지문에 50개까지 낼 수 있어요. 지금 ${ws.length}개예요.`, true); return null; }
+    return { id: d.id, title: d.title.trim() || '제목 없는 지문', text: d.text.trim(), words: ws, rounds: d.rounds };
+  }
+  async function save() {
+    const s = build(); if (!s) return;
+    const b = $('#sv'); b.disabled = true; msg('저장하는 중…');
+    try {
+      if (API_URL) s.id = (await send({ action: 'save', password: pw.get(), set: s })).id;
+      else { const all = store.get('sets', []); s.id = s.id || 'v' + Date.now().toString(36); const i = all.findIndex((x) => x.id === s.id); if (i < 0) all.push(s); else all[i] = s; if (!store.set('sets', all)) throw new Error('이 기기에 저장하지 못했어요.'); }
+      d.id = s.id; d.title = s.title; keep(); if (tk !== token) return;
+      fill(); msg('저장했어요. 학생 화면 지문 목록에 바로 나와요.'); list();
+    } catch (e) { if (tk === token) { msg(e.message, true); b.disabled = false; } }
+  }
+  async function share() {
+    const s = build(); if (!s) return;
+    // 내용이 같으면 같은 id가 되어, 링크를 다시 만들어도 학생 기록이 이어진다
+    let h = 5381; for (const c of s.title + s.text) h = ((h << 5) + h + c.charCodeAt(0)) | 0;
+    showLink(location.href.split('#')[0] + '#p=' + await pack({ ...s, id: s.id || 'L' + (h >>> 0).toString(36) }));
+  }
+  function showLink(url) {
+    const box = $('#lkb'); if (!box) return prompt('학생 링크', url);
+    box.innerHTML = `<div class="link">${esc(url)}</div><div class="row"><button id="cp">링크 복사</button></div>`;
+    on('#cp', () => navigator.clipboard.writeText(url).then(() => { $('#cp').textContent = '복사했어요'; }, () => prompt('아래 링크를 복사하세요', url)));
+  }
+  async function list() {
+    try { sets = await loadSets(); } catch (e) { if (tk === token) $('#sets').innerHTML = `<li class="err">${esc(e.message)}</li>`; return; }
+    if (tk !== token) return;
+    $('#sets').innerHTML = sets.map((s, i) => `<li data-i="${i}"><span class="grow">${esc(s.title)} <span class="mut">단어 ${s.words.length}개</span></span><a class="btn" href="#s=${encodeURIComponent(s.id)}">풀어 보기</a><button data-a="ed">고치기</button><button data-a="rm">삭제</button></li>`).join('') || '<li class="mut">아직 없어요. 아래에 지문을 붙여넣어 보세요.</li>';
+  }
+  $('#sets').addEventListener('click', async (e) => {
+    const a = e.target.dataset.a; if (!a) return;
+    const s = sets[e.target.closest('li').dataset.i];
+    if (a === 'ed') { Object.assign(d, { id: s.id, title: s.title, text: s.text, rounds: s.rounds || 3, words: s.words.map((x) => ({ ...x, on: true })) }); keep(); fill(); msg(''); $('#edt').scrollIntoView({ behavior: 'smooth' }); return; }
+    if (!confirm(`"${s.title}" 지문을 삭제할까요? 학생 기록과 단어장은 남아요.`)) return;
+    try {
+      if (API_URL) await send({ action: 'delete', password: pw.get(), id: s.id }); else store.set('sets', store.get('sets', []).filter((x) => x.id !== s.id));
+      if (d.id === s.id) { d.id = ''; keep(); if (tk === token) fill(); }
+      if (tk === token) list();
+    } catch (err) { alert(err.message); }
+  });
+  on('#res', () => { location.hash = '#records'; });
+  fill(); list();
+}
+
+async function records(tk) {
+  app.innerHTML = '<p class="mut">학생 기록을 불러오는 중…</p>';
+  let rows;
+  try {
+    if (API_URL) rows = (await send({ action: 'records', password: pw.get() })).recs;
+    else { rows = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (!k.startsWith('vchk.rec.')) continue; const [sid, name] = k.slice(9).split('|'); Object.values(store.get(k.slice(5), {})).forEach((rec) => rows.push({ sid, name, rec })); } }
+  } catch (e) { if (tk === token) app.innerHTML = `<div class="card"><p class="err">${esc(e.message)}</p><a class="btn" href="#teacher">선생님 화면으로</a></div>`; return; }
+  if (tk !== token) return;
+  rows = rows.filter((r) => r.rec.n || r.rec.run > 1).sort((a, b) => a.sid.localeCompare(b.sid, 'ko', { numeric: true }));
+  const titles = new Map(rows.map((r) => [r.rec.set, r.rec.title]));
+  app.innerHTML = `<div class="card no-print"><h1>학생 기록</h1><label for="f">지문</label><select id="f"><option value="">전체 지문</option>${[...titles].map(([id, t]) => `<option value="${esc(id)}">${esc(t)}</option>`).join('')}</select><div class="row"><a class="btn" href="#teacher">선생님 화면으로</a></div></div><div id="o"></div>`;
+  const draw = () => {
+    const f = $('#f').value, rs = rows.filter((r) => !f || r.rec.set === f), miss = new Map(), st = new Map();
+    rs.forEach((r) => {
+      const key = r.sid + '|' + r.name, s = st.get(key) || st.set(key, { sid: r.sid, name: r.name, known: 0, guess: 0, unk: 0, m: 0, open: 0, recs: [] }).get(key);
+      s.recs.push(r.rec); if (r.rec.phase !== 'done') s.open++;
+      Object.entries(r.rec.words).forEach(([w, x]) => {
+        if (x.c) { s[x.c]++; if (x.m) s.m++; const y = miss.get(w) || miss.set(w, { k: x.k, u: new Set() }).get(w); y.u.add(key); }
+        else if (C.verdict(r.rec, x) === 'known') s.known++;
+      });
+    });
+    const top = [...miss].sort((a, b) => b[1].u.size - a[1].u.size).slice(0, 15), S = [...st.values()];
+    $('#o').innerHTML = !S.length ? '<div class="card mut">아직 기록이 없어요.</div>' : `<div class="card no-print"><h2>학생별 (${S.length}명)</h2><div class="scroll"><table><thead><tr><th>학생</th><th>확실히 앎</th><th>찍은 것 같음</th><th>몰랐음</th><th>외움</th><th></th></tr></thead><tbody>${S.map((s, i) => `<tr><td>${esc(s.sid)} ${esc(s.name)}${s.open ? '<div class="mut">하는 중</div>' : ''}</td><td>${s.known}</td><td>${s.guess}</td><td>${s.unk}</td><td>${s.m}</td><td><button data-i="${i}">단어장</button></td></tr>`).join('')}</tbody></table></div></div>
+      ${top.length ? `<div class="card no-print"><h2>많이 모르는 단어</h2><div class="scroll"><table><tbody>${top.map(([w, x]) => `<tr><td class="en">${esc(w)}</td><td>${esc(x.k)}</td><td style="white-space:nowrap">${x.u.size}명</td></tr>`).join('')}</tbody></table></div></div>` : ''}<div id="one"></div>`;
+    $('#o').onclick = (e) => {
+      if (e.target.id === 'pr') return print();
+      const s = e.target.dataset.i && S[e.target.dataset.i]; if (!s) return;
+      $('#one').innerHTML = `<div class="card"><h2>${esc(s.sid)} ${esc(s.name)} 단어장</h2><div class="row"><button id="pr">인쇄 · PDF 저장</button></div>${s.recs.map((r) => { const b = C.book(r); return b.length ? `<h2 style="margin-top:16px">${esc(r.title)} (${b.length})</h2>${bookTable(b)}` : ''; }).join('') || '<p class="mut">모르는 단어가 없어요.</p>'}</div>`;
+      $('#one').scrollIntoView({ behavior: 'smooth' });
+    };
+  };
+  draw(); on('#f', draw, 'change');
+}
+
+// ---------- 화면 전환 ----------
+let token = 0;
+function route() {
+  const tk = ++token, h = location.hash.slice(1); keys = null;
+  scrollTo(0, 0);
+  if (h === 'teacher') teacher(tk);
+  else if (h === 'records') records(tk);
+  else if (h === 'book') bookPage();
+  else if (h.startsWith('s=')) openSet(async () => (await loadSets()).find((s) => s.id === decodeURIComponent(h.slice(2))), tk);
+  else if (h.startsWith('p=')) openSet(() => unpack(h.slice(2)), tk);
+  else home(tk);
+}
+addEventListener('hashchange', route);
+route();
