@@ -124,7 +124,7 @@ function makeShip() {
 
 /* 타는 사람: 내 아바타 (자리가 좁으니 손에 든 것과 반려동물은 두고 탄다) */
 let riderKey = "";
-function dress(look) { const key = JSON.stringify(look || ""); if (key === riderKey) return; riderKey = key; EreverseModels.dispose(rider); rider.clear(); const a = EreverseAvatar.model(Object.assign({}, look, { held: 0, pet: 0 })); a.scale.setScalar(0.52); a.position.y = -0.12; L().bake(a); rider.add(a); }
+function dress(look) { const key = JSON.stringify(look || ""); if (key === riderKey) return; riderKey = key; EreverseModels.dispose(rider); rider.clear(); const a = EreverseAvatar.model(Object.assign({}, look, { held: 0, pet: 0 }), 0.6); a.scale.setScalar(0.45); a.position.y = -0.13; L().bake(a); rider.add(a); }
 function disc(parent, r, h, y, c) { K().mesh(parent, cyl(r, r, h, 48), K().mat(c), 0, y - h / 2, 0); }
 
 function build() {

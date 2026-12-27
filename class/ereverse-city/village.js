@@ -88,7 +88,7 @@ function setData(d) {
       if (o.wall) { const h = EreverseHouse.model(o.h || o.wall); h.scale.setScalar(2.5); h.position.set(0, 0.15, -0.35); g.add(h); }
       else mesh(g, new THREE.ConeGeometry(1.1, 1.4, 5), mat(0xf28a5c), 0, 0.85, -0.3, l.n);
       if (!yard) L().tree(g, -1.8, 0.1, 1.2, 0.6, L().treeKind(era, R() * 0.99, R()));
-      if (o.look) { const a = EreverseAvatar.model(o.look); a.scale.setScalar(o.mine ? 0.95 : 0.72); a.position.set(1.15, 0.15, 2.5); g.add(a); }   // 집 앞에 선 아바타
+      if (o.look) { const a = EreverseAvatar.model(o.look, 0.42); a.scale.setScalar(o.mine ? 1.05 : 0.85); a.position.set(1.15, 0.15, 2.5); g.add(a); }   // 집 앞에 선 아바타
       if (!yard) [-1, 0, 1].forEach(i => mesh(g, new THREE.IcosahedronGeometry(0.14, 0), mat([0xff7aa8, 0xffd33d, 0xffffff][i + 1]), 1.3 + i * 0.35, 0.28, 1.4));
       const sp = EreverseModels.nameSprite((o.mine ? "⭐ " : "") + o.nick, 4.8, 1.2); sp.position.set(l.x, H(l.x, l.z) + (o.h && o.h.u.roof ? 4 : 2.9), l.z); sp.material.depthTest = false; sp.renderOrder = 5; lotGroup.add(sp);
     } else {
