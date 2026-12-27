@@ -1,0 +1,61 @@
+/* 아바타 꾸미기 화면. 레퍼런스 그림에서 잰 색과 비율 (AVATAR_DESIGN_SPEC.md) */
+body.avatar{background:linear-gradient(180deg,#c3d1f9 0,#dfe6fb 45%,#f6f7fc 100%) fixed}
+body.avatar::before,body.avatar::after{display:none}
+body.avatar main{max-width:1240px;padding:14px 16px 40px;gap:12px}
+body.avatar .banner{background:#2a3364}
+.wd{--pill:#5c6fbb;--panel:rgba(206,216,247,.82);--cell:linear-gradient(180deg,#bcc8ef,#cdd7f7);--edge:#e6ecfc;--ink2:#2c3358;color:var(--ink2);display:grid;grid-template-columns:minmax(0,31fr) minmax(0,69fr);gap:12px 14px;align-items:start;font-family:"Noto Sans KR",system-ui,sans-serif}
+.wd button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.wd :focus-visible{outline:3px solid #2f49b8;outline-offset:2px}
+.wd-l{position:sticky;top:calc(var(--top,60px) + 8px);display:flex;flex-direction:column;align-items:center;gap:8px}
+.wd-hero{width:100%;height:min(calc(100vh - var(--top,60px) - 92px),880px);min-height:420px;object-fit:contain;object-position:50% 100%;display:block;-webkit-mask-image:linear-gradient(90deg,transparent,#000 5%,#000 95%,transparent);mask-image:linear-gradient(90deg,transparent,#000 5%,#000 95%,transparent)}
+.wd-act{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.wd .wd-b{border:0;border-radius:999px;min-height:44px;padding:0 20px;font-weight:800;background:#fff;color:#4457a8;box-shadow:0 2px 8px rgba(70,90,170,.18)}
+.wd .wd-b.go{background:var(--pill);color:#fff}
+.wd .wd-b[disabled]{background:#d5dcf4;color:#5d6890;box-shadow:none;cursor:default}
+.wd-r{display:flex;flex-direction:column;gap:10px;min-width:0}
+.wd-turn{display:grid;grid-template-columns:1.18fr 1fr 1.03fr .9fr;gap:8px}
+.wd-turn div{border:2px solid var(--edge);border-radius:18px;height:min(38vw,430px);overflow:hidden;background:
+  linear-gradient(180deg,rgba(176,189,231,0) 72%,rgba(232,238,253,.35) 100%),
+  linear-gradient(180deg,#b0bde7,#b8c2e9)}
+.wd-turn img{width:100%;height:100%;object-fit:cover;object-position:50% 100%;display:block}
+.wd-row{display:flex;gap:12px;align-items:flex-start;min-width:0}
+.wd-s{min-width:0;flex:1 1 0}
+.wd-s.w0{flex:0 0 auto}
+.wd-h{display:flex;align-items:center;gap:10px;min-height:36px;margin-bottom:-6px;position:relative;z-index:1}
+.wd-h h3{flex:none;margin:0;font:900 17px/34px "Noto Sans KR",system-ui,sans-serif;letter-spacing:-.01em;color:#fff;background:var(--pill);border-radius:999px;padding:0 15px}
+.wd-p{background:var(--panel);border-radius:16px;padding:12px 8px 8px;position:relative}
+.wd-scroll{display:flex;gap:7px;overflow-x:auto;scrollbar-width:thin;scrollbar-color:#8d9cd6 transparent;padding:2px 2px 5px;overscroll-behavior-x:contain}
+.wd .wd-c{flex:none;width:92px;height:92px;padding:3px;border:2px solid var(--edge);border-radius:11px;background:var(--cell);position:relative;overflow:hidden}
+.wd .wd-c img{width:100%;height:100%;object-fit:contain;display:block}
+.wd .wd-c.on,.wd .wd-d.on{border-color:var(--pill);box-shadow:0 0 0 2px var(--pill)}
+.wd .wd-c.on{background:#e4eafd}
+.wd .wd-c[disabled]{cursor:default}.wd .wd-c[disabled] img{opacity:.38}
+.wd-c i{position:absolute;right:5px;bottom:4px;font-style:normal;font-size:15px}
+.wd-s.tall .wd-c{width:104px;height:126px}
+.wd-s.fc .wd-c{padding:0;border-radius:12px}
+.wd-s.fc .wd-c img{object-fit:cover}
+.wd-g{display:grid;grid-template-columns:repeat(3,auto);gap:7px;padding:2px}
+.wd-g .wd-c{width:80px;height:80px}
+.wd-cs{display:grid;grid-auto-flow:column;grid-template-rows:repeat(3,auto);gap:13px 13px;padding:7px 7px 9px;overflow-x:auto;scrollbar-width:thin;scrollbar-color:#8d9cd6 transparent;width:122px;overscroll-behavior-x:contain}
+.wd .wd-d{flex:none;border:2px solid #fff;border-radius:50%;padding:0;width:40px;height:40px;position:relative}
+.wd-dots{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:3px}
+.wd-dots .wd-d{width:26px;height:26px}.wd-dots .wd-d::after{content:"";position:absolute;inset:-6px -3px}
+.wd-s.sm .wd-c{width:68px;height:68px}
+.wd-hint{margin:0;font-size:13px;color:#4d578a;text-align:center}
+@media (max-width:1000px){.wd-g .wd-c{width:66px;height:66px}.wd .wd-c{width:80px;height:80px}.wd-turn div{height:36vw}}
+@media (max-width:860px){
+  body.avatar main{padding:8px 10px 28px}
+  .wd{grid-template-columns:minmax(0,1fr);gap:10px}
+  .wd-l{top:var(--top,60px);z-index:5;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:1fr auto;gap:0 8px;background:linear-gradient(180deg,#cbd7fa,#dde5fc);border-radius:0 0 18px 18px;padding:4px 10px 8px;box-shadow:0 8px 14px -8px rgba(60,80,160,.35)}
+  .wd-hero{height:36vh;height:36svh;min-height:210px}
+  .wd-act{flex-direction:column;justify-content:center;align-self:center;flex-wrap:nowrap}
+  .wd .wd-b{padding:0 14px}
+  .wd-hint{grid-column:1/-1;font-size:12px}
+  .wd-turn{gap:5px}.wd-turn div{height:44vw;border-radius:12px}
+  .wd-s.sm .wd-c{width:80px;height:80px}
+  .wd-row{flex-wrap:wrap}.wd-s{flex:1 1 100%}
+  .wd-s.w0.col{flex:0 0 auto}.wd-s.ex{flex:1 1 0}
+  .wd-g{grid-template-columns:repeat(3,minmax(0,1fr))}.wd-g .wd-c{width:100%;height:auto;aspect-ratio:1}
+  .wd-cs{width:108px;gap:12px 10px}.wd .wd-d{width:36px;height:36px}.wd-dots .wd-d{width:28px;height:28px}
+}
+@media (orientation:landscape) and (max-height:520px){.wd-hero{height:calc(100vh - var(--top,60px) - 80px);min-height:190px}}

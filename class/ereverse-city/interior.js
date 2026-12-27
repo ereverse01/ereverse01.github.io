@@ -210,23 +210,60 @@ function thumb(id) {
 /* 아바타 그림: head 면 얼굴만 */
 const faces = {};
 /* 고르는 칸마다 잘 보이는 곳을 확대한다: [보이는 반높이, 가운데 높이, 보는 방향] */
-const VIEW = { face: [0.3, 1.4, [0.5, 0.18, 3]], top: [0.4, 0.98, [0.5, 0.2, 3]], bottom: [0.42, 0.4, [0.7, 0.3, 3]], shoes: [0.17, 0.1, [1.4, 1.1, 3]], bag: [0.46, 1.0, [1.7, 0.5, -3]], full: [0.93, 0.87, [0.55, 0.22, 3]], big: [0.9, 0.86, [0.55, 0.22, 3]] };
+const VIEW = { face: [0.25, 1.4, [0.5, 0.18, 3]], top: [0.4, 1.02, [0.5, 0.2, 3]], bottom: [0.43, 0.43, [0.7, 0.3, 3]], shoes: [0.17, 0.1, [1.4, 1.1, 3]], bag: [0.46, 1.04, [1.7, 0.5, -3]], full: [0.93, 0.87, [0.55, 0.22, 3]], big: [0.9, 0.86, [0.55, 0.22, 3]] };
 let ar = null, spot = null, env = null;
 /* 사방에서 은은하게 들어오는 사진관 빛 (찰흙 인형처럼 매끈하게 보인다) */
 function studio() { const s = new T.Scene(), b = (w, h, d, c, x, y, z) => { const o = new T.Mesh(new T.BoxGeometry(w, h, d), new T.MeshBasicMaterial({ color: c, side: T.DoubleSide })); o.material.color.multiplyScalar(1); o.position.set(x, y, z); s.add(o); }; b(12, 12, 12, 0xb9b2c4, 0, 0, 0); b(11, 0.1, 11, 0xffffff, 0, 5.8, 0); b(11, 0.1, 11, 0xd9bfc0, 0, -5.8, 0); b(5, 6, 0.1, 0xffffff, -3, 2, 5.8); b(0.1, 6, 6, 0xe8ecff, 5.8, 2, 0); b(0.1, 6, 6, 0xfff2e8, -5.8, 2, 0); const p = new T.PMREMGenerator(ar), t = p.fromScene(s, 0.05).texture; p.dispose(); EreverseModels.dispose(s); return t; }
 /* 재질을 찰흙처럼 바꾼다. 색만 있는 재질은 계속 다시 쓴다 (버리면 매번 새로 준비하느라 아주 느려진다) */
 const CLAY = {};
-function clay(o) {
-  const a = o.material; if (!a.isMeshLambertMaterial) return; const once = a.map && !EreverseModels.SHARED.has(a), key = [a.color.getHexString(), a.map ? a.map.uuid : "", a.emissive.getHexString(), a.emissiveIntensity, a.transparent, a.opacity, a.side, a.vertexColors].join();
+function clay(o, ds) {
+  const a = o.material; if (!a.isMeshLambertMaterial) return; const once = a.map && !EreverseModels.SHARED.has(a), key = [a.color.getHexString(), a.map ? a.map.uuid : "", a.emissive.getHexString(), a.emissiveIntensity, a.transparent, a.opacity, ds ? 2 : a.side, a.vertexColors].join();
   if (!once && CLAY[key]) { o.material = CLAY[key]; return; }
-  o.material = new T.MeshStandardMaterial({ color: a.color, map: a.map, emissive: a.emissive, emissiveIntensity: a.emissiveIntensity, transparent: a.transparent, opacity: a.opacity, side: a.side, vertexColors: a.vertexColors, roughness: 0.58, metalness: 0, envMap: env, envMapIntensity: 0.74 }); if (!once) { CLAY[key] = o.material; EreverseModels.SHARED.add(o.material); }
+  o.material = new T.MeshStandardMaterial({ color: a.color, map: a.map, emissive: a.emissive, emissiveIntensity: a.emissiveIntensity, transparent: a.transparent, opacity: a.opacity, side: ds ? T.DoubleSide : a.side, vertexColors: a.vertexColors, roughness: 0.58, metalness: 0, envMap: env, envMapIntensity: 0.74 }); if (!once) { CLAY[key] = o.material; EreverseModels.SHARED.add(o.material); }
 }
 /* 아바타 사진. n: 빛 자리를 조금씩 옮겨 가며 겹쳐 찍는 횟수. 많을수록 그림자가 부드럽다 */
-function portrait(g, v, w, h, bg, n) {
-  if (!ar) { ar = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); ar.setPixelRatio(1); ar.shadowMap.enabled = true; ar.shadowMap.type = T.PCFSoftShadowMap; const c = document.createElement("canvas"); c.width = c.height = 128; const x = c.getContext("2d"), q = x.createRadialGradient(64, 64, 6, 64, 64, 64); q.addColorStop(0, "rgba(40,40,80,.5)"); q.addColorStop(1, "rgba(40,40,80,0)"); x.fillStyle = q; x.fillRect(0, 0, 128, 128); spot = new T.CanvasTexture(c); env = studio(); } ar.setSize(w, h);
-  const sc = new T.Scene(); sc.background = new T.Color(bg); const l = new T.DirectionalLight(0xfff2e6, n ? 0.3 : 0.4), rim = new T.DirectionalLight(0xdfe6ff, 0.16), back = v[2][2] < 0; l.position.set(-1.6, 5, back ? -6 : 6); l.target.position.set(0, 0.7, 0); l.castShadow = true; l.shadow.mapSize.set(1024, 1024); Object.assign(l.shadow.camera, { left: -1, right: 1, top: 1.2, bottom: -1.2, near: 0.1, far: 14 }); l.shadow.bias = -0.0008; l.shadow.normalBias = 0.012; l.shadow.radius = 4; rim.position.set(4, 3, back ? 4 : -4);
-  g.traverse(o => { if (o.isMesh) { clay(o); o.castShadow = !o.userData.face && !o.material.transparent; o.receiveShadow = true; } }); const f = new T.Mesh(new T.PlaneGeometry(0.95, 0.62).rotateX(-PI / 2), new T.MeshBasicMaterial({ map: spot.clone(), transparent: true, depthWrite: false })); f.material.map.needsUpdate = true; f.position.set(0, 0.002, 0.03); sc.add(l, l.target, rim, g, f);
-  const a = w / h, half = v[0], cam = new T.OrthographicCamera(-half * a, half * a, half, -half, 0.1, 40), d = v[2]; cam.position.set(d[0] * 3, d[1] * 3 + v[1], d[2] * 3); cam.lookAt(0, v[1], 0); let cv = ar.domElement; if (n) { const d2 = l.clone(); d2.intensity = 0.22; d2.color.set(0xffffff); d2.target = l.target; d2.shadow.mapSize.set(1024, 1024); sc.add(d2); cv = document.createElement("canvas"); cv.width = w; cv.height = h; const x = cv.getContext("2d"), z = back ? -1 : 1; for (let i = 0; i < n; i++) { const t = i * 2.39996, r = Math.sqrt((i + 0.5) / n); l.position.set(-1.6 + Math.cos(t) * r * 1.3, 5 + Math.sin(t) * r * 1.3, z * 6); d2.position.set(Math.cos(t) * r * 5.5, 1.2 + 5 * Math.sqrt(1 - r * r * 0.9), z * (1.6 + Math.sin(t) * r * 4)); ar.render(sc, cam); x.globalAlpha = 1 / (i + 1); x.drawImage(ar.domElement, 0, 0); } d2.shadow.map && d2.shadow.map.dispose(); } else ar.render(sc, cam); const s = cv.toDataURL("image/jpeg", 0.92); l.shadow.map && l.shadow.map.dispose(); EreverseModels.dispose(sc); return s;
+function ready() {
+  if (!ar) { ar = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); ar.setPixelRatio(1); ar.shadowMap.enabled = true; ar.shadowMap.type = T.PCFSoftShadowMap; const c = document.createElement("canvas"); c.width = c.height = 128; const x = c.getContext("2d"), q = x.createRadialGradient(64, 64, 6, 64, 64, 64); q.addColorStop(0, "rgba(40,40,80,.5)"); q.addColorStop(1, "rgba(40,40,80,0)"); x.fillStyle = q; x.fillRect(0, 0, 128, 128); spot = new T.CanvasTexture(c); env = studio(); }
+}
+/* views: [반높이, 가운데 높이, 방향, 가운데 x, 원근 화각] 의 목록. 한 번 만든 모델을 여러 방향에서 찍는다. bg 가 없으면 배경이 투명한 그림 */
+function portraits(g, views, w, h, bg, n, o) {
+  ready(); o = o || {}; ar.setSize(w, h);
+  const cut = bg == null, sc = new T.Scene(), sky = new T.Color(cut ? "#cdd8f8" : bg); sc.background = sky; const l = new T.DirectionalLight(0xfff2e6, n ? 0.3 : 0.4), rim = new T.DirectionalLight(0xdfe6ff, 0.16); l.target.position.set(0, 0.7, 0); l.castShadow = true; l.shadow.mapSize.set(1024, 1024); Object.assign(l.shadow.camera, { left: -1, right: 1, top: 1.2, bottom: -1.2, near: 0.1, far: 14 }); l.shadow.bias = -0.0008; l.shadow.normalBias = 0.012; l.shadow.radius = 4;
+  g.traverse(q => { if (q.isMesh) { clay(q, o.ds); q.castShadow = !q.userData.face && !q.material.transparent; q.receiveShadow = !q.userData.hip; } }); sc.add(l, l.target, rim, g);
+  if (!o.bare) { const f = new T.Mesh(new T.PlaneGeometry(0.95, 0.62).rotateX(-PI / 2), new T.MeshBasicMaterial({ map: spot.clone(), transparent: true, depthWrite: false })); f.material.map.needsUpdate = true; f.position.set(0, 0.002, 0.03); sc.add(f); }
+  let d2 = null; if (n) { d2 = l.clone(); d2.intensity = 0.22; d2.color.set(0xffffff); d2.target = l.target; d2.shadow.mapSize.set(1024, 1024); sc.add(d2); }
+  const out = views.map(v => {
+    const z = v[2][2] < 0 ? -1 : 1, a = w / h, half = v[0], x0 = v[3] || 0, d = v[2]; let cam;
+    if (v[4]) { cam = new T.PerspectiveCamera(v[4], a, 0.1, 40); const r = half / Math.tan(v[4] * PI / 360) / Math.hypot(d[0], d[1], d[2]); cam.position.set(x0 + d[0] * r, v[1] + d[1] * r, d[2] * r); } else { cam = new T.OrthographicCamera(-half * a, half * a, half, -half, 0.1, 40); cam.position.set(x0 + d[0] * 3, d[1] * 3 + v[1], d[2] * 3); } cam.lookAt(x0, v[1], 0);
+    l.position.set(-1.6, 5, z * 6); rim.position.set(4, 3, -4 * z); let cv = ar.domElement;
+    if (n) {
+      cv = document.createElement("canvas"); cv.width = w; cv.height = h; const x = cv.getContext("2d");
+      for (let i = 0; i < n; i++) { const t = i * 2.39996, r = Math.sqrt((i + 0.5) / n); l.position.set(-1.6 + Math.cos(t) * r * 1.3, 5 + Math.sin(t) * r * 1.3, z * 6); d2.position.set(Math.cos(t) * r * 5.5, 1.2 + 5 * Math.sqrt(1 - r * r * 0.9), z * (1.6 + Math.sin(t) * r * 4)); ar.render(sc, cam); x.globalAlpha = 1 / (i + 1); x.drawImage(ar.domElement, 0, 0); }
+      if (cut) { sc.background = null; ar.setClearColor(0, 0); ar.render(sc, cam); sc.background = sky; x.globalAlpha = 1; x.globalCompositeOperation = "destination-in"; x.drawImage(ar.domElement, 0, 0); }
+    } else { if (cut) { sc.background = null; ar.setClearColor(0, 0); } ar.render(sc, cam); sc.background = sky; }
+    return cv.toDataURL(cut ? "image/webp" : "image/jpeg", 0.92);
+  });
+  [l, d2].forEach(q => q && q.shadow.map && q.shadow.map.dispose()); EreverseModels.dispose(sc); return out;
+}
+const portrait = (g, v, w, h, bg, n) => portraits(g, [v], w, h, bg, n)[0];
+
+/* ---------- 옷장(wardrobe.js)에서 쓰는 그림 ---------- */
+const STAGE = { hero: [0.83, 0.8, [0.42, 0.1, 3], 0, 24], front: [0.9, 0.8, [0, 0.12, 3]], side: [0.9, 0.8, [-3, 0.12, 0.02]], back: [0.9, 0.8, [0, 0.12, -3]], half: [0.9, 0.8, [1.7, 0.12, 2.5]] };
+/* 모자나 날개처럼 큰 것도 잘리지 않게: 실제 크기를 재어 화면을 맞춘다 */
+function fitView(g, v, a, max) { g.updateMatrixWorld(true); const b = new T.Box3().setFromObject(g), c = v.slice(), d = Math.hypot(v[2][0], v[2][2]), W = (Math.abs(v[2][2]) * Math.max(-b.min.x, b.max.x) + Math.abs(v[2][0]) * Math.max(-b.min.z, b.max.z)) / d, top = Math.max(b.max.y, 1.6); c[0] = Math.max((top + 0.08) / 2, Math.min(max || 9, W * 0.96 / a)); c[1] = Math.min(top / 2 + 0.01, c[0] - 0.04); return c; }
+/* 큰 모습. 손이 비어 있으면 레퍼런스처럼 엄지를 든다. n 이 클수록 빛이 부드럽다 */
+function hero(look, n, w, h) { const g = EreverseAvatar.model(Object.assign({}, look, { held: look.held || 12 }), 1, 1024); return portraits(g, [fitView(g, STAGE.hero, w / h)], w, h, null, n)[0]; }
+function turns(look, n, w, h) { const g = EreverseAvatar.model(look, 1, 512); return portraits(g, ["front", "side", "back", "half"].map(k => fitView(g, STAGE[k], 0.42, 1.12)), w, h, null, n); }
+const IV = { top: [0, 0.12, 3], bottom: [0, 0.12, 3], shoes: [1.5, 0.9, 2.4], hat: [0.8, 0.35, 3], acc: [0.5, 0.15, 3], held: [0.4, 0.2, 3], pet: [0.9, 0.5, 3] };
+/* 아이템 칸 하나. 옷과 소품은 그것만, 얼굴·머리는 얼굴을 크게, 코스튬은 전신 */
+function item(kind, look) {
+  const i = look[kind], bust = { outfit: 0, top: 4, color: 12, bag: 0, held: 0, pet: 0, hat: 0, acc: 0, bottom: 0, shoes: 0 };
+  if (kind === "outfit") { const g = EreverseAvatar.model(Object.assign({}, look, { held: 0, pet: 0, bag: 0, hat: 0, acc: 0 }), 0.82, 256); return portraits(g, [fitView(g, [0.9, 0.8, [0.5, 0.15, 3]], 0.86)], 206, 240, null, 0)[0]; }
+  if (["hair", "eyes", "mouth", "skin", "face"].includes(kind) || (kind === "acc" && (i === 4 || i === 7)) || (kind === "held" && i === 12)) { const g = EreverseAvatar.model(Object.assign({}, look, bust, kind === "acc" ? { acc: i } : kind === "held" ? { held: i } : {}), 0.9, 512), v = kind === "held" ? [0.24, 1.0, [0, 0.1, 3], -0.2] : kind === "hair" ? [0.235, 1.385, [0.25, 0.1, 3]] : [0.222, 1.405, [0, 0.08, 3]]; return portraits(g, [v], 240, 240, null, 1, { bare: 1 })[0]; }
+  const g = EreverseAvatar.part(kind, look), d = kind === "bag" ? (i === 4 ? [0.4, 0.2, 3] : [i === 3 ? 1.6 : 0.9, 0.4, -3]) : IV[kind]; g.updateMatrixWorld(true);
+  const P = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1); P.position.set(d[0], d[1], d[2]); P.lookAt(0, 0, 0); P.updateMatrixWorld(true); const inv = P.matrixWorld.clone().invert(), b = new T.Box3(), q = new T.Vector3(); g.traverse(o => { if (!o.isMesh) return; const a = o.geometry.attributes.position; for (let j = 0; j < a.count; j++) b.expandByPoint(q.fromBufferAttribute(a, j).applyMatrix4(o.matrixWorld).applyMatrix4(inv)); });
+  const c = b.getCenter(new T.Vector3()), half = Math.max(b.max.x - b.min.x, b.max.y - b.min.y) / 2 * 1.13; c.applyMatrix4(P.matrixWorld); const w = new T.Group(); w.add(g); const k = 0.5 / half; g.position.sub(c).multiplyScalar(k); g.scale.multiplyScalar(k); w.position.y = 0.7;
+  return portraits(w, [[0.5, 0.7, d]], 240, 240, null, 1, { bare: 1, ds: 1 })[0];
 }
 /* 그 칸에서 안 보이는 것은 빼고 만든다: 빨라지고, 다른 것을 바꿔도 그림을 다시 쓴다 */
 const HIDE = { face: { held: 0, pet: 0, bag: 0, bottom: 0, colorB: 0, shoes: 0 }, top: { held: 0, pet: 0, shoes: 0 }, bottom: { held: 0, pet: 0, hat: 0, acc: 0, eyes: 0, mouth: 0, bag: 0, hair: 0, hairC: 0 }, shoes: { held: 0, pet: 0, hat: 0, acc: 0, eyes: 0, mouth: 0, bag: 0, hair: 0, hairC: 0, top: 0 }, bag: { held: 0, pet: 0, shoes: 0, eyes: 0, mouth: 0 } };
@@ -236,7 +273,7 @@ function face(look, view) {
   const big = n === "big", tall = big && (look.hat || [10, 11, 15].includes(look.hair) || look.outfit); return (faces[key] = portrait(EreverseAvatar.model(look, big ? 1 : 0.82, big ? 1024 : 256), tall ? [1.0, 0.95, VIEW.big[2]] : VIEW[n], big ? 720 : 240, big ? 840 : 180, ["#c3d0f6", "#f7dcc8", "#cfe8d4", "#ecd3ec", "#f3e6b8", "#d6d3f5", "#c4e4ea"][(look.color + look.hairC) % 7], big ? 9 : 0));
 }
 return {
-  thumb, face, plan, portrait,
+  thumb, face, plan, portrait, hero, turns, item,
   mount(el, o) { if (built) return true; host = el; opts = o || {}; try { renderer = new T.WebGLRenderer({ antialias: true }); } catch (e) { return false; } renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap; camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 120); const c = renderer.domElement; c.setAttribute("aria-label", "내 집 모습. 끌어서 움직이고 가구를 눌러 옮겨요."); c.style.cssText = "display:block;width:100%;height:100%;touch-action:none"; el.appendChild(c); built = true; wire(); new ResizeObserver(resize).observe(el); return true; },
   /* d: { mode:"in"|"out", house:{wall,u,m,p}, look, mine, key } */
   setData(d) { const s = JSON.stringify(d); if (s === sig) return; const same = data && data.mode === d.mode && data.key === d.key; sig = s; data = d; if (!same) { zoom = 1; cx = cz = turn = 0; } moved = false; build(); if (opts.onSelect) opts.onSelect("", false); },

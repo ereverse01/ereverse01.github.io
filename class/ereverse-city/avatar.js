@@ -131,7 +131,7 @@ function paint(k, skin, px) {
     if (e === 2 || (e === 4 && s > 0)) { const f = e === 2 ? 1 : -1; stroke(curve(t => [X(lerp(-EW, EW, t)), cy + f * Math.sin(PI * t) * 0.0165 - (f > 0 ? 0.006 : -0.002)]), t => 0.003 + 0.0045 * Math.sin(PI * Math.min(1, t * 0.8 + 0.15)), lash); return; }
     soft(cx, cy + 0.016, EW * 1.2, HU * 1.2, "#d8705a", 0.2);
     const eye = curve(up, 24).concat(curve(dn, 24).reverse()); fill(eye, "#fffdfb"); x.save(); path(eye); x.clip();
-    const ir = e === 7 ? 0.0165 : e === 1 ? 0.028 : 0.0258, iy = cy + (e === 3 || e === 8 ? -0.001 : 0.0035), col = e === 1 ? "#3a78cf" : e === 6 ? "#e0507a" : e === 5 ? "#6a4ad0" : "#5d4a45", ix = cx - s * 0.0025;
+    const ir = e === 7 ? 0.0165 : e === 1 ? 0.028 : 0.0258, iy = cy + (e === 3 || e === 8 ? -0.001 : 0.0035), col = e === 1 ? "#3a78cf" : e === 6 ? "#e0507a" : e === 5 ? "#6a4ad0" : "#43332f", ix = cx - s * 0.0025;
     fill(oval(ix, iy, ir), dk(col, 0.72)); fill(oval(ix, iy - ir * 0.05, ir * 0.88), dk(col, 0.22)); for (let i = 5; i > 0; i--) { x.globalAlpha = 0.28; fill(oval(ix, iy - ir * 0.5, ir * 0.15 * i, ir * 0.09 * i), lt(col, 0.42)); } x.globalAlpha = 1;
     if (e === 5) fill(starP(ir * 0.7).map(p => [ix + p[0], iy + p[1]]), "#ffd84a"); else if (e === 6) fill(heartP(ir * 0.62).map(p => [ix + p[0], iy + p[1]]), "#ffd6e2"); else fill(oval(ix, iy + ir * 0.04, ir * 0.56), "#120d10");
     fill(oval(ix - 0.0075, iy + 0.0095, ir * 0.27, ir * 0.3), "#ffffff"); fill(oval(ix + 0.0085, iy - 0.0095, ir * 0.12), "#ffffff");
@@ -325,7 +325,7 @@ const TOP = [
 ];
 /* 넉넉한 바지: [x,y,z,반지름] */
 const LEGW = [[0.07, 0.73, -0.004, 0.07, 0.092], [0.077, 0.63, -0.001, 0.083, 0.1], [0.088, 0.44, 0.003, 0.084, 0.088], [0.095, 0.27, 0.0, 0.082], [0.1, 0.16, -0.004, 0.093], [0.102, 0.088, -0.004, 0.08]];
-const legsW = (m, mat, o) => { o = o || {}; const to = o.to || 1, W = o.w || (() => 0); m(wrap(0.61, 0.79, y => 0.014 - 0.012 * sm(0.74, 0.79, y) - 0.045 * sm(0.71, 0.6, y)), mat, 0, 0, 0); [-1, 1].forEach(s => m(tube(slice(flipX(LEGW, s), 0, to, W), { cap: false, nu: 22, nv: to < 0.7 ? 16 : 34, fold: o.fold == null ? 0.045 : o.fold, fw: v => 0.15 + 1.15 * sm(0.55, 0.88, v), fn: 46 }), mat, 0, 0, 0)); };
+const legsW = (m, mat, o) => { o = o || {}; const to = o.to || 1, W = o.w || (() => 0), hip = (m(wrap(0.61, 0.79, y => 0.014 - 0.012 * sm(0.74, 0.79, y) - 0.045 * sm(0.71, 0.6, y)), mat, 0, 0, 0)); hip.userData.hip = true; const hn = hip.geometry.attributes.normal, hv = new T.Vector3(); for (let i = 0; i < hn.count; i++) { hv.set(hn.getX(i), 0.12, hn.getZ(i)).normalize(); hn.setXYZ(i, hv.x, hv.y, hv.z); } [-1, 1].forEach(s => m(tube(slice(flipX(LEGW, s), 0, to, W), { cap: false, nu: 22, nv: to < 0.7 ? 16 : 34, fold: o.fold == null ? 0.045 : o.fold, fw: v => 0.15 + 1.15 * sm(0.55, 0.88, v), fn: 46 }), mat, 0, 0, 0)); };
 const rollHem = (m, c, t, w, h) => [-1, 1].forEach(s => m(tube(slice(flipX(LEGW, s), t - (h || 0.05), t, k => w + 0.004 * Math.sin(PI * k)), { cap: false, nu: 22, nv: 5 }), c, 0, 0, 0, typeof c === "string" ? DS : undefined));
 LEGW.forEach(p => { if (p[4] == null) p[4] = p[3]; });
 /* 다리 옆면에 붙는 조각. a: 0 앞, PI/2 바깥 */
@@ -340,7 +340,8 @@ const BOTTOM = [
   (m, c) => { const k = tx("plaid", c, 3, 5); legsW(m, k, { fold: 0.03, w: q => 0.008 * q }); fly(m, c); rollHem(m, dk(c, 0.15), 1, 0.012, 0.025); },
   (m, c) => { const k = tx("fleece", c, 3, 3, 1); legsW(m, k, { to: 0.5, fold: 0.03, w: q => 0.012 * q }); fly(m, c); rollHem(m, "#f4f4f6", 0.5, 0.0165, 0.05); socks(m); return { leg: 1 }; },
   (m, c) => { const k = tx("fleece", c, 3, 3, 1); legsW(m, k, { to: 0.56, fold: 0.02, w: q => 0.02 * q }); rollHem(m, "#ffffff", 0.56, 0.025, 0.03); socks(m); return { leg: 1 }; },
-  (m, c) => { const k = tx("denim", c, 4, 4, 1); legsW(m, k, { to: 0.52, fold: 0.03, w: q => 0.012 * q }); fly(m, c); rollHem(m, tx("denim", lt(c, 0.4), 4, 1, 1), 0.52, 0.0165, 0.06); socks(m); return { leg: 1 }; }
+  (m, c) => { const k = tx("denim", c, 4, 4, 1); legsW(m, k, { to: 0.52, fold: 0.03, w: q => 0.012 * q }); fly(m, c); rollHem(m, tx("denim", lt(c, 0.4), 4, 1, 1), 0.52, 0.0165, 0.06); socks(m); return { leg: 1 }; },
+  (m, c) => { const j = lt(c, 0.18), k = tx("denim", j, 4, 6); legsW(m, k, { fold: 0.03, w: q => 0.012 * q }); fly(m, j); rollHem(m, tx("denim", lt(j, 0.3), 4, 1, 1), 1, 0.017, 0.07); [-1, 1].forEach(s => { m(onLeg(s, 0.36, 0.53, 0.8, 2.1, -0.001, 0.012), tx("denim", dk(j, 0.05), 1, 1), 0, 0, 0); m(onLeg(s, 0.49, 0.55, 0.75, 2.15, 0.007, 0.011), tx("denim", dk(j, 0.1), 1, 1), 0, 0, 0); }); }
 ];
 /* 운동화: 두툼한 밑창 + 앞코·끈·옆선이 나뉜 갑피 */
 const SX = 0.1, SW = t => 0.047 + 0.009 * Math.sin(PI * clamp(t * 1.15 - 0.2, 0, 1)) - 0.012 * sm(0.86, 1, t) - 0.004 * sm(0.12, 0, t);
@@ -420,6 +421,8 @@ const flowerAt = (m, c, p, r) => { for (let i = 0; i < 5; i++) { const a = i * 1
 const flower = (m, c, x, y, off, r) => flowerAt(m, c, [x, y, surfZ(x, y, off)], r);
 
 /* 모자: 머리 가운데가 HY 인 큰 그림을 HK 배로 줄여 씌운다 */
+/* 흰색·회색 옷에는 검정 모자가 어울린다 */
+const hatC = (c, i) => [1, 2, 5, 7, 12, 13].includes(i) && (c === "#e4e4ea" || c === "#ffffff") ? "#34353f" : c;
 const HAT = [null,
   (m, c) => { const f = q => [q[0] / (HK * 1.05), (q[1] - HC + 0.006) / (HK * 1.05) + HY, q[2] / (HK * 1.05)], W = c === "#ffffff" ? "#3f8fe0" : "#ffffff"; m(grid(seg(44, 22), 14, (u, v) => f(skull(u * 2 * PI, (1 - v) * (1.2 + 0.1 * (1 - Math.cos(u * 2 * PI))), 0.03 + 0.006 * Math.sin((1 - v) * 2.6))), { close: 1 }), c, 0, 0, 0); [0, 1].forEach(k => m(grid(16, 7, (u, v) => { const a = lerp(-0.95, 0.95, u), q = skull(a, 1.2, 0.028), e = Math.pow(Math.max(0, Math.cos(a / 0.95 * PI / 2)), 0.6) * 0.105 * v; return f([q[0] * (1 + 0.1 * v), q[1] - 0.12 * v * v * 0.25 - 0.012 * Math.pow(a, 2) * v - k * 0.005, q[2] + e]); }, { flip: !k }), k ? dk(c, 0.2) : dk(c, 0.06), 0, 0, 0)); for (let i = 0; i < 6; i++) m(tube([0.08, 0.4, 0.8, 1.17].map(t => f(skull(i * PI / 3 + 0.5, t, 0.0355)).concat(0.0045, 0.004)), { nu: 5, nv: 9, ref: [0, 1, 0.1] }), dk(c, 0.14), 0, 0, 0); m(ball(0.028), dk(c, 0.1), 0, HY + 0.425, 0); m(tube([[-0.07, HY + 0.2, 0.352, 0.03, 0.012], [0, HY + 0.2, 0.368, 0.075, 0.014], [0.07, HY + 0.2, 0.352, 0.03, 0.012]], { nu: 12 }), W, 0, 0, 0); },
   (m, c) => { m(grid(seg(120, 48), 14, (u, v) => { const a = u * 2 * PI, t = (1 - v) * 1.5, k = 0.395 + 0.008 * Math.sin(a * 24); return [Math.sin(a) * Math.sin(t) * k, HY + 0.13 + Math.cos(t) * 0.4, Math.cos(a) * Math.sin(t) * k * 1.05 - 0.02]; }, { close: 1 }), c, 0, 0, 0); m(grid(seg(120, 48), 8, (u, v) => { const a = u * 2 * PI, b = (v - 0.5) * PI, k = 0.392 + Math.cos(b) * 0.035 + 0.007 * Math.sin(a * 24); return [Math.sin(a) * k, HY + 0.18 + Math.sin(b) * 0.075, Math.cos(a) * k * 1.06 - 0.02]; }, { close: 1 }), dk(c, 0.12), 0, 0, 0); m(ball(0.1), "#ffffff", 0, HY + 0.56, -0.03); },
@@ -450,7 +453,7 @@ const ACC = [null,
   (m, c) => bow(m, c, 0, 1.128, 0.036, 1.15)
 ];
 const lens = (m, c, s, k, o) => { const q = m(ball(0.036 * k, 26), c, s * 0.058, HC - 0.012, 0.152, o); q.scale.set(1.02, 0.84, 0.36); q.rotation.y = s * 0.3; };
-const legsG = (m, c) => [-1, 1].forEach(s => m(tube([[s * 0.095, HC + 0.004, 0.142, 0.0035], [s * 0.141, HC + 0.01, 0.08, 0.0035], [s * 0.156, HC + 0.016, -0.02, 0.0035]], { nu: 6 }), c, 0, 0, 0));
+const legsG = (m, c) => [-1, 1].forEach(s => m(tube([[s * 0.095, HC + 0.004, 0.142, 0.0035], [s * 0.114, HC + 0.01, 0.08, 0.0035], [s * 0.118, HC + 0.016, -0.02, 0.0035]], { nu: 6 }), c, 0, 0, 0));
 const glasses = (m, c) => { [-1, 1].forEach(s => { const r = m(tor(0.034, 0.0036), c, s * 0.058, HC - 0.012, 0.161); r.rotation.y = s * 0.22; const g = m(new T.CircleGeometry(0.033, 20), "#dff2ff", s * 0.058, HC - 0.012, 0.161, { transparent: true, opacity: 0.16, depthWrite: false }); g.rotation.y = s * 0.22; }); m(tube([[-0.025, HC - 0.006, 0.17, 0.0036], [0, HC - 0.0, 0.176, 0.0036], [0.025, HC - 0.006, 0.17, 0.0036]], { nu: 6 }), c, 0, 0, 0); legsG(m, c); };
 
 /* 손에 든 것: 오른손 (0,0,0) 기준 */
@@ -489,6 +492,25 @@ const PET = [null,
 const DEF = { skin: 0, hair: 1, hairC: 0, eyes: 0, mouth: 0, outfit: 0, top: 0, color: 9, bottom: 0, colorB: 0, shoes: 0, bag: 0, hat: 0, acc: 0, held: 0, pet: 0 };
 /* 아직 꾸미지 않은 학생도 서로 다르게: 닉네임 등 씨앗으로 보통 아이템만 골라 준다 */
 function fromSeed(seed) { let h = 2166136261; for (const c of String(seed)) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; const r = () => (h = Math.imul(h ^ (h >>> 13), 1540483477) >>> 0) / 4294967296, k = {}; Object.keys(DEF).forEach(p => { const l = A()[p].map((v, i) => i).filter(i => !A()[p][i].sp); k[p] = l[Math.floor(r() * l.length)]; }); k.skin = Math.floor(r() * 6); if (r() < 0.62) k.outfit = 0; if (r() < 0.6) k.bag = 0; if (r() < 0.6) k.hat = 0; if (r() < 0.6) k.held = 0; if (r() < 0.65) k.pet = 0; if (r() < 0.5) k.acc = 0; if (!k.hair) k.hair = 1; return k; }
+/* 다 만든 뒤 전체 비율을 레퍼런스(약 4.5등신)에 맞춘다: 머리는 작게, 다리는 길고 통 넓게, 어깨는 좁게 */
+const NY = 1.17, BY = 1.05, HS = 0.78, bodyX = y => lerp(1.1, 0.92, sm(0.3, 0.74, y)), bodyZ = y => lerp(1.06, 0.97, sm(0.3, 0.74, y));
+function fitTo(p, wide) {
+  const h = sm(1.12, 1.22, p.y) * (wide ? 1 - sm(0.3, 0.55, Math.hypot(p.x, p.z)) : 1), y = p.y < NY ? p.y * BY : NY * BY + (p.y - NY) * lerp(1, HS, sm(NY, NY + 0.05, p.y) * (wide ? h : 1));
+  p.x *= lerp(bodyX(p.y), HS, h); p.z *= lerp(bodyZ(p.y), HS, h); p.y = y; return p;
+}
+function fitAll(o, up, wide) {
+  o.updateMatrix(); const M4 = up ? up.clone().multiply(o.matrix) : o.matrix.clone();
+  if (o.geometry) { if (EreverseModels.SHARED.has(o.geometry)) o.geometry = o.geometry.clone(); o.geometry.applyMatrix4(M4); const a = o.geometry.attributes.position, v = new T.Vector3(); for (let i = 0; i < a.count; i++) { fitTo(v.fromBufferAttribute(a, i), wide); a.setXYZ(i, v.x, v.y, v.z); } a.needsUpdate = true; o.geometry.boundingSphere = o.geometry.boundingBox = null; }
+  o.children.forEach(c => fitAll(c, M4, wide)); o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1); o.updateMatrix();
+}
+/* 옷장 칸에 놓을 아이템 하나만 (몸 없이) */
+function part(kind, look) {
+  Q = 0.9; const k = Object.assign({}, DEF, look), g = new T.Group(), a = A(), c = a.color[k.color], i = k[kind], P = [flipX(ARM, -1), ARM], m = M(g);
+  if (kind === "top") TOP[i](m, c, P); else if (kind === "bottom") { const cb = a.colorB[k.colorB]; BOTTOM[i](m, cb); m(wrap(0.742, 0.79, 0.017, { nv: 3 }), tx("rib", dk(cb, 0.1), 7, 1, 1), 0, 0, 0); if (i !== 2 && i !== 6) m(ball(0.009, 12), "#c9a24a", 0, 0.767, surfZ(0, 0.767, 0.018)); } else if (kind === "shoes") SHOE[i](m, c); else if (kind === "bag") BAG[i](m, c);
+  else if (kind === "hat") { FLAT = true; HAT[i](m, hatC(c, i)); if (i === 12) g.rotation.y = PI; } else if (kind === "acc") { ACC[i](m, c); if (i < 3) g.scale.x = 1.18; } else if (kind === "held") HELD[i](m, c); else if (kind === "pet") PET[i](m);
+  if (["top", "bottom", "shoes", "bag"].includes(kind)) g.children.forEach(o => fitAll(o, null, true));
+  Q = 1; return g;
+}
 /* q: 촘촘함(1 보통, 마을처럼 여럿이 작게 나올 때 0.5 안팎), px: 얼굴 그림 크기 */
 function model(look, q, px) {
   Q = q || 1; const k = Object.assign({}, DEF, look), g = new T.Group(), m = M(g), a = A(), skin = a.skin[k.skin], c = a.color[k.color], held = !!HELD[k.held], thumb = k.held === 12;
@@ -496,16 +518,17 @@ function model(look, q, px) {
   m(wrap(1.1, 1.27, 0), skin, 0, 0, 0);
   P.forEach((p, i) => { m(tube(slice(p, o.arm ? 0 : 0.93, 1, 0), { nv: 16 }), o.glove || skin, 0, 0, 0); if (thumb && !i) fist(g, p, o.glove || skin); else hand(g, p, i ? 1 : -1, o.glove || skin, held && !i); });
   if (o.leg) [-1, 1].forEach(s => m(tube(slice(flipX(LEG, s), 0.2, 1, 0), { cap: false, nv: 18 }), skin, 0, 0, 0));
-  headOf(m, k, skin, px || (Q < 0.8 ? 256 : 512));
+  const nh = g.children.length; headOf(m, k, skin, px || (Q < 0.8 ? 256 : 512));
   const hat = k.hat && (!o.hood && !o.helm || [5, 15, 17].includes(k.hat)) ? k.hat : 0, flat = o.helm || (hat && ![6, 14, 17].includes(hat));
   FLAT = !!o.helm || [1, 2, 3, 4, 7, 8, 9, 11, 12, 13].includes(hat); if (o.hood) { if (HAIR[k.hair] && k.hair !== 15) fringe(m, C, BANGS.slice(0, 5).map(q => [q[0], 0.7, q[2], q[3] + 0.06, q[4], 0.009, 0.012, 0.012, 0])); }
   else if (HAIR[k.hair]) HAIR[flat && [10, 11, 15].includes(k.hair) ? 2 : k.hair](m, C, FLAT);
-  if (hat) { const h = new T.Group(), w = o.hood ? HK * 1.06 : flat ? HK * 1.05 : HK; h.scale.setScalar(w); h.position.y = HC - 0.006 - HY * w + (hat === 11 ? 0.022 : hat === 10 ? 0.03 : hat === 15 ? -0.012 : 0); if (![0, 3, 8, 15].includes(k.hair) && [6, 14, 15, 16, 17].includes(hat)) h.position.y += hat === 6 ? 0.075 : hat === 15 ? 0.062 : 0.042; if (hat === 12) { h.rotation.y = PI; h.position.z = -0.012; } if (hat === 9) h.scale.x = h.scale.z = w * 0.84; g.add(h); HAT[hat](M(h), c); }
+  if (hat) { const h = new T.Group(), w = o.hood ? HK * 1.06 : flat ? HK * 1.05 : HK; h.scale.setScalar(w); h.position.y = HC - 0.006 - HY * w + (hat === 11 ? 0.022 : hat === 10 ? 0.03 : hat === 15 ? -0.012 : 0); if (![0, 3, 8, 15].includes(k.hair) && [6, 14, 15, 16, 17].includes(hat)) h.position.y += hat === 6 ? 0.075 : hat === 15 ? 0.062 : 0.042; if (hat === 12) { h.rotation.y = PI; h.position.z = -0.012; } if (hat === 9) h.scale.x = h.scale.z = w * 0.84; g.add(h); HAT[hat](M(h), hatC(c, hat)); }
   if (ACC[k.acc]) { if ([1, 2, 5, 6].includes(k.acc)) { const h = new T.Group(); h.scale.setScalar(1.13); if (k.acc !== 5) h.scale.x = 1.33; h.position.z = -0.032; h.position.y = EC + 0.01 + HC * (1 - 1.13) + (k.acc === 5 ? 0.012 : 0); g.add(h); ACC[k.acc](M(h), c); } else ACC[k.acc](m, c); }
-  if (BAG[k.bag]) BAG[k.bag](m, c);
-  if (held) { const h = new T.Group(); h.position.set(-0.212, 0.872, 0.232); h.scale.setScalar(0.72); if (k.held === 5) { h.position.set(-0.07, 0.86, 0.13); h.rotation.z = -0.75; } g.add(h); HELD[k.held](M(h), c); }
-  if (PET[k.pet]) { const p = new T.Group(); p.position.set(0.44, 0, 0.14); p.rotation.y = -0.2; p.scale.setScalar(0.74); g.add(p); PET[k.pet](M(p)); }
+  const ne = g.children.length; if (BAG[k.bag]) BAG[k.bag](m, c);
+  g.children.forEach((q, i) => fitAll(q, null, i < nh || i >= ne));
+  if (held) { const h = new T.Group(); h.position.set(-0.212, 0.872, 0.232); h.scale.setScalar(0.72); if (k.held === 5) { h.position.set(-0.07, 0.86, 0.13); h.rotation.z = -0.75; } fitTo(h.position, true); g.add(h); HELD[k.held](M(h), c); }
+  if (PET[k.pet]) { const p = new T.Group(); p.position.set(0.46, 0, 0.14); p.rotation.y = -0.2; p.scale.setScalar(0.74); g.add(p); PET[k.pet](M(p)); }
   Q = 1; return g;
 }
-return { model, fromSeed, DEF };
+return { model, part, fromSeed, DEF };
 })();

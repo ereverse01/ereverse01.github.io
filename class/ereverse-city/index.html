@@ -7,7 +7,8 @@
 <meta name="claude:search" content="eReverse is a classroom web app where each student gets a random English nickname and an avatar and becomes a citizen of a shared city. The teacher posts activities and homework, students submit work, and the teacher hands out building materials that students use to build houses and shops on their own plot of land. Looks like a night-sky map with a grid of plots and a 3D floating-planet world map where each citizen's house stands. Similar to a classroom reward game or a tiny city builder.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700&family=Fredoka:wght@500..700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700;800;900&family=Fredoka:wght@500..700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="wardrobe.css">
 <style>
 /* Layout idea: ereverse night-sky look (navy gradient, cream text, star-yellow accent, glass cards, pill buttons). Home screen is a grid of land plots under a sticky pill tab bar. */
 :root{
@@ -118,12 +119,11 @@ button.stp{cursor:pointer}
 .rbar{position:absolute;left:8px;right:8px;bottom:8px;display:flex;gap:6px;justify-content:center;flex-wrap:wrap;z-index:2;pointer-events:none}
 .rbar>*{pointer-events:auto}.rbar .tip{background:rgba(20,26,53,.86);border-radius:999px;padding:6px 14px;font-size:13px;font-weight:700}
 .rtop{position:absolute;left:8px;top:8px;display:flex;gap:6px;z-index:2}.rslot .btn:not(.primary){background:rgba(20,26,53,.86)}
-.avwrap{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:16px;align-items:start}
-.avpic{width:100%;border-radius:18px;display:block;aspect-ratio:6/7;object-fit:cover}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px}
-.opts .wcard{padding:5px;font-size:12px}.dots{display:flex;flex-wrap:wrap;gap:8px}.dot{width:38px;height:38px;border-radius:50%;border:3px solid var(--line);cursor:pointer;padding:0}.dot.on{border-color:var(--star);outline:2px solid var(--night)}
+.opts .wcard{padding:5px;font-size:12px}
 .av img{width:100%;height:100%;object-fit:cover;display:block}
-@media (max-width:760px){.avwrap{grid-template-columns:minmax(0,1fr)}.avwrap>.avl{position:sticky;top:calc(var(--top,60px) + 4px);z-index:5;display:grid;grid-template-columns:150px 1fr;gap:8px;background:var(--night);border-radius:18px;padding:6px}.steps{grid-template-columns:repeat(3,minmax(0,1fr))}.stp{padding:6px;font-size:12px}}
+@media (max-width:760px){.steps{grid-template-columns:repeat(3,minmax(0,1fr))}.stp{padding:6px;font-size:12px}}
 .wsw{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px;display:block}
 select{font:inherit;color:var(--paper);background:var(--night-2);border:1px solid rgba(255,255,255,.2);border-radius:12px;padding:9px 12px}
 .slips{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}
@@ -371,7 +371,7 @@ const S={
   cred:null,role:'guest',me:null,teacher:false,v:null,
   tab:'hub',place:'command',went:{},config:{},progress:{},loaded:{},timeout:false,offline:false,err:'',
   students:{},posts:[],grants:[],lands:{},homes:{},mySubs:{},subsAll:{},
-  boards:[],picks:[],lots:{},viewCls:0,gifts:[],houses:{},avatars:{},oldServer:false,oldSteps:false,kit:'',view3:'',visit:null,look:null,avPart:'top',sel3:'',moved3:false,
+  boards:[],picks:[],lots:{},viewCls:0,gifts:[],houses:{},avatars:{},oldServer:false,oldSteps:false,kit:'',view3:'',visit:null,look:null,sel3:'',moved3:false,
   myTiles:null,tool:null,
   draft:{},packs:{},sel:{},editing:{},openPost:null,openGrant:null,
   modal:null,toast:'',busy:false,landSeen:null,celebrate:false,dirty:false
@@ -410,6 +410,7 @@ function render(force){
   const y=window.scrollY;
   document.body.classList.toggle('home',S.tab==='world'||S.tab==='base');
   document.body.classList.toggle('explore',S.tab==='explore');
+  document.body.classList.toggle('avatar',S.tab==='avatar');
   document.body.classList.toggle('land',S.tab==='land');
   document.body.classList.toggle('command',S.tab==='command');
   document.body.classList.toggle('village',S.tab==='village'||S.tab==='hub');
@@ -572,7 +573,7 @@ function ensureKit(){
   if(!kitWait)kitWait=(async()=>{
     S.kit='loading';
     try{
-      await loadLibs([['EreverseRoom','interior.js']]);
+      await loadLibs([['EreverseRoom','interior.js'],['EreverseWardrobe','wardrobe.js']]);
       roomHost=document.createElement('div');roomHost.className='vhost';
       S.kit=EreverseRoom.mount(roomHost,{onSelect:(n,mv)=>{S.sel3=n;S.moved3=mv;const b=document.getElementById('rbar');if(b)b.innerHTML=rbarHTML(S.view3||'out',roomNo()===me());}})?'ready':'fail';
     }catch(e){S.kit='fail';console.error('room',e&&e.message||e);}
@@ -588,31 +589,19 @@ function syncRoom(){
     if(roomHost.parentNode!==slot)slot.prepend(roomHost);
     const no=roomNo();R.resize();R.setData({mode:S.view3||'out',key:no,house:houseOf(no),look:lookOf(no),mine:no===me()});R.start();
   }else R.stop();
+  const w=document.getElementById('wslot'),no=me();
+  if(w&&no){if(!S.look)S.look=Object.assign({},lookOf(no));EreverseWardrobe.sync(w,{look:S.look,saved:S.avatars[no]||null,has:hasSp,onChange:k=>{S.look=k;}});}
 }
 
 /* ---------- 아바타 꾸미기 ---------- */
-const AVP=[['top','🧥 상의'],['bottom','👖 하의'],['shoes','👟 신발'],['bag','🎒 가방'],['hair','💇 머리'],['eyes','👀 눈'],['mouth','👄 입'],['skin','🙂 피부색'],['hat','🧢 모자'],['acc','🕶 소품'],['held','🎈 손에 든 것'],['pet','🐾 반려동물'],['outfit','🦸 코스튬']];
-/* 항목과 함께 고르는 색 */
-const AVC={top:['color','상의 색 (코스튬과 모자, 소품 색도 함께 바뀌어요)'],bottom:['colorB','하의 색'],outfit:['color','코스튬 색 (색이 정해진 코스튬도 있어요)'],hat:['color','모자 색 (상의 색과 같아요)'],hair:['hairC','머리 색']};
-const AVIEW={top:'top',bottom:'bottom',shoes:'shoes',bag:'bag',outfit:true,held:true,pet:true};
-/* 상의·하의·신발은 평상복일 때 보이니, 고르면 코스튬을 벗는다 */
-const avPut=(k,part,i)=>{const t=Object.assign({},k);t[part]=i;if(['top','bottom','shoes','colorB'].includes(part))t.outfit=0;return t;};
 const hasSp=v=>!v.sp||S.gifts.concat(S.picks).some(g=>g.no===me()&&g.item===v.sp);
-const avDots=(p,k)=>'<div class="dots">'+C.AV[p].map((c,i)=>'<button class="dot'+(k[p]===i?' on':'')+'" style="background:'+c+'" aria-label="'+(i+1)+'번 색" data-act="av-set" data-part="'+p+'" data-i="'+i+'"></button>').join('')+'</div>';
-/* 색 말고는 고를 때 그 모습 그대로의 그림을 보여 준다 */
 function avatarView(){
-  let h='<div class="head"><div><h2>아바타 꾸미기</h2><p>상의, 하의, 신발, 머리를 따로따로 골라 내 스타일을 만들어요. 특별 코스튬은 선생님께 선물로 받아요.</p></div></div>';
+  let h='';
   if(S.oldSteps)return h+OLDMSG;
   const no=me();if(S.teacher)return h+'<div class="card muted">아바타는 학생이 꾸며요. 특별 코스튬은 집 짓기 화면 맨 아래 「특별 지급」에서 줄 수 있어요.</div><div class="card"><h3>'+viewCls()+'반 친구들</h3>'+classChips()+(S.kit==='ready'?'<div class="opts">'+classList(viewCls()).map(s=>'<div class="wcard"><img class="wsw" alt="" src="'+EreverseRoom.face(lookOf(s.no),true)+'"><b>'+esc(s.nick)+'</b></div>').join('')+'</div>':'<p class="muted">불러오는 중…</p>')+'</div>';
   if(!no)return h+registerCard();
   if(S.kit!=='ready')return h+'<div class="card muted">'+(S.kit==='fail'?'이 기기에서는 3D 아바타를 볼 수 없어요.':'옷장을 여는 중…')+'</div>';
-  const k=S.look||(S.look=Object.assign({},lookOf(no))), part=S.avPart, list=C.AV[part], color=part==='skin', col=AVC[part];
-  const dirty=JSON.stringify(k)!==JSON.stringify(S.avatars[no]||null);
-  h+='<div class="avwrap"><div class="avl"><img class="avpic" alt="내 아바타" src="'+EreverseRoom.face(k,2)+'"><div class="row" style="margin-top:8px"><button class="btn sm" data-act="av-rand">🎲 아무거나</button><button class="btn primary" data-act="av-save"'+(dirty?'':' disabled')+'>'+(dirty?'이 모습으로 저장':'저장됨')+'</button></div></div>'+
-    '<div class="card"><div class="row">'+AVP.map(p=>'<button class="btn sm'+(part===p[0]?' primary':'')+'" data-act="av-part" data-part="'+p[0]+'">'+p[1]+'</button>').join('')+'</div>'+
-    (color?avDots(part,k):(col?'<p class="muted small" style="margin:10px 0 6px">'+col[1]+'</p>'+avDots(col[0],k)+'<div style="height:10px"></div>':'')+
-    '<div class="opts">'+list.map((v,i)=>{const ok=hasSp(v);return '<button class="wcard'+(k[part]===i&&(!['top','bottom','shoes'].includes(part)||!k.outfit)?' on':'')+'" data-act="av-set" data-part="'+part+'" data-i="'+i+'"'+(ok?'':' disabled style="opacity:.55"')+'><img class="wsw" alt="" src="'+EreverseRoom.face(avPut(k,part,i),AVIEW[part])+'"><b>'+(ok?'':'🔒 ')+esc(v.n||v)+'</b></button>';}).join('')+'</div>')+'</div></div>';
-  return h;
+  return h+'<h2 class="sr">아바타 꾸미기</h2><div id="wslot" style="min-height:'+EreverseWardrobe.height()+'px"></div>';
 }
 function randomLook(){
   const k={};for(const p in C.AV){const ok=C.AV[p].map((v,i)=>i).filter(i=>hasSp(C.AV[p][i]));k[p]=ok[Math.floor(Math.random()*ok.length)];}
@@ -1387,8 +1376,6 @@ $app.addEventListener('click',e=>{
     case 'rot3':EreverseRoom.rotate();break;
     case 'save3':guard(async()=>{await call('placeItems',{pos:EreverseRoom.positions()});toast('자리를 저장했어요.');});break;
     case 'leave':S.visit=null;S.tab='village';render(true);break;
-    case 'av-part':S.avPart=d.part;render(true);break;
-    case 'av-set':S.look=avPut(S.look,d.part||S.avPart,Number(d.i));render(true);break;
     case 'av-rand':S.look=randomLook();render(true);break;
     case 'av-save':guard(async()=>{await call('setLook',{look:S.look});S.look=null;toast('아바타를 저장했어요!');});break;
     case 'sim-next':guard(async()=>{simNext();await refresh(true);});break;
