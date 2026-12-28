@@ -289,6 +289,11 @@
   <input type="file" id="file" accept=".xlsx,.xlsm" hidden>
 </div>
 <div class="modal no-print" id="modal" hidden><div class="mbox" id="swapBox"></div></div>
+<div class="modal no-print" id="pwModal" hidden style="z-index:70"><form class="mbox" id="pwForm" style="max-width:360px">
+  <label for="pwInput" id="pwMsg" style="display:block;white-space:pre-line;font-size:15px;margin-bottom:10px"></label>
+  <input type="password" id="pwInput" autocomplete="off" style="width:100%">
+  <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button type="button" id="pwCancel">취소</button><button type="submit" class="primary">확인</button></div>
+</form></div>
 <div class="modal no-print" id="peekModal" hidden style="z-index:60"><div class="mbox" id="peekBox"></div></div>
 
 <script>
@@ -419,16 +424,28 @@
       $('adminStatus').textContent = server.updated ? '마지막으로 저장한 때: ' + fmtTime(server.updated) : '';
   }
 
+  // 암호 묻기 (prompt 팝업이 안 되는 브라우저도 있어서 화면 안에서 받음)
+  function askPw(msg) {
+    return new Promise(done => {
+      const end = v => { $('pwModal').hidden = true; $('pwInput').value = ''; $('pwForm').onsubmit = $('pwCancel').onclick = $('pwForm').onkeydown = null; done(v); };
+      $('pwMsg').textContent = msg;
+      $('pwModal').hidden = false;
+      $('pwInput').focus();
+      $('pwForm').onsubmit = e => { e.preventDefault(); end($('pwInput').value); };
+      $('pwCancel').onclick = () => end(null);
+      $('pwForm').onkeydown = e => { if (e.key === 'Escape') end(null); };
+    });
+  }
   async function adminToggle() {
     if (adminPw) { adminPw = null; try { sessionStorage.removeItem('tt3.pw'); } catch (e) {} showAdmin(); return; }
     if (!server.hasPw) {
-      const pw = prompt('처음이라 담당자 암호를 정해 주세요. (4자 이상)\n이 암호가 있어야 시간표 파일을 올릴 수 있어요.');
+      const pw = await askPw('처음이라 담당자 암호를 정해 주세요. (4자 이상)\n이 암호가 있어야 시간표 파일을 올릴 수 있어요.');
       if (!pw) return;
       const r = await api({ a: 'setpw', pw });
       if (!r.ok) return alert(r.msg);
       server.hasPw = true; adminPw = pw;
     } else {
-      const pw = prompt('담당자 암호');
+      const pw = await askPw('담당자 암호');
       if (!pw) return;
       const r = await api({ a: 'check', pw });
       if (!r.ok) return alert(r.msg);
