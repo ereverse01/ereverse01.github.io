@@ -16,6 +16,7 @@ var EreverseLocal = (function () {
         flush();
       },
       add: function (t, o) { tbl(t).push(clone(o)); flush(); },
+      addAll: function (t, list) { list.forEach(function (o) { tbl(t).push(clone(o)); }); flush(); },   // 여러 줄을 넣고 한 번만 저장
       del: function (t, pred) { db.t[t] = tbl(t).filter(function (r) { return !pred(r); }); flush(); },
       cfg: function (n) { return db.cfg[n]; },
       version: function () { return db.v; },

@@ -9,18 +9,45 @@ var EreverseCore = (function () {
     school: { cost: { brick: 5, glass: 3, stone: 2 } }, fountain: { cost: { stone: 4, glass: 1 } },
     tower: { cost: { stone: 6, glass: 4, brick: 4 } }
   };
+  /* 집 벽: p=무늬, c=바탕색, c2=줄눈·무늬색, special=선생님만 줄 수 있는 특별 벽 */
+  var WALLS = [
+    { id: "log", n: "통나무", g: "나무", p: "log", c: "#a9713f", c2: "#6f4522" },
+    { id: "plankW", n: "흰 나무판자", g: "나무", p: "plank", c: "#f4f0e6", c2: "#c9c1ad" },
+    { id: "plankM", n: "민트 판자", g: "나무", p: "plank", c: "#a8dfcc", c2: "#6fb8a1" },
+    { id: "brickR", n: "빨간 벽돌", g: "벽돌", p: "brick", c: "#bf5540", c2: "#ead9c6" },
+    { id: "brickY", n: "노란 벽돌", g: "벽돌", p: "brick", c: "#e0ac4a", c2: "#f6ead0" },
+    { id: "brickW", n: "흰 벽돌", g: "벽돌", p: "brick", c: "#efece4", c2: "#b9b4a8" },
+    { id: "stone", n: "회색 돌담", g: "돌", p: "stone", c: "#9aa0a6", c2: "#666c73" },
+    { id: "basalt", n: "제주 현무암", g: "돌", p: "stone", c: "#4a4a4e", c2: "#232326" },
+    { id: "marble", n: "대리석", g: "돌", p: "marble", c: "#eeedf0", c2: "#a9a6b4" },
+    { id: "sky", n: "하늘색", g: "색칠", p: "paint", c: "#9fd0f5", c2: "#7fb4de" },
+    { id: "pink", n: "분홍색", g: "색칠", p: "paint", c: "#f7b8cb", c2: "#de97ac" },
+    { id: "lemon", n: "레몬색", g: "색칠", p: "paint", c: "#fbe577", c2: "#ddc651" },
+    { id: "hanok", n: "한옥 흙벽", g: "특색", p: "hanok", c: "#e8dcc0", c2: "#6b4426" },
+    { id: "glass", n: "통유리", g: "특색", p: "glass", c: "#8fd3ee", c2: "#3f5a70" },
+    { id: "gold", n: "황금 벽", g: "선생님 특별", p: "brick", c: "#f2c43d", c2: "#fff3b0", special: true },
+    { id: "rainbow", n: "무지개 벽", g: "선생님 특별", p: "rainbow", c: "#f28aa0", c2: "#ffffff", special: true },
+    { id: "starry", n: "별밤 벽", g: "선생님 특별", p: "starry", c: "#22306b", c2: "#ffe58a", special: true }
+  ];
+  function wallOf(id) { for (var i = 0; i < WALLS.length; i++) if (WALLS[i].id === id) return WALLS[i]; return null; }
   var ADJ = ["Brave", "Swift", "Calm", "Bright", "Clever", "Gentle", "Happy", "Lucky", "Mighty", "Quiet", "Rapid", "Sunny", "Witty", "Zesty", "Bold", "Cosmic", "Dapper", "Eager", "Fuzzy", "Jolly", "Keen", "Lively", "Merry", "Noble", "Plucky"];
   var ANI = ["Otter", "Fox", "Panda", "Falcon", "Koala", "Lynx", "Heron", "Badger", "Dolphin", "Gecko", "Hawk", "Ibis", "Jaguar", "Kiwi", "Lemur", "Marten", "Newt", "Owl", "Pika", "Quokka", "Raven", "Seal", "Tapir", "Urchin", "Wren"];
   /* 표(시트)마다 열 순서와 시트에 보이는 한글 제목 */
   var TABLES = {
-    students: { name: "학생", cols: ["no", "nick", "seed", "plot", "pin", "claimedAt"], labels: ["학번", "닉네임", "아바타 씨앗", "땅 번호", "비밀번호", "가입 시각"] },
-    posts: { name: "게시글", cols: ["id", "board", "title", "body", "due", "at"], labels: ["글 번호", "게시판(activity/homework)", "제목", "내용", "마감일", "올린 시각"] },
-    subs: { name: "제출", cols: ["postId", "no", "nick", "text", "at", "updatedAt"], labels: ["과제 번호", "학번", "닉네임", "답안", "처음 제출", "마지막 수정"] },
-    grants: { name: "지급", cols: ["id", "no", "nick", "wood", "brick", "glass", "stone", "note", "ref", "at"], labels: ["지급 번호", "학번", "닉네임", "목재", "벽돌", "유리", "돌", "피드백·사유", "과제 번호", "지급 시각"] },
-    homes: { name: "집터", cols: ["no", "nick", "x", "z", "at"], labels: ["학번", "닉네임", "가로 위치(x)", "세로 위치(z)", "집터 정한 시각"] },
-    lands: { name: "땅", cols: ["no", "nick", "tiles", "openedAt", "updatedAt"], labels: ["학번", "닉네임", "건물 배치(JSON)", "땅 받은 시각", "마지막 수정"] }
+    students: { name: "학생", cols: ["no", "nick", "seed", "plot", "pin", "claimedAt"], labels: ["접속 코드", "닉네임", "아바타 씨앗", "땅 번호", "(사용 안 함)", "처음 접속 시각"] },
+    posts: { name: "게시글", cols: ["id", "board", "title", "body", "due", "at", "place", "cls"], labels: ["글 번호", "게시판(activity/homework)", "제목", "내용", "마감일", "올린 시각", "건물", "반(0=모두)"] },
+    config: { name: "설정", cols: ["key", "value"], labels: ["항목", "값"] },
+    subs: { name: "제출", cols: ["postId", "no", "nick", "text", "at", "updatedAt", "place"], labels: ["과제 번호", "접속 코드", "닉네임", "답안", "처음 제출", "마지막 수정", "건물"] },
+    grants: { name: "지급", cols: ["id", "no", "nick", "wood", "brick", "glass", "stone", "note", "ref", "at"], labels: ["지급 번호", "접속 코드", "닉네임", "목재", "벽돌", "유리", "돌", "피드백·사유", "과제 번호", "지급 시각"] },
+    homes: { name: "집터", cols: ["no", "nick", "x", "z", "at"], labels: ["접속 코드", "닉네임", "가로 위치(x)", "세로 위치(z)", "집터 정한 시각"] },
+    lands: { name: "땅", cols: ["no", "nick", "tiles", "openedAt", "updatedAt"], labels: ["접속 코드", "닉네임", "건물 배치(JSON)", "땅 받은 시각", "마지막 수정"] },
+    boards: { name: "선택판", cols: ["id", "title", "limit", "postId", "open", "at"], labels: ["선택판 번호", "제목", "한 보기당 인원(0=제한 없음)", "제출해야 하는 과제 번호", "열림(1)/마감(0)", "만든 시각"] },
+    picks: { name: "선택", cols: ["boardId", "no", "nick", "item", "at"], labels: ["선택판 번호", "접속 코드", "닉네임", "고른 벽", "고른 시각"] },
+    gifts: { name: "특별지급", cols: ["id", "no", "nick", "item", "note", "at"], labels: ["지급 번호", "접속 코드", "닉네임", "받은 벽", "사유", "지급 시각"] },
+    lots: { name: "마을집터", cols: ["no", "nick", "lot", "at"], labels: ["접속 코드", "닉네임", "집터 번호", "고른 시각"] },
+    houses: { name: "내집", cols: ["no", "nick", "wall", "updatedAt"], labels: ["접속 코드", "닉네임", "지금 쓰는 벽", "마지막 수정"] }
   };
-  var HOME_R = 92, HOME_GAP = 26, TOWN_X = 40, TOWN_Z = -17, TOWN_KEEP = 54; // 대륙 안쪽 반지름, 집터 사이 최소 거리(미터)
+  var HOME_R = 92 * 1.8, HOME_GAP = 26, TOWN_X = 40, TOWN_Z = -17, TOWN_KEEP = 54; // 대륙 안쪽 반지름, 집터 사이 최소 거리(미터)
   var LIM = { text: 3000, body: 5000, title: 100, note: 300 };
 
   function S(v) { return v == null ? "" : String(v); }
@@ -29,6 +56,29 @@ var EreverseCore = (function () {
   function pid(plot) { return "p" + plot; }
 
   function students(st) { return st.rows("students").map(function (r) { return { no: S(r.no), nick: S(r.nick), seed: S(r.seed), plot: N(r.plot), pin: S(r.pin), claimedAt: N(r.claimedAt) }; }); }
+  /* 접속 코드: "반-다섯 글자" (예: 3-K7P2M). 헷갈리는 글자(0 O 1 I L)는 뺀다. 학번·이름은 받지 않는다. */
+  var CODE_ABC = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+  function normCode(c) { var m = /^(\d{1,2})([A-Z0-9]{5})$/.exec(S(c).toUpperCase().replace(/[^A-Z0-9]/g, "")); return m ? m[1] + "-" + m[2] : ""; }
+  /* 반 번호가 두 자리면 "-" 없이 붙여 써도 뒤의 다섯 글자가 코드 */
+  function newCode(st, cls) {
+    for (;;) {
+      var c = cls + "-";
+      for (var i = 0; i < 5; i++) c += CODE_ABC[Math.floor(Math.random() * CODE_ABC.length)];
+      if (!byNo(st, c)) return c;
+    }
+  }
+  var PLACES = { command: 1, school: 1, library: 1, plaza: 1, gym: 1, post: 1 }; // 본도의 건물
+  var LOTS = 36; // 반마다 있는 섬 마을의 집터 수
+  function clsOf(no) { return parseInt(no, 10) || 0; }
+  /* 학생의 접속 코드를 바꿀 때 모든 표를 함께 옮긴다 */
+  function moveRows(st, from, patch) {
+    ["subs", "grants", "lands", "homes", "picks", "gifts", "houses", "lots", "students"].forEach(function (t) {
+      var hit = st.rows(t).filter(function (r) { return S(r.no) === from; });
+      if (!hit.length) return;
+      st.del(t, function (r) { return S(r.no) === from; });
+      hit.forEach(function (r) { for (var k in patch) if (t === "students" || r[k] !== undefined) r[k] = patch[k]; st.add(t, r); });
+    });
+  }
   function byNo(st, no) { no = S(no); var l = students(st); for (var i = 0; i < l.length; i++) if (l[i].no === no) return l[i]; return null; }
   function byPid(st, id) { var l = students(st); for (var i = 0; i < l.length; i++) if (pid(l[i].plot) === S(id)) return l[i]; return null; }
   function parseTiles(s) { try { var o = JSON.parse(S(s) || "{}"); return o && typeof o === "object" ? o : {}; } catch (e) { return {}; } }
@@ -47,6 +97,12 @@ var EreverseCore = (function () {
     if (!has) st.put("lands", ["no"], { no: stu.no, nick: stu.nick, tiles: "{}", openedAt: now, updatedAt: now });
   }
 
+  function owns(st, no, item) {
+    var f = function (r) { return S(r.no) === S(no) && S(r.item) === item; };
+    return st.rows("picks").some(f) || st.rows("gifts").some(f);
+  }
+  function setHouse(st, stu, wall, now) { st.put("houses", ["no"], { no: stu.no, nick: stu.nick, wall: wall, updatedAt: now }); }
+
   /* ----- 로그인 확인 ----- */
   function who(st, req) {
     if (req.tpw != null && req.tpw !== "") {
@@ -54,11 +110,9 @@ var EreverseCore = (function () {
       if (!pw) return { err: "setup" };
       return S(req.tpw) === pw ? { role: "teacher" } : { err: "badtpw" };
     }
-    if (req.no != null && req.no !== "") {
-      var stu = byNo(st, req.no);
-      if (!stu) return { err: "nostudent" };
-      if (!stu.pin) return { err: "unclaimed" };
-      return S(req.pin) === stu.pin ? { role: "student", stu: stu } : { err: "badpin" };
+    if (req.code != null && req.code !== "") {
+      var code = normCode(req.code), stu = code && byNo(st, code);
+      return stu ? { role: "student", stu: stu } : { err: "badcode" };
     }
     return { role: "guest" };
   }
@@ -69,11 +123,11 @@ var EreverseCore = (function () {
     list.forEach(function (s) { idOf[s.no] = pid(s.plot); });
     var out = { ok: true, v: st.version(), role: w.role, now: Date.now() };
     out.students = list.sort(function (a, b) { return a.plot - b.plot; }).map(function (s) {
-      var o = { id: pid(s.plot), nick: s.nick, seed: s.seed, plot: s.plot, claimed: !!s.pin };
+      var o = { id: pid(s.plot), cls: clsOf(s.no), nick: s.nick, seed: s.seed, plot: s.plot, claimed: s.claimedAt > 0 };
       if (w.role === "teacher") o.no = s.no;
       return o;
     });
-    out.posts = st.rows("posts").map(function (p) { return { id: S(p.id), board: S(p.board), title: S(p.title), body: S(p.body), due: S(p.due), at: N(p.at) }; }).sort(function (a, b) { return b.at - a.at; });
+    out.posts = st.rows("posts").map(function (p) { return { id: S(p.id), board: S(p.board), title: S(p.title), body: S(p.body), due: S(p.due), at: N(p.at), place: S(p.place), cls: N(p.cls) }; }).sort(function (a, b) { return b.at - a.at; });
     out.lands = {};
     st.rows("lands").forEach(function (l) { if (idOf[S(l.no)]) out.lands[idOf[S(l.no)]] = { tiles: parseTiles(l.tiles), openedAt: N(l.openedAt) }; });
     out.homes = {};
@@ -86,6 +140,18 @@ var EreverseCore = (function () {
     out.subs = st.rows("subs").filter(function (s) { return w.role === "teacher" || (mine && S(s.no) === mine); }).map(function (s) {
       return { postId: S(s.postId), no: idOf[S(s.no)] || "", text: S(s.text), at: N(s.at), updatedAt: N(s.updatedAt) };
     });
+    out.boards = st.rows("boards").map(function (b) { return { id: S(b.id), title: S(b.title), limit: N(b.limit), postId: S(b.postId), open: S(b.open) === "1", at: N(b.at) }; }).sort(function (a, b) { return b.at - a.at; });
+    out.picks = st.rows("picks").filter(function (p) { return idOf[S(p.no)]; }).map(function (p) { return { boardId: S(p.boardId), no: idOf[S(p.no)], item: S(p.item), at: N(p.at) }; });
+    out.gifts = st.rows("gifts").filter(function (g) { return w.role === "teacher" || (mine && S(g.no) === mine); }).map(function (g) { return { no: idOf[S(g.no)] || "", item: S(g.item), note: S(g.note), at: N(g.at) }; });
+    /* 본도 문명 단계를 정하는 건물별 누적 제출 수 (모든 반 합산) */
+    out.progress = {};
+    st.rows("subs").forEach(function (s) { var k = S(s.place) || "post"; out.progress[k] = (out.progress[k] || 0) + 1; });
+    out.config = {};
+    st.rows("config").forEach(function (c) { out.config[S(c.key)] = S(c.value); });
+    out.lots = {};
+    st.rows("lots").forEach(function (l) { if (idOf[S(l.no)]) out.lots[idOf[S(l.no)]] = N(l.lot); });
+    out.houses = {};
+    st.rows("houses").forEach(function (h) { if (idOf[S(h.no)] && wallOf(S(h.wall))) out.houses[idOf[S(h.no)]] = { wall: S(h.wall) }; });
     return out;
   }
 
@@ -112,26 +178,13 @@ var EreverseCore = (function () {
     return { o: o, any: any };
   }
 
-  var WRITES = { register: 1, submit: 1, saveLand: 1, setHome: 1, addPost: 1, delPost: 1, addStudents: 1, reroll: 1, delStudent: 1, resetPin: 1, openLand: 1, grant: 1 };
-  var TEACHER = { addPost: 1, delPost: 1, addStudents: 1, reroll: 1, delStudent: 1, resetPin: 1, openLand: 1, grant: 1 };
+  var WRITES = { setTower: 1, setLot: 1, login: 1, newCode: 1, submit: 1, saveLand: 1, setHome: 1, addPost: 1, delPost: 1, addStudents: 1, reroll: 1, delStudent: 1, openLand: 1, grant: 1, addBoard: 1, setBoard: 1, delBoard: 1, gift: 1, pick: 1, setWall: 1 };
+  var TEACHER = { setTower: 1, newCode: 1, addPost: 1, delPost: 1, addStudents: 1, reroll: 1, delStudent: 1, openLand: 1, grant: 1, addBoard: 1, setBoard: 1, delBoard: 1, gift: 1 };
 
   function route(st, req) {
     var a = S(req.action), now = Date.now();
     if (a === "ping") return { ok: true, app: "ereverse" };
     var w = who(st, req);
-    if (a === "register") {
-      var stu = byNo(st, req.no);
-      if (!S(req.no).trim()) return fail("nostudent");
-      if (!stu) return fail("nostudent");
-      var pin = S(req.pin);
-      if (stu.pin) { if (stu.pin !== pin) return fail("claimed"); }
-      else {
-        if (!/^\d{4}$/.test(pin)) return fail("pinformat");
-        st.put("students", ["no"], { no: stu.no, nick: stu.nick, seed: stu.seed, plot: stu.plot, pin: pin, claimedAt: now });
-        st.bump();
-      }
-      return stateFor(st, who(st, { no: stu.no, pin: pin }));
-    }
     if (w.err) return fail(w.err);
     if (TEACHER[a] && w.role !== "teacher") return fail("needteacher");
     if (a === "state") {
@@ -140,7 +193,12 @@ var EreverseCore = (function () {
     }
     if (!WRITES[a]) return fail("action");
 
-    if (a === "submit") {
+    if (a === "login") {
+      if (w.role !== "student") return fail("badcode");
+      if (w.stu.claimedAt) return stateFor(st, w);
+      var me = w.stu;
+      st.put("students", ["no"], { no: me.no, nick: me.nick, seed: me.seed, plot: me.plot, pin: "", claimedAt: now });
+    } else if (a === "submit") {
       if (w.role !== "student") return fail("needstudent");
       var post = st.rows("posts").filter(function (p) { return S(p.id) === S(req.postId) && S(p.board) === "homework"; })[0];
       if (!post) return fail("nopost");
@@ -148,7 +206,7 @@ var EreverseCore = (function () {
       if (!text) return fail("empty");
       if (text.length > LIM.text) return fail("toolong");
       var old = st.rows("subs").filter(function (s) { return S(s.postId) === S(post.id) && S(s.no) === w.stu.no; })[0];
-      st.put("subs", ["postId", "no"], { postId: S(post.id), no: w.stu.no, nick: w.stu.nick, text: text, at: old ? N(old.at) : now, updatedAt: now });
+      st.put("subs", ["postId", "no"], { postId: S(post.id), no: w.stu.no, nick: w.stu.nick, text: text, at: old ? N(old.at) : now, updatedAt: now, place: PLACES[S(post.place)] ? S(post.place) : "post" });
       ensureLand(st, w.stu, now);
     } else if (a === "saveLand") {
       if (w.role !== "student") return fail("needstudent");
@@ -167,40 +225,81 @@ var EreverseCore = (function () {
       var clash = st.rows("homes").some(function (h) { return S(h.no) !== w.stu.no && Math.hypot(N(h.x) - hx, N(h.z) - hz) < HOME_GAP; });
       if (clash) return fail("spotTaken");
       st.put("homes", ["no"], { no: w.stu.no, nick: w.stu.nick, x: hx, z: hz, at: now });
+    } else if (a === "pick") {
+      if (w.role !== "student") return fail("needstudent");
+      var bd = st.rows("boards").filter(function (b) { return S(b.id) === S(req.boardId); })[0];
+      if (!bd || S(bd.open) !== "1") return fail("closed");
+      var wl = wallOf(S(req.item));
+      if (!wl || wl.special) return fail("baditem");
+      if (S(bd.postId) && !st.rows("subs").some(function (s) { return S(s.postId) === S(bd.postId) && S(s.no) === w.stu.no; })) return fail("needsub");
+      var others = st.rows("picks").filter(function (p) { return S(p.boardId) === S(bd.id) && S(p.item) === wl.id && S(p.no) !== w.stu.no && clsOf(p.no) === clsOf(w.stu.no); }).length;
+      if (N(bd.limit) > 0 && others >= N(bd.limit)) return fail("full");
+      st.put("picks", ["boardId", "no"], { boardId: S(bd.id), no: w.stu.no, nick: w.stu.nick, item: wl.id, at: now });
+      ensureLand(st, w.stu, now);
+      setHouse(st, w.stu, wl.id, now);
+    } else if (a === "setTower") {
+      st.put("config", ["key"], { key: "tower", value: S(Math.max(1, Math.min(4, Math.floor(N(req.tower)) || 1))) });
+    } else if (a === "setLot") {
+      if (w.role !== "student") return fail("needstudent");
+      var lot = Math.floor(N(req.lot));
+      if (!(lot >= 1 && lot <= LOTS)) return fail("badspot");
+      if (st.rows("lots").some(function (l) { return N(l.lot) === lot && clsOf(l.no) === clsOf(w.stu.no) && S(l.no) !== w.stu.no; })) return fail("lotTaken");
+      st.put("lots", ["no"], { no: w.stu.no, nick: w.stu.nick, lot: lot, at: now });
+      ensureLand(st, w.stu, now);
+    } else if (a === "setWall") {
+      if (w.role !== "student") return fail("needstudent");
+      var item = S(req.item);
+      if (!wallOf(item) || !owns(st, w.stu.no, item)) return fail("notowned");
+      setHouse(st, w.stu, item, now);
+    } else if (a === "addBoard") {
+      var bt = S(req.title).trim().slice(0, LIM.title);
+      if (!bt) return fail("empty");
+      st.add("boards", { id: st.uid(), title: bt, limit: Math.max(0, Math.min(99, Math.floor(N(req.limit)))), postId: S(req.postId), open: "1", at: now });
+    } else if (a === "setBoard") {
+      var b1 = st.rows("boards").filter(function (b) { return S(b.id) === S(req.id); })[0];
+      if (!b1) return fail("closed");
+      b1.open = req.open ? "1" : "0";
+      st.put("boards", ["id"], b1);
+    } else if (a === "delBoard") {
+      st.del("boards", function (b) { return S(b.id) === S(req.id); });
+    } else if (a === "gift") {
+      var gw = wallOf(S(req.item));
+      if (!gw) return fail("baditem");
+      var tg = (Array.isArray(req.ids) ? req.ids : []).map(function (x) { return byPid(st, x); }).filter(Boolean);
+      if (!tg.length) return fail("nostudent");
+      tg.forEach(function (t) {
+        st.add("gifts", { id: st.uid(), no: t.no, nick: t.nick, item: gw.id, note: S(req.note).trim().slice(0, LIM.note), at: now });
+        ensureLand(st, t, now);
+        setHouse(st, t, gw.id, now);
+      });
     } else if (a === "addPost") {
       var board = S(req.board) === "homework" ? "homework" : "activity", title = S(req.title).trim().slice(0, LIM.title);
       if (!title) return fail("empty");
-      st.add("posts", { id: st.uid(), board: board, title: title, body: S(req.body).slice(0, LIM.body), due: /^\d{4}-\d{2}-\d{2}$/.test(S(req.due)) ? S(req.due) : "", at: now });
+      st.add("posts", { id: st.uid(), board: board, title: title, body: S(req.body).slice(0, LIM.body), due: /^\d{4}-\d{2}-\d{2}$/.test(S(req.due)) ? S(req.due) : "", at: now, place: PLACES[S(req.place)] ? S(req.place) : "", cls: Math.max(0, Math.min(20, Math.floor(N(req.cls)))) });
     } else if (a === "delPost") {
       st.del("posts", function (p) { return S(p.id) === S(req.id); });
     } else if (a === "addStudents") {
-      var ids = (Array.isArray(req.ids) ? req.ids : []).map(function (x) { return S(x).trim(); }).filter(Boolean);
-      if (!ids.length) return fail("empty");
-      for (var k = 0; k < ids.length; k++) if (!/^[A-Za-z0-9_-]{1,20}$/.test(ids[k])) return fail("badid");
-      var cur = students(st), taken = {}, maxPlot = -1, added = 0;
+      var cls = Math.floor(N(req.cls)), num = Math.floor(N(req.count));
+      if (!(cls >= 1 && cls <= 20 && num >= 1 && num <= 40)) return fail("badclass");
+      var cur = students(st), taken = {}, maxPlot = -1;
       cur.forEach(function (s) { taken[s.nick] = 1; maxPlot = Math.max(maxPlot, s.plot); });
-      ids.forEach(function (id) {
-        if (byNo(st, id)) return;
+      for (var k = 0; k < num; k++) {
         var nick = newNick(st, taken); taken[nick] = 1;
-        st.add("students", { no: id, nick: nick, seed: nick + id, plot: ++maxPlot, pin: "", claimedAt: "" }); added++;
-      });
-      st.bump(); var r = stateFor(st, w); r.added = added; return r;
-    } else if (a === "reroll" || a === "delStudent" || a === "resetPin" || a === "openLand") {
+        st.add("students", { no: newCode(st, cls), nick: nick, seed: nick + st.uid(), plot: ++maxPlot, pin: "", claimedAt: "" });
+      }
+      st.bump(); var r = stateFor(st, w); r.added = num; return r;
+    } else if (a === "reroll" || a === "delStudent" || a === "newCode" || a === "openLand") {
       var s0 = byPid(st, req.id);
       if (!s0) return fail("nostudent");
       if (a === "reroll") {
         var tk = {}; students(st).forEach(function (s) { tk[s.nick] = 1; });
-        var nn = newNick(st, tk), seed = nn + s0.no;
-        st.put("students", ["no"], { no: s0.no, nick: nn, seed: seed, plot: s0.plot, pin: s0.pin, claimedAt: s0.claimedAt });
-        st.rows("subs").forEach(function (r) { if (S(r.no) === s0.no) { r.nick = nn; st.put("subs", ["postId", "no"], r); } });
-        st.rows("grants").forEach(function (r) { if (S(r.no) === s0.no) { r.nick = nn; st.put("grants", ["id"], r); } });
-        st.rows("lands").forEach(function (r) { if (S(r.no) === s0.no) { r.nick = nn; st.put("lands", ["no"], r); } });
-        st.rows("homes").forEach(function (r) { if (S(r.no) === s0.no) { r.nick = nn; st.put("homes", ["no"], r); } });
+        var nn = newNick(st, tk);
+        moveRows(st, s0.no, { nick: nn, seed: nn + st.uid() });
       } else if (a === "delStudent") {
         st.del("students", function (r) { return S(r.no) === s0.no; });
-        ["subs", "grants", "lands", "homes"].forEach(function (t) { st.del(t, function (r) { return S(r.no) === s0.no; }); });
-      } else if (a === "resetPin") {
-        st.put("students", ["no"], { no: s0.no, nick: s0.nick, seed: s0.seed, plot: s0.plot, pin: "", claimedAt: "" });
+        ["subs", "grants", "lands", "homes", "picks", "gifts", "houses", "lots"].forEach(function (t) { st.del(t, function (r) { return S(r.no) === s0.no; }); });
+      } else if (a === "newCode") {
+        moveRows(st, s0.no, { no: newCode(st, parseInt(s0.no, 10) || 1) });
       } else ensureLand(st, s0, now);
     } else if (a === "grant") {
       var it = items(req.items), note = S(req.note).trim().slice(0, LIM.note);
@@ -220,5 +319,5 @@ var EreverseCore = (function () {
     catch (e) { return { ok: false, error: "server", msg: String(e && e.message || e) }; }
   }
 
-  return { HOME_R: HOME_R, HOME_GAP: HOME_GAP, handle: handle, isWrite: function (a) { return !!WRITES[a]; }, TABLES: TABLES, MK: MK, BUILD: BUILD, LIM: LIM };
+  return { HOME_R: HOME_R, HOME_GAP: HOME_GAP, handle: handle, isWrite: function (a) { return !!WRITES[a]; }, TABLES: TABLES, MK: MK, BUILD: BUILD, WALLS: WALLS, wallOf: wallOf, LIM: LIM };
 })();

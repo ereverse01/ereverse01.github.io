@@ -1,20 +1,25 @@
-/* eReverse 세계지도: 기존 ereverse 3D 세계(떠 있는 행성, 두 대륙)를 가져와 수업 대륙에 우리 반 시민의 집을 세운다.
+/* eReverse 세계지도: 기존 ereverse 3D 세계(떠 있는 행성과 두 섬: 작전기지·개척지)를 가져와 개척지에 우리 반 시민의 집을 세운다.
    three.js r128(전역 THREE)과 OrbitControls가 먼저 로드되어 있어야 한다. */
 (function () {
 "use strict";
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const SEA = 0.2, R_WORLD = 15, TOP = 0.6;
 const CONT = {
-  work: { name: "업무 대륙", sub: "선생님의 일터", center: [-6.2, 0, 0.2] },
-  class: { name: "수업 대륙", sub: "우리 반 시민이 사는 땅", center: [6.2, 0, 0.2] }
+  work: { name: "작전기지", sub: "사령탑·자료실·훈련장·보고소", center: [-6.8, 0, 0], scale: 1.1 },
+  class: { name: "개척지", sub: "나의 문명을 건설하는 땅", center: [6.8, 0, 0], scale: 1 }
 };
-const WORK_SPOTS = [[-2.75, 0.75], [-1.4, 2.05], [0.05, 1.45], [2.75, 0.15]];
+const WORK_SPOTS = [[-2.9, 0], [-1.1, 2.3], [0.3, -0.9], [2.5, 1.4]]; // 자료실 · 보고소 · 사령탑 · 훈련장
+/* 작전기지의 장소: 누르면 해당 메뉴로 들어간다 */
+const PLACES = { command: "사령탑", archive: "자료실", training: "훈련장", report: "보고소" };
+let placeGroup = null;
+const SPOTS = { work: WORK_SPOTS };
 const COLS = 6, GX = 1.2, GZ = 1.2;
 
 let host, renderer, scene, camera, controls, world, ro;
 let built = false, running = false, raf = 0, onPick = null, onEnter = null;
-let HOUSE, TREE, ship, shipIre, updateShip = null, shipGoTo = null, pauseShift = null, bubble = null, pausedAt = 0;
+let HOUSE, TREE, ship, shipIre, updateShip = null, pauseShift = null, bubble = null, pausedAt = 0;
 const say = { text: "", until: 0 };
+const barEls = {};
 let citizens = [], sig = "", cityGroup = null, hover = null, tip, labelEls = {}, frameN = 0;
 const updaters = [];
 const contGroups = {};
@@ -193,15 +198,15 @@ function build() {
 
   /* ---------- 대륙 ---------- */
   const VILLAGE = []; for (let x = -3.6; x <= 3.61; x += 1.2) for (let z = -3.6; z <= 3.61; z += 1.2) VILLAGE.push([x, z]);
-  function blobR(t, seed) { return 4.6 * (1 + 0.1 * Math.sin(3 * t + seed) + 0.06 * Math.sin(5 * t + seed * 2) + 0.035 * Math.sin(8 * t + seed * 3)); }
+  function blobR(t, seed, k) { return 4.6 * (k || 1) * (1 + 0.1 * Math.sin(3 * t + seed) + 0.06 * Math.sin(5 * t + seed * 2) + 0.035 * Math.sin(8 * t + seed * 3)); }
   function segDist(px, pz, ax, az, bx, bz) { const dx = bx - ax, dz = bz - az, l = dx * dx + dz * dz; let k = l ? ((px - ax) * dx + (pz - az) * dz) / l : 0; k = Math.max(0, Math.min(1, k)); return Math.hypot(px - ax - k * dx, pz - az - k * dz); }
   function makeHeight(id) {
-    const seed = id === "work" ? 0.7 : 2.4, sx = 1.12, sz = 0.92, off = id === "work" ? 3.1 : 17.3;
-    const pts = id === "work" ? WORK_SPOTS : VILLAGE;
-    const segs = []; if (id === "work") for (let i = 0; i < pts.length - 1; i++) segs.push([pts[i], pts[i + 1]]);
+    const seed = { work: 0.7, class: 2.4 }[id], sx = 1.12, sz = 0.92, off = { work: 3.1, class: 17.3 }[id], ks = CONT[id].scale;
+    const pts = SPOTS[id] || VILLAGE;
+    const segs = []; if (SPOTS[id]) for (let i = 0; i < pts.length - 1; i++) segs.push([pts[i], pts[i + 1]]);
     return function (x, z) {
       const u = x / sx, v = -z / sz, d = Math.hypot(u, v), t = Math.atan2(v, u);
-      const edge = blobR(t, seed) - d;
+      const edge = blobR(t, seed, ks) - d;
       if (edge < 0) return SEA - 0.25 + edge * 0.6;
       let y = SEA - 0.25 + (TOP - SEA + 0.25) * smooth(0, 0.8, edge);
       let near = 99; pts.forEach(p => near = Math.min(near, Math.hypot(x - p[0], z - p[1])));
@@ -232,8 +237,9 @@ function build() {
     const h = makeHeight(id);
     const geo = new THREE.PlaneGeometry(14, 12, 150, 128); geo.rotateX(-Math.PI / 2);
     const p = geo.attributes.position, col = new Float32Array(p.count * 3), c = new THREE.Color();
-    const grass = new THREE.Color(id === "work" ? 0x9cbf55 : 0x5cc08e), grass2 = new THREE.Color(id === "work" ? 0xc9b25a : 0x3e9e78);
-    const sand = new THREE.Color(0xf0d9a4), rock = new THREE.Color(0x8b7f9c), snow = new THREE.Color(0xf6f4ff), soil = new THREE.Color(id === "work" ? 0xd98a4a : 0x2a9d8f);
+    const PAL = { work: [0x9cbf55, 0xc9b25a, 0xd98a4a, 0x8a9a3a], class: [0x5cc08e, 0x3e9e78, 0x2a9d8f, 0x2a8a7a] }[id];
+    const grass = new THREE.Color(PAL[0]), grass2 = new THREE.Color(PAL[1]);
+    const sand = new THREE.Color(0xf0d9a4), rock = new THREE.Color(0x8b7f9c), snow = new THREE.Color(0xf6f4ff), soil = new THREE.Color(PAL[2]);
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i), z = p.getZ(i), y = h(x, z); p.setY(i, y);
       if (y < SEA + 0.12) c.copy(y < SEA - 0.1 ? soil : sand);
@@ -247,18 +253,18 @@ function build() {
     land.receiveShadow = true; land.castShadow = true; g.add(land);
     const trunkG = new THREE.CylinderGeometry(0.05, 0.07, 0.3, 5); trunkG.translate(0, 0.15, 0);
     const crownG = new THREE.ConeGeometry(0.28, 0.75, 6); crownG.translate(0, 0.62, 0);
-    const N = 170, trunks = new THREE.InstancedMesh(trunkG, new THREE.MeshStandardMaterial({ color: 0x6b4426, flatShading: true }), N);
+    const N = id === "work" ? 55 : 170, trunks = new THREE.InstancedMesh(trunkG, new THREE.MeshStandardMaterial({ color: 0x6b4426, flatShading: true }), N);
     const crowns = new THREE.InstancedMesh(crownG, new THREE.MeshStandardMaterial({ color: 0xffffff, flatShading: true }), N);
     trunks.castShadow = crowns.castShadow = true;
     const mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), ps = new THREE.Vector3();
-    const tc = [new THREE.Color(0x2f7d4f), new THREE.Color(0x3f9a5c), new THREE.Color(0x5aae5f), new THREE.Color(id === "work" ? 0x8a9a3a : 0x2a8a7a)];
+    const tc = [new THREE.Color(0x2f7d4f), new THREE.Color(0x3f9a5c), new THREE.Color(0x5aae5f), new THREE.Color(PAL[3])];
     let k = 0, tries = 0;
     while (k < N && tries < 6000) {
       tries++;
       const x = (Math.random() - 0.5) * 12, z = (Math.random() - 0.5) * 10, y = h(x, z);
       if (y < SEA + 0.15 || y > 2.3) continue;
       if (id === "class" && Math.abs(x) < 4.2 && Math.abs(z) < 3.7) continue;
-      if (id === "work" && WORK_SPOTS.some(pl => Math.hypot(x - pl[0], z - pl[1]) < 1.2)) continue;
+      if (SPOTS[id] && SPOTS[id].some(pl => Math.hypot(x - pl[0], z - pl[1]) < 1.7)) continue;
       if (y < TOP + 0.15 && vnoise(x * 0.8 + 4, z * 0.8) < 0.72) continue;
       const s = 0.7 + Math.random() * 0.7;
       ps.set(x, y - 0.02, z); sc.set(s, s * (0.9 + Math.random() * 0.4), s); q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.random() * 6);
@@ -267,12 +273,29 @@ function build() {
     trunks.count = crowns.count = k; g.add(trunks, crowns);
     return g;
   }
-  continent("work");
-  continent("class");
+  continent("work"); continent("class");
+  const mt = (grp, type, x, z, sx, sy, rot) => { const m = tileModel(type, h32(type + x + z) % 97); m.scale.set(sx, sy, sx); m.position.set(x, TOP, z); m.rotation.y = rot || 0; grp.add(m); return m; };
+  const flagAt = (grp, x, z, col) => { grp.add(mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.4, 5), M(0xdddddd), x, TOP + 0.7, z)); const f = mesh(new THREE.BoxGeometry(0.5, 0.28, 0.02), M(col), x + 0.27, TOP + 1.25, z); f.castShadow = false; grp.add(f); };
+  /* 작전기지: 장소마다 따로 바닥(지형)을 깔고 건물·이름표를 세운다. 어느 것을 눌러도 그 장소로 들어간다 */
+  { placeGroup = new THREE.Group(); contGroups.work.add(placeGroup);
+    const place = (key, i, color, labelY) => {
+      const g = new THREE.Group(); g.position.set(WORK_SPOTS[i][0], 0, WORK_SPOTS[i][1]); g.userData.place = key; placeGroup.add(g);
+      g.add(mesh(new THREE.CylinderGeometry(1.08, 1.16, 0.14, 8), M(color), 0, TOP + 0.03, 0));
+      const sp = EreverseModels.nameSprite(PLACES[key], 1.9, 0.48); sp.material.depthTest = false; sp.renderOrder = 5; sp.position.set(0, TOP + labelY, 0); g.add(sp);
+      return g;
+    };
+    const cmd = place("command", 2, 0xe8b04b, 2.3); mt(cmd, "tower", 0, 0, 1.2, 1.5);
+    const arc = place("archive", 0, 0x5b8fd6, 1.8); mt(arc, "school", 0, 0, 1.5, 1.5, 0.3);
+    const trn = place("training", 3, 0xd9694f, 1.7);
+    [[-0.45, -0.15], [0.45, -0.15], [0, 0.4]].forEach(([x, z]) => {
+      trn.add(mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.55, 5), M(0x7a4b2a), x, TOP + 0.35, z));
+      [[0.3, 0xffffff], [0.2, 0xe04b4b], [0.09, 0xffffff]].forEach(([r, c], k) => { const d = mesh(new THREE.CylinderGeometry(r, r, 0.05, 16), M(c), x, TOP + 0.75, z + k * 0.015); d.rotation.x = Math.PI / 2; trn.add(d); });
+    });
+    const rpt = place("report", 1, 0x8f7bd8, 2.8);
+    const lh = new THREE.Group(); lh.position.set(0, TOP, 0); rpt.add(lh);
+    [[0.34, 0.26, 0xffffff], [0.3, 0.24, 0xe04b4b], [0.26, 0.22, 0xffffff]].forEach(([r, h, c], i) => lh.add(mesh(new THREE.CylinderGeometry(r * 0.8, r, h * 2.4, 10), M(c), 0, 0.3 + i * 0.58, 0)));
+    lh.add(mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.22, 10), M(0xfff3a0, { emissive: 0xffd54f, emissiveIntensity: 0.9 }), 0, 2.0, 0)); lh.add(mesh(new THREE.ConeGeometry(0.28, 0.3, 10), M(0xc9654a), 0, 2.25, 0)); }
   const roofs = [0xe8833a, 0xd95d7a, 0x2a9d8f, 0x5b6bc4, 0xc9654a];
-  WORK_SPOTS.forEach((s, i) => { contGroups.work.add(house(s[0], s[1], roofs[i % 5], 1.5, i)); });
-  contGroups.work.add(tree(-0.6, 0.2, 1.2), tree(1.4, 1.2, 1), tree(-3.8, 1.8, 1.1));
-
 
   /* ---------- 화려한 장식: 무지개, 열기구, 반딧불, 꼬마전구 ---------- */
   (function () {
@@ -396,71 +419,32 @@ function build() {
   })();
   ship.position.set(2.5, 3.2, 3.5);
 
-  /* 자동 운항: 대륙과 시민 집을 차례로 돌아다니며 인사한다 */
-  let leg = null, dwellUntil = 0, curKey = "class", queue = [];
-  const shipSayNow = (text, ms) => { say.text = text; say.until = performance.now() + ms; };
-  function slotPos(i, n) {
-    const rows = Math.max(1, Math.ceil(n / COLS));
-    return [(i % COLS - (COLS - 1) / 2) * GX, (Math.floor(i / COLS) - (rows - 1) / 2) * GZ];
-  }
-  function targets() {
-    const list = [
-      { key: "work", pos: new THREE.Vector3(-6.2, 2.8, 0.2), text: "여기는 업무 대륙이에요!" },
-      { key: "class", pos: new THREE.Vector3(6.2, 2.8, 0.2), text: "여기는 수업 대륙이에요. 우리 반 시민이 살아요!" }
-    ];
-    citizens.forEach((c, i) => {
-      if (!c.opened) return;
-      const [x, z] = slotPos(i, citizens.length);
-      list.push({ key: "c" + c.no, pos: new THREE.Vector3(6.2 + x, TOP + 1.9, 0.2 + z), text: c.nick + "의 마을이에요!" });
-    });
-    return list;
-  }
-  function launch(t) {
-    const now = performance.now(), from = ship.position.clone();
-    const mid = from.clone().lerp(t.pos, 0.5); mid.y += 1.8 + from.distanceTo(t.pos) * 0.12;
-    leg = { from, mid, to: t.pos.clone(), t0: now, ms: 2600 + from.distanceTo(t.pos) * 330, t };
-    curKey = t.key; say.until = 0;
-  }
-  shipGoTo = function (key) { const t = targets().find(x => x.key === key); if (t) { queue = [t]; dwellUntil = 0; if (leg) leg = null; launch(queue.shift()); } };
-  function nextTarget() {
-    if (queue.length) return queue.shift();
-    const all = targets().filter(t => t.key !== curKey);
-    if (!all.length) return null;
-    const cit = all.filter(t => t.key[0] === "c" && t.key !== "class");
-    const r = Math.random();
-    if (cit.length && r < 0.6) return cit[Math.floor(Math.random() * cit.length)];
-    const cont = all.filter(t => t.key === "work" || t.key === "class");
-    return (cont.length ? cont : all)[Math.floor(Math.random() * (cont.length ? cont.length : all.length))];
-  }
-  const bez = (a, m, b, e) => { const u = 1 - e; return new THREE.Vector3(u * u * a.x + 2 * u * e * m.x + e * e * b.x, u * u * a.y + 2 * u * e * m.y + e * e * b.y, u * u * a.z + 2 * u * e * m.z + e * e * b.z); };
-  const qLevel = new THREE.Quaternion(), eul = new THREE.Euler(), vtmp = new THREE.Vector3();
+  /* 자동 운항: 대륙을 가리지 않도록 카메라에서 볼 때 행성 너머의 우주를 오가며 가끔 인사한다 */
+  const LINES = ["작전기지의 사령탑에서 안내를 확인해요!", "과제는 보고소에 제출해요!", "받은 재료로 개척지에 문명을 건설해요!", "훈련장에서 활동과 게임을 해 봐요!"];
+  const ORBIT_R = 20, goal = new THREE.Vector3(), prev = new THREE.Vector3(), eul = new THREE.Euler(), qLevel = new THREE.Quaternion(), vtmp = new THREE.Vector3();
+  let nextSay = 0, lineNo = 0, placed = false;
   updateShip = function (t, now) {
-    if (leg) {
-      const k = Math.min(1, (now - leg.t0) / leg.ms), e = ease(k);
-      const pos = bez(leg.from, leg.mid, leg.to, e), ahead = bez(leg.from, leg.mid, leg.to, Math.min(1, e + 0.03));
-      ship.position.copy(pos);
-      if (ahead.distanceToSquared(pos) > 1e-6) ship.lookAt(ahead);
-      ship.rotateZ(0.25 * Math.sin(Math.PI * k));
-      if (k >= 1) { shipSayNow(leg.t.text, 4200); dwellUntil = now + 4600; leg = null; }
-    } else {
-      ship.position.y += 0.0035 * Math.sin(t * 2.2);
-      eul.set(0.05, Math.atan2(camera.position.x - ship.position.x, camera.position.z - ship.position.z), 0);
-      qLevel.setFromEuler(eul); ship.quaternion.slerp(qLevel, 0.06);
-      if (!reduce && now > dwellUntil) { const n = nextTarget(); if (n) launch(n); }
-    }
+    const sway = reduce ? 0.6 : Math.sin(t * 0.16);
+    const a = Math.atan2(camera.position.x, camera.position.z) + Math.PI + sway * 0.85;
+    goal.set(Math.sin(a) * ORBIT_R, 1.6 + (reduce ? 0 : Math.sin(t * 0.55) * 1.3), Math.cos(a) * ORBIT_R);
+    prev.copy(ship.position);
+    if (placed) ship.position.lerp(goal, 0.025); else { ship.position.copy(goal); placed = true; }
+    eul.set(0.05, Math.atan2(camera.position.x - ship.position.x, camera.position.z - ship.position.z), (prev.x - ship.position.x) * 1.5);
+    qLevel.setFromEuler(eul); ship.quaternion.slerp(qLevel, 0.08);
+    if (!reduce && now > nextSay) { say.text = LINES[lineNo++ % LINES.length]; say.until = now + 4200; nextSay = now + 14000; }
     shipLights.forEach((l, i) => { l.material.emissiveIntensity = 0.6 + 1.4 * (0.5 + 0.5 * Math.sin(t * 5 - i * 0.8)); });
-    const talking = !leg && now < say.until;
+    const talking = now < say.until;
     shipIre.armR.rotation.z += ((talking ? 2.5 + 0.35 * Math.sin(t * 7) : -0.15) - shipIre.armR.rotation.z) * 0.2;
     shipIre.legL.rotation.x = shipIre.legR.rotation.x = 0; shipIre.fig.position.y = 0.06 + 0.01 * Math.sin(t * 3);
     if (bubble) {
       if (bubble.textContent !== say.text && say.text) bubble.textContent = say.text;
-      bubble.classList.toggle("on", talking);
       vtmp.copy(ship.position); vtmp.y += 1.1; vtmp.project(camera);
+      bubble.classList.toggle("on", talking && vtmp.z < 1 && Math.abs(vtmp.x) < 0.9 && Math.abs(vtmp.y) < 0.9);
       bubble.style.left = ((vtmp.x + 1) / 2 * host.clientWidth) + "px"; bubble.style.top = ((1 - vtmp.y) / 2 * host.clientHeight) + "px";
     }
   };
-  pauseShift = function (d) { if (leg) leg.t0 += d; dwellUntil += d; say.until += d; };
-  say.text = "안녕! 나는 이레야. 우주선으로 도시를 돌아보는 중이야."; say.until = performance.now() + 5000; dwellUntil = performance.now() + 5200;
+  pauseShift = function (d) { say.until += d; nextSay += d; };
+  say.text = "안녕! 나는 이레야. 우주선으로 우주를 날아다니는 중이야."; say.until = performance.now() + 5000; nextSay = performance.now() + 12000;
 
 }
 
@@ -484,6 +468,11 @@ function rebuildCity() {
       part(g, slab, sm("slabE", 0x6f8f64), 0, 0.03, 0);
       part(g, flagPole, sm("fpm", 0xe9e4d6), 0.3, 0.2, 0.3);
       part(g, flagTri, sm("ftm", 0xc9cde6), 0.34, 0.32, 0.3);
+    } else if (c.wall) {
+      part(g, rim, sm("rim", accent), 0, 0.02, 0);
+      part(g, slab, sm("slabO", 0x4fb865), 0, 0.05, 0);
+      const hs = EreverseHouse.model(c.wall); hs.scale.setScalar(0.75); hs.position.set(0, 0.08, 0); g.add(hs);
+      const sp = nameSprite(c.nick); sp.position.set(0, 0.7, 0.6); g.add(sp);
     } else if (c.tiles) {
       part(g, rim, sm("rim", accent), 0, 0.02, 0);
       part(g, slab, sm("slabO", 0x4fb865), 0, 0.05, 0);
@@ -513,35 +502,50 @@ function rebuildCity() {
 function ui() {
   const labels = document.createElement("div"); labels.className = "wlabels"; host.appendChild(labels);
   Object.keys(CONT).forEach(id => {
-    const b = document.createElement(id === "class" ? "button" : "div"); b.className = "wtag " + id;
-    if (id === "class") { b.type = "button"; b.setAttribute("aria-label", "수업 대륙: 마을로 들어가기"); b.addEventListener("click", enter); }
+    const b = document.createElement("button"); b.className = "wtag " + id; b.type = "button"; b.setAttribute("aria-label", CONT[id].name + " 들어가기"); b.addEventListener("click", () => enter(id));
     const t = document.createElement("b"); t.textContent = CONT[id].name; const s = document.createElement("span"); s.textContent = CONT[id].sub;
     b.append(t, s); labels.appendChild(b); labelEls[id] = b;
   });
   tip = document.createElement("div"); tip.className = "wtip"; tip.hidden = true; host.appendChild(tip);
   bubble = document.createElement("div"); bubble.className = "wsay"; host.appendChild(bubble);
   const bar = document.createElement("div"); bar.className = "wbar";
-  [["all", "전체 보기"], ["class", "수업 대륙"], ["work", "업무 대륙"]].forEach(([k, label]) => {
-    const b = document.createElement("button"); b.type = "button"; b.className = "wbtn"; b.textContent = label;
-    b.addEventListener("click", () => { if (k === "class") return enter(); focus(k); if (k !== "all" && shipGoTo) shipGoTo(k); }); bar.appendChild(b);
+  [["all", "전체 보기"], ["work"], ["class"]].forEach(([k, label]) => {
+    const b = document.createElement("button"); b.type = "button"; b.className = "wbtn"; b.textContent = label || CONT[k].name; barEls[k] = b;
+    b.addEventListener("click", () => { focus(k); }); bar.appendChild(b);
   });
   host.appendChild(bar);
-  const hint = document.createElement("div"); hint.className = "whint"; hint.textContent = "수업 대륙을 누르면 마을로 들어가요. 가까이 확대해서 집을 누르면 그 시민의 땅이 열려요. 우주선의 이레도 눌러 보세요.";
+  const hint = document.createElement("div"); hint.className = "whint"; hint.textContent = "기지의 건물이나 섬 이름표를 누르면 안으로 들어가요. 가까이 확대해서 집을 누르면 그 시민의 땅이 열려요. 우주선의 이레도 눌러 보세요.";
   host.appendChild(hint);
 }
 
 /* ---------- 카메라 이동 ---------- */
 let tween = null;
 function focus(k) {
-  const to = k === "class" ? { t: [6.2, 0.6, 0.2], p: [6.2, 7.2, 8.4] } : k === "work" ? { t: [-6.2, 0.6, 0.2], p: [-6.2, 8.5, 11] } : { t: [0, 0, 0], p: [0, 15, 30] };
+  const c = CONT[k], to = c ? { t: [c.center[0], 0.6, c.center[2]], p: [c.center[0], k === "work" ? 11.5 : 8.2, c.center[2] + 10] } : { t: [0, 0, 0], p: [0, 17, 30] };
   tween = { t0: performance.now(), ms: reduce ? 1 : 1000, fp: camera.position.clone(), ft: controls.target.clone(), tp: new THREE.Vector3(...to.p), tt: new THREE.Vector3(...to.t) };
   controls.autoRotate = false;
+}
+
+/* 화면 전환: "all" 은 세계지도, "work" 는 작전기지를 화면 가득 확대한 모습 */
+let curView = "all", lastShape = "";
+/* 화면 비율에 맞춘 카메라 자리. 세로 화면에서는 뒤로 물러나 두 섬(또는 기지)이 모두 들어오게 한다 */
+function framing(k) {
+  const aspect = (host.clientWidth || 1) / (host.clientHeight || 1);
+  if (k !== "work") { const far = Math.max(1, Math.min(1.55, 0.68 / aspect)); return { t: [0, 0, 0], p: [0, 17 * far, 30 * far] }; }
+  const c = CONT.work.center, far = Math.max(1, Math.min(1.45, 0.85 / aspect));
+  return { t: [c[0], 1.4, c[2] - 0.5], p: [c[0], 1.4 + 9.8 * far, c[2] - 0.5 + 10.2 * far] };
+}
+function view(k) {
+  if (!built || k === curView) return;
+  curView = k; tip.hidden = true;
+  const f = framing(k); focus("all"); tween.tt.set(...f.t); tween.tp.set(...f.p);
+  if (k === "all") controls.autoRotate = !reduce;
 }
 
 /* ---------- 선택과 말풍선 ---------- */
 const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
 const NEAR = 20; // 카메라가 이보다 가까울 때만 집을 하나씩 고른다. 멀리서는 대륙 전체가 마을 입구다.
-function enter() { tip.hidden = true; if (onEnter) onEnter(); }
+function enter(id) { tip.hidden = true; if (onEnter) onEnter(id || "class"); }
 /* 누른 곳: 가까이서 집 → { no }, 수업 대륙 → { enter: true }, 그 밖 → null */
 function pickAt(ev) {
   const r = renderer.domElement.getBoundingClientRect();
@@ -550,9 +554,12 @@ function pickAt(ev) {
   if (cityGroup && camera.position.distanceTo(controls.target) < NEAR) {
     for (const h of ray.intersectObjects(cityGroup.children, true)) { let o = h.object; while (o && !o.userData.no) o = o.parent; if (o) return { no: o.userData.no }; }
   }
+  const spot = placeGroup && ray.intersectObjects(placeGroup.children, true)[0];
+  if (spot) { let q = spot.object; while (q && !q.userData.place) q = q.parent; if (q) return { enter: q.userData.place }; }
   const first = ray.intersectObjects([contGroups.work, contGroups.class, cityGroup].filter(Boolean), true).find(h => h.point.y > SEA);
-  let o = first && first.object; while (o && o !== contGroups.class && o !== cityGroup) o = o.parent;
-  return o ? { enter: true } : null;
+  let o = first && first.object, id = null;
+  while (o) { if (o === cityGroup || o === contGroups.class) { id = "class"; break; } if (o === contGroups.work) { id = "work"; break; } o = o.parent; }
+  return id ? { enter: id } : null;
 }
 function wire() {
   const el = renderer.domElement;
@@ -564,18 +571,19 @@ function wire() {
     if (moved > 6) return;
     const r = renderer.domElement.getBoundingClientRect();
     mouse.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); ray.setFromCamera(mouse, camera);
-    if (ship && ray.intersectObject(ship, true).length) { say.text = "안녕! 나는 이레야. 같이 도시를 둘러볼래?"; say.until = performance.now() + 4000; return; }
-    const hit = pickAt(e); if (!hit) return; if (hit.enter) enter(); else if (onPick) onPick(hit.no);
+    if (ship && !(placeGroup && ray.intersectObjects(placeGroup.children, true).length) && ray.intersectObject(ship, true).length) { say.text = "안녕! 나는 이레야. 같이 도시를 둘러볼래?"; say.until = performance.now() + 4000; return; }
+    const hit = pickAt(e); if (!hit) return; if (hit.enter) enter(hit.enter); else if (onPick) onPick(hit.no);
   });
   el.addEventListener("pointermove", e => {
     if (pend || e.buttons) return; pend = true;
     requestAnimationFrame(() => {
       pend = false;
-      const hit = pickAt(e), no = hit && hit.no;
+      let hit = pickAt(e); if (hit && curView === "work" && hit.enter === "work") hit = null;
+      const no = hit && hit.no;
       hover = no || null; el.style.cursor = hit ? "pointer" : "grab";
       if (hit) {
         const c = citizens.find(x => x.no === no);
-        tip.textContent = hit.enter ? "마을로 들어가기" : c ? c.nick + (c.opened ? " · 건물 " + c.count + "채" : " · 아직 빈 땅") : "";
+        tip.textContent = hit.enter ? (PLACES[hit.enter] || CONT[hit.enter].name) + " 들어가기" : c ? c.nick + (c.opened ? " · 건물 " + c.count + "채" : " · 아직 빈 땅") : "";
         const r = host.getBoundingClientRect(); tip.style.left = (e.clientX - r.left + 14) + "px"; tip.style.top = (e.clientY - r.top + 14) + "px"; tip.hidden = false;
       } else tip.hidden = true;
     });
@@ -602,7 +610,7 @@ function frame(now) {
   renderer.render(scene, camera);
   const w = host.clientWidth, h = host.clientHeight;
   Object.keys(labelEls).forEach(id => {
-    tmp.set(CONT[id].center[0], id === "class" ? 4.8 : 4.0, CONT[id].center[2]).project(camera);
+    tmp.set(CONT[id].center[0], id === "class" ? 4.8 : 5.4, CONT[id].center[2]).project(camera);
     const el = labelEls[id];
     el.style.opacity = tmp.z < 1 ? 1 : 0;
     el.style.left = ((tmp.x + 1) / 2 * w) + "px"; el.style.top = ((1 - tmp.y) / 2 * h) + "px";
@@ -614,22 +622,25 @@ function resize() {
   renderer.setSize(w, h, false); camera.aspect = w / h;
   camera.fov = w / h < 0.8 ? 62 : w / h < 1.2 ? 52 : 42;
   camera.updateProjectionMatrix();
+  const shape = w + "x" + h;
+  if (controls && shape !== lastShape) { lastShape = shape; const f = framing(curView); tween = null; controls.target.set(...f.t); camera.position.set(...f.p); }
 }
 
 window.EreverseWorld = {
   /* host: 3D 화면을 담는 요소. 처음 한 번만 만들어 지고 이후 다른 곳으로 옮겨도 된다. */
-  mount(el, pick, enterVillage) {
+  mount(el, pick, enterVillage, names) {
     if (built) return true;
+    if (names) Object.keys(names).forEach(k => { if (CONT[k]) Object.assign(CONT[k], names[k]); });
     host = el; onPick = pick; onEnter = enterVillage;
     try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false }); } catch (e) { return false; }
     renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.75));
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    renderer.domElement.setAttribute("aria-label", "eReverse 세계지도: 업무 대륙과 수업 대륙이 떠 있는 작은 행성");
+    renderer.domElement.setAttribute("aria-label", "eReverse 세계지도: 작전기지와 개척지가 떠 있는 작은 행성");
     host.appendChild(renderer.domElement);
     build();
     controls = new THREE.OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true; controls.dampingFactor = 0.08;
-    controls.minDistance = 7; controls.maxDistance = 48; controls.maxPolarAngle = Math.PI * 0.49; controls.enablePan = false;
+    controls.minDistance = 7; controls.maxDistance = 60; controls.maxPolarAngle = Math.PI * 0.49; controls.enablePan = false;
     controls.autoRotate = !reduce; controls.autoRotateSpeed = 0.5;
     controls.target.set(0, 0, 0);
     built = true;
@@ -638,11 +649,11 @@ window.EreverseWorld = {
     return true;
   },
   setCitizens(list) {
-    const s = JSON.stringify(list.map(c => [c.no, c.nick, c.seed, c.opened, c.count, c.tiles || null]));
+    const s = JSON.stringify(list.map(c => [c.no, c.nick, c.seed, c.opened, c.count, c.tiles || null, c.wall || null]));
     citizens = list; if (s === sig) return; sig = s; rebuildCity();
   },
   start() { if (!built || running) return; running = true; if (pausedAt && pauseShift) pauseShift(performance.now() - pausedAt); pausedAt = 0; resize(); raf = requestAnimationFrame(frame); },
   stop() { if (running) pausedAt = performance.now(); running = false; cancelAnimationFrame(raf); },
-  resize
+  view, resize
 };
 })();
