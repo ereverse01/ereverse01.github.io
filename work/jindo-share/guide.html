@@ -20,6 +20,7 @@
   summary { cursor:pointer; font-weight:700 }
   ol,ul { padding-left:22px; margin:6px 0 }
   .btn { display:block; text-align:center; background:#2f3566; color:#fff; text-decoration:none; font-weight:700; padding:13px; border-radius:10px; margin-top:14px }
+  body.side main { margin-left:0 }
   .note { background:var(--soft); border-radius:10px; padding:10px 14px; font-size:15px }
 </style>
 </head>
@@ -38,7 +39,7 @@
     <li>시간표 엑셀을 올리고 본인 이름을 골라요. 칸에 직접 적어도 돼요.</li>
     <li>휴일, 시간표, 학기 기간을 확인하고 <b>[진도표 보기]</b>를 눌러요.</li>
   </ol>
-  <a class="btn" href="./">진도표 열기</a>
+  <a class="btn" id="openApp" href="./" target="_blank">진도표 새 창으로 열기</a>
 </section>
 
 <details>
@@ -91,5 +92,16 @@
   <p class="muted">'모든 사용자'가 안 보이면 학교 계정 제한일 수 있어요. 개인 구글 계정으로 만들어 보세요.</p>
 </details>
 </main>
+<script>
+// PC에서는 설명서를 왼쪽에 두고 진도표를 오른쪽 새 창으로 연다. 좁은 화면이나 팝업이 막힌 때는 새 탭으로 열린다.
+let appWin = null;
+document.getElementById('openApp').onclick = e => {
+  if (e.ctrlKey || e.shiftKey || e.metaKey || screen.availWidth < 1200) return;
+  if (appWin && !appWin.closed) { e.preventDefault(); appWin.focus(); return; }
+  const guideW = 660, x = screen.availLeft || 0, y = screen.availTop || 0;
+  appWin = window.open('./', '_blank', `popup,left=${x + guideW},top=${y},width=${screen.availWidth - guideW},height=${screen.availHeight}`);
+  if (appWin) { e.preventDefault(); document.body.classList.add('side'); }
+};
+</script>
 </body>
 </html>
