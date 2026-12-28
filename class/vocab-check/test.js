@@ -24,3 +24,7 @@ T('단어 1~3개도 됨', () => { for (const n of [1, 2, 3]) { const s = mk(n); 
 T('다시 하기·단어 바뀜', () => { const s = mk(), r = C.newRec(s), g = s.words[0].w; play(r, s, (q, rec) => (q.w === g && rec.phase === 'diag' ? null : q.w)); C.restart(r, s); assert.equal(r.run, 2); play(r, s, (q) => q.w); assert.equal(C.book(r).length, 1); assert.equal(C.book(r)[0].m, 1);
   const s2 = { ...s, words: [...s.words.slice(1), { w: 'zeal', k: '열의' }] }; C.sync(r, s2); assert.equal(r.phase, 'diag'); assert(r.words[g]); play(r, s2, (q) => q.w); assert.equal(r.phase, 'done'); });
 T('기록 고르기', () => { assert.equal(C.newer({ run: 1, n: 9 }, { run: 2, n: 0 }).run, 2); assert.equal(C.newer(null, 3), 3); });
+T('Claude 답 읽기', () => { const src = "It was waiting to berevealed. We don't see the things that______.\nOur inherent giftsare hidden.";
+  const a = "여기 있어요\n```\n[지문]\nIt was waiting to be revealed. We don’t see the things that ____.\nOur inherent gifts are hidden.\n[단어]\nrevealed = reveal = 드러내다\n- inherent = inherent = 타고난, 고유한\n3. hidden = 숨겨진\nrevealed = reveal = 중복\n```\n";
+  const r = C.parseAnswer(a, src); assert.equal(r.fixed, 'yes'); assert(r.text.includes('be revealed')); assert.deepEqual(r.words.map((x) => [x.w, x.k]), [['reveal', '드러내다'], ['inherent', '타고난, 고유한'], ['hide', '숨겨진']]); assert(r.words[1].s.startsWith('Our'));
+  const bad = C.parseAnswer(a.replace('waiting', 'ready'), src); assert.equal(bad.fixed, 'no'); assert.equal(bad.text, src); });

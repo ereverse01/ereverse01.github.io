@@ -225,33 +225,17 @@ async function translate(w) {
     c[w] = t; store.set('ext', c); return t;
   } catch { return ''; }
 }
-const GEM = 'https://generativelanguage.googleapis.com/v1beta/';
-// 지문 문맥에 맞는 뜻과 단어 고르기: Gemini. 키는 이 기기에만 저장
-async function gemini(key, text, n) {
-  const headers = { 'x-goog-api-key': key, 'Content-Type': 'application/json' };
-  const fail = async (r) => {
-    const m = (await r.json().catch(() => ({}))).error?.message || '';
-    return new Error(/API key|API_KEY/i.test(m) || r.status === 401 || r.status === 403 ? 'API 키가 맞지 않아요. 다시 확인해 주세요.' : r.status === 429 ? '무료 사용량을 다 썼어요. 잠시 뒤 다시 해 주세요.' : r.status >= 500 ? 'Gemini가 붐벼요. 1~2분 뒤 다시 해 주세요.' : `Gemini 오류 (${r.status}) ${m.slice(0, 120)}`);
-  };
-  const get = async (url, opt) => { try { return await fetch(url, { headers, signal: AbortSignal.timeout(60000), ...opt }); } catch { throw new Error('Gemini에 연결하지 못했어요. 인터넷을 확인해 주세요.'); } };
-  const lr = await get(GEM + 'models?pageSize=1000'); if (!lr.ok) throw await fail(lr);
-  const models = ((await lr.json()).models || []).map((m) => m.name.replace('models/', '').match(/^gemini-(\d+(?:\.\d+)?)-flash$/)).filter(Boolean).sort((a, b) => b[1] - a[1]).slice(0, 3).map((m) => m[0]);
-  const str = { type: 'STRING' };
-  const body = JSON.stringify({
-    contents: [{ role: 'user', parts: [{ text: `한국 고등학생이 아래 영어 지문을 읽기 전에 확인할 핵심 어휘를 ${n}개 이내로 골라 줘. 독해에 중요하고 모를 만한 단어를 고르고, 아주 쉬운 단어와 고유명사는 빼 줘.\nform: 지문에 나온 형태 그대로(한 단어)\nword: 원형(동사원형, 단수형)\nmeaning: 이 지문의 문맥에 맞는 짧은 한국어 뜻 1~2개. word의 품사에 맞춰 쓰고, 영어나 설명은 넣지 마. 서로 뜻이 겹치는 단어는 구별되게 써 줘.\n\n[지문]\n${text}` }] }],
-    generationConfig: { responseMimeType: 'application/json', responseSchema: { type: 'ARRAY', items: { type: 'OBJECT', properties: { form: str, word: str, meaning: str }, required: ['form', 'word', 'meaning'] } } },
-  });
-  let err;
-  for (const m of models.length ? models : ['gemini-flash-latest']) {
-    const r = await get(`${GEM}models/${m}:generateContent`, { method: 'POST', body });
-    if (!r.ok) { err = await fail(r); if (r.status === 429 || r.status === 404 || r.status >= 500) continue; throw err; }
-    try { return JSON.parse((await r.json()).candidates[0].content.parts.filter((p) => p.text && !p.thought).map((p) => p.text).join('')); }
-    catch { err = new Error('AI 답을 읽지 못했어요. 다시 눌러 주세요.'); }
-  }
-  throw err;
-}
 
 // ---------- 선생님 ----------
+let clip; // 복사용 숨은 칸
+function copy(t) { // 클릭 직후 바로 되는 방식 + 클립보드 API
+  if (!clip) { clip = document.createElement('textarea'); clip.tabIndex = -1; clip.setAttribute('aria-hidden', 'true'); clip.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;min-height:0;padding:0;opacity:0;pointer-events:none'; document.body.append(clip); }
+  clip.value = t; clip.select();
+  let ok = false; try { ok = document.execCommand('copy'); } catch {}
+  clip.value = ''; clip.blur();
+  if (navigator.clipboard) navigator.clipboard.writeText(t).catch(() => {});
+  return ok;
+}
 const pw = { get: () => { try { return sessionStorage.getItem('vchk.pw') || ''; } catch { return ''; } }, set: (v) => { try { sessionStorage.setItem('vchk.pw', v); } catch {} } };
 // 비밀번호는 이 탭을 닫을 때까지만 기억한다. 시트를 연결하지 않았으면 비밀번호 없이 연다.
 const isTeacher = () => !API_URL || !!pw.get();
@@ -289,11 +273,10 @@ async function teacher(tk) {
     <div class="card"><h2>저장한 지문</h2><ul class="list" id="sets"><li class="mut">불러오는 중…</li></ul></div>
     <div class="card"><h2 id="edt"></h2><label for="ti">제목</label><input type="text" id="ti" placeholder="예: 3과 본문 1">
       <label for="tx">영어 지문</label><textarea id="tx" placeholder="지문을 붙여넣으세요."></textarea>
-      <div class="row"><span>단어 수</span><input type="number" id="lim" min="4" max="50" style="width:80px"><button class="pri" id="mk">문제 만들기</button><button id="ai">AI로 만들기 (문맥에 맞는 뜻)</button></div>
-      <details><summary class="mut">AI 키 (Gemini)</summary><p class="mut">Google AI Studio에서 받은 키를 넣으면 지문을 Gemini에 보내 단어와 뜻을 정해요. 키는 이 기기에만 저장돼요.</p><input type="password" id="key" autocomplete="off" aria-label="Gemini API 키"></details>
+      <div class="row"><span>단어 수</span><input type="number" id="lim" min="4" max="50" style="width:80px"><button class="pri" id="mk">문제 만들기</button><button id="ai">AI로 만들기 (클로드 열기)</button></div>
+      <label for="ans">클로드 답 붙여넣기</label><textarea id="ans" style="min-height:80px" placeholder="[AI로 만들기]로 받은 답을 통째로 붙여넣으면 단어와 뜻이 채워져요."></textarea><div class="row"><button id="ap">단어 넣기</button></div>
       <p id="msg" role="status" class="mut"></p><div id="wl"></div></div>`;
   const msg = (t, bad) => { const m = $('#msg'); if (m) { m.textContent = t; m.className = bad ? 'err' : 'mut'; } };
-  $('#key').value = store.get('gem', ''); $('#key').oninput = (e) => store.set('gem', e.target.value.trim());
 
   const fill = () => {
     $('#edt').textContent = d.id ? `고치는 중: ${d.title}` : '새 지문';
@@ -346,20 +329,24 @@ async function teacher(tk) {
     const no = d.words.filter((x) => x.on && !x.k).length;
     msg(`단어를 뽑았어요. 뜻이 지문에 맞는지 확인하고 저장하세요.${no ? ` 뜻을 찾지 못한 단어가 ${no}개 있어요.` : ''}`);
   });
-  on('#ai', async () => {
-    const key = store.get('gem', ''); if (!key) { $('details').open = true; $('#key').focus(); return msg('AI 키를 먼저 넣어 주세요.', true); }
-    if (!ready()) return;
-    const b = $('#ai'); b.disabled = true; msg('AI가 단어와 뜻을 정하는 중… (10~30초)');
-    try {
-      const text = d.text, out = await gemini(key, text, d.limit); if (tk !== token) return;
-      const ss = C.sentences(text), seen = new Set();
-      d.words = (Array.isArray(out) ? out : []).map((x) => { const f = String(x.form || '').trim(), re = new RegExp('(^|[^A-Za-z])' + f.replace(/[^A-Za-z' -]/g, '.') + '($|[^A-Za-z])', 'i'); return { w: String(x.word || '').trim(), k: String(x.meaning || '').trim(), f, s: ss.find((s) => re.test(s)) || '', on: true }; })
-        .filter((x) => x.w && x.k && !seen.has(x.w) && seen.add(x.w));
-      if (!d.words.length) throw new Error('AI가 단어를 고르지 못했어요. 다시 눌러 주세요.');
-      keep(); words(); msg('AI가 만든 목록이에요. 뜻을 한 번 확인하고 저장하세요.');
-    } catch (e) { if (tk === token) msg(e.message, true); }
-    if (tk === token) b.disabled = false;
+  on('#ai', () => {
+    if (!/[A-Za-z]{3}/.test(d.text)) return msg('영어 지문을 먼저 붙여넣어 주세요.', true);
+    const q = C.prompt(d.text, d.limit || 20), url = 'https://claude.ai/new?q=' + encodeURIComponent(q), long = url.length > 7000;
+    const ok = copy(q); // 질문이 자동으로 채워지지 않을 때 붙여넣을 수 있게 늘 복사해 둔다
+    window.open(long ? 'https://claude.ai/new' : url, '_blank', 'noopener');
+    if (long && !ok) return msg('지문이 길고 복사도 막혀 있어요. 지문을 나눠서 해 주세요.', true);
+    msg((ok ? '지문과 질문을 복사하고 클로드를 열었어요. ' : '클로드를 열었어요. ')
+      + (long ? '클로드 창에 Ctrl+V로 붙여넣어 보내세요.' : '질문을 보내세요. 질문 칸이 비어 있으면 Ctrl+V로 붙여넣으면 돼요.') + ' 답을 복사해 아래 칸에 붙여넣으면 끝나요.');
   });
+  const apply = () => {
+    const v = $('#ans').value; if (!v.trim()) return msg('클로드의 답을 먼저 붙여넣어 주세요.', true);
+    const res = C.parseAnswer(v, d.text);
+    if (!res.words.length) return msg('답에서 단어를 찾지 못했어요. "studied = study = 공부하다"처럼 된 줄까지 복사했는지 확인해 주세요.', true);
+    if (d.words.length && !confirm('지금 단어 목록을 지우고 새로 만들까요?')) return;
+    d.words = res.words; d.text = res.text; keep(); fill(); $('#ans').value = '';
+    msg(`단어 ${res.words.length}개를 넣었어요. ${{ yes: '지문의 띄어쓰기도 고쳤어요. ', same: '', no: '지문은 그대로 뒀으니 띄어쓰기를 확인해 주세요. ' }[res.fixed]}뜻을 한 번 확인하고 저장하세요.`);
+  };
+  on('#ap', apply); on('#ans', () => setTimeout(apply), 'paste');
 
   function build() {
     const seen = new Set();

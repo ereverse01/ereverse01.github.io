@@ -75,6 +75,43 @@ function extract(text, limit) {
   return list.map((x) => ({ w: x.w, k: x.k, f: x.f, s: x.s, on: pick.has(x) }));
 }
 
+// ---------- Claude에게 받기 ----------
+function prompt(text, n) {
+  return `한국 고등학생용 어휘 문제를 만들려고 해. 아래 영어 지문으로 두 가지를 해 줘.
+1. 복사하다 빠진 띄어쓰기만 고친 지문. 단어·문장부호·빈칸(____)은 절대 바꾸지 마.
+2. 독해에 중요하고 학생이 모를 만한 단어 ${n}개 이내. 아주 쉬운 단어와 고유명사는 빼 줘. 뜻은 이 지문의 문맥에 맞는 짧은 한국어 1~2개로, 원형의 품사에 맞춰 쓰고, 단어끼리 뜻이 겹치지 않게 해 줘.
+답은 설명 없이 코드 블록 하나에 아래 형식 그대로 써 줘.
+[지문]
+(띄어쓰기를 고친 지문)
+[단어]
+지문에 나온 형태 = 원형 = 뜻
+(예: studied = study = 공부하다)
+
+--- 영어 지문 ---
+${text.trim()}
+--- 지문 끝 ---`;
+}
+// Claude 답 → { words, text, fixed }. fixed: 'yes' 띄어쓰기 고침 / 'same' 고칠 것 없음 / 'no' 글자가 달라져서(또는 지문이 없어서) 원래 지문을 씀
+function parseAnswer(ans, text) {
+  const clean = String(ans).replace(/\r/g, '').replace(/^\s*```.*$/gm, '');
+  const m = clean.match(/\[지문\]([\s\S]*?)\[단어\]/);
+  const bare = (s) => s.replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/_+/g, '_').replace(/\s+/g, '');
+  let out = text, fixed = 'no';
+  if (m && m[1].trim() && bare(m[1]) === bare(text)) { fixed = m[1].trim() === text.trim() ? 'same' : 'yes'; if (fixed === 'yes') out = m[1].trim(); }
+  const ss = sentences(out), seen = new Set(), words = [];
+  (m ? clean.slice(m.index + m[0].length) : clean).split('\n').forEach((l) => {
+    const p = l.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '').replace(/\*\*|`/g, '').split(/\s*=\s*/).map((x) => x.trim());
+    if (p.length < 2 || !/^[A-Za-z][A-Za-z'’ -]*$/.test(p[0])) return;
+    const three = p.length > 2 && /^[A-Za-z][A-Za-z'’ -]*$/.test(p[1]);
+    const f = p[0], w = three ? p[1] : lemma(f), k = p.slice(three ? 2 : 1).join(' = ');
+    if (!/[가-힣]/.test(k) || seen.has(w.toLowerCase())) return;
+    seen.add(w.toLowerCase());
+    const re = new RegExp('(^|[^A-Za-z])' + f.replace(/['’]/g, "['’]") + '($|[^A-Za-z])', 'i');
+    words.push({ w, k, f, s: ss.find((s) => re.test(s)) || '', on: true });
+  });
+  return { words, text: out, fixed };
+}
+
 // ---------- 보기 만들기 ----------
 const senses = (k) => k.replace(/\([^)]*\)/g, '').split(/[,;/·]/).map((x) => x.replace(/[~\s]/g, '').replace(/(하다|되다|시키다|적인|스러운|한|의|하게|히|이다)$/, '')).filter(Boolean);
 // 뜻이 겹치거나 생김새가 한 집안(achieve/achievement)이면 함께 보기에 넣지 않는다
@@ -206,6 +243,6 @@ const book = (rec) => Object.entries(rec.words).filter(([, r]) => r.c).map(([w, 
 // 두 기기의 기록 중 더 많이 한 쪽
 const newer = (a, b) => (!a ? b : !b ? a : (b.run - a.run || b.n - a.n) > 0 ? b : a);
 
-const api = { DICT, BASIC, GOAL, lemma, sentences, extract, clash, pos, options, newRec, sync, restart, next, answer, progress, advance, verdict, book, newer };
+const api = { DICT, BASIC, GOAL, lemma, sentences, extract, prompt, parseAnswer, clash, pos, options, newRec, sync, restart, next, answer, progress, advance, verdict, book, newer };
 if (typeof module !== 'undefined') module.exports = api; else root.Core = api;
 })(this);
