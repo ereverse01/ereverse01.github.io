@@ -253,12 +253,38 @@ async function gemini(key, text, n) {
 
 // ---------- 선생님 ----------
 const pw = { get: () => { try { return sessionStorage.getItem('vchk.pw') || ''; } catch { return ''; } }, set: (v) => { try { sessionStorage.setItem('vchk.pw', v); } catch {} } };
+// 비밀번호는 이 탭을 닫을 때까지만 기억한다. 시트를 연결하지 않았으면 비밀번호 없이 연다.
+const isTeacher = () => !API_URL || !!pw.get();
+function teacherLogin(tk, note) {
+  app.innerHTML = `<form class="card quiz"><h1>선생님 로그인</h1><p class="mut">지문을 올리고 학생 기록을 볼 수 있어요.</p>
+    <label for="pw">교사 비밀번호</label><input type="password" id="pw" autocomplete="current-password" required>
+    <p id="lm" class="err" role="alert">${esc(note || '')}</p><div class="row"><button class="pri grow">로그인</button><a class="btn" href="#">학생 화면으로</a></div></form>`;
+  $('#pw').focus();
+  on('form', async (e) => {
+    e.preventDefault();
+    const v = $('#pw').value, b = $('form button'); b.disabled = true; $('#lm').textContent = '';
+    try { await send({ action: 'check', password: v }); }
+    catch (err) { // 서버는 비밀번호를 먼저 보고, 맞으면 'check'를 모르는 요청이라고 답한다 → 비밀번호가 맞다는 뜻
+      if (!/알 수 없는 요청/.test(err.message)) { if (tk === token) { $('#lm').textContent = err.message; b.disabled = false; $('#pw').select(); } return; }
+    }
+    if (tk !== token) return;
+    pw.set(v); route();
+  }, 'submit');
+}
+function header(h) {
+  const t = API_URL && pw.get();
+  document.querySelector('header').innerHTML = '<b><a href="#">지문 어휘 체크</a></b>' + (t ? '<a href="#teacher">선생님 화면</a><a href="#" id="lo">로그아웃</a>'
+    : `<a href="#book">내 단어장</a>${h === 'teacher' ? '' : `<a href="#teacher">${API_URL ? '선생님 로그인' : '선생님 화면'}</a>`}`);
+  const lo = document.getElementById('lo');
+  if (lo) lo.onclick = (e) => { e.preventDefault(); pw.set(''); if (location.hash.length > 1) location.hash = ''; else route(); };
+}
+
 async function teacher(tk) {
   const d = store.get('draft', null) || { id: '', title: '', text: '', words: [], rounds: 3, limit: 20 };
   const keep = () => store.set('draft', d);
   let sets = [];
   app.innerHTML = `<div class="card"><h1>선생님 화면</h1>
-    ${API_URL ? '<label for="pw">교사 비밀번호</label><input type="password" id="pw" autocomplete="current-password" style="max-width:240px">' : '<p class="mut">구글 시트를 아직 연결하지 않아서 지문과 기록이 이 기기에만 저장돼요. 학생에게는 [학생 링크]로 나눠 줄 수 있지만, 학생 기록은 모이지 않아요.</p>'}
+    ${API_URL ? '' : '<p class="mut">구글 시트를 아직 연결하지 않아서 지문과 기록이 이 기기에만 저장돼요. 학생에게는 [학생 링크]로 나눠 줄 수 있지만, 학생 기록은 모이지 않아요.</p>'}
     <div class="row"><button id="res">학생 기록 보기</button></div></div>
     <div class="card"><h2>저장한 지문</h2><ul class="list" id="sets"><li class="mut">불러오는 중…</li></ul></div>
     <div class="card"><h2 id="edt"></h2><label for="ti">제목</label><input type="text" id="ti" placeholder="예: 3과 본문 1">
@@ -267,7 +293,6 @@ async function teacher(tk) {
       <details><summary class="mut">AI 키 (Gemini)</summary><p class="mut">Google AI Studio에서 받은 키를 넣으면 지문을 Gemini에 보내 단어와 뜻을 정해요. 키는 이 기기에만 저장돼요.</p><input type="password" id="key" autocomplete="off" aria-label="Gemini API 키"></details>
       <p id="msg" role="status" class="mut"></p><div id="wl"></div></div>`;
   const msg = (t, bad) => { const m = $('#msg'); if (m) { m.textContent = t; m.className = bad ? 'err' : 'mut'; } };
-  const P = $('#pw'); if (P) { P.value = pw.get(); P.oninput = () => pw.set(P.value); }
   $('#key').value = store.get('gem', ''); $('#key').oninput = (e) => store.set('gem', e.target.value.trim());
 
   const fill = () => {
@@ -390,7 +415,7 @@ async function records(tk) {
   try {
     if (API_URL) rows = (await send({ action: 'records', password: pw.get() })).recs;
     else { rows = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (!k.startsWith('vchk.rec.')) continue; const [sid, name] = k.slice(9).split('|'); Object.values(store.get(k.slice(5), {})).forEach((rec) => rows.push({ sid, name, rec })); } }
-  } catch (e) { if (tk === token) app.innerHTML = `<div class="card"><p class="err">${esc(e.message)}</p><a class="btn" href="#teacher">선생님 화면으로</a></div>`; return; }
+  } catch (e) { if (tk === token && /비밀번호|TEACHER_PASSWORD/.test(e.message)) { pw.set(''); return teacherLogin(tk, e.message); } if (tk === token) app.innerHTML = `<div class="card"><p class="err">${esc(e.message)}</p><a class="btn" href="#teacher">선생님 화면으로</a></div>`; return; }
   if (tk !== token) return;
   rows = rows.filter((r) => r.rec.n || r.rec.run > 1).sort((a, b) => a.sid.localeCompare(b.sid, 'ko', { numeric: true }));
   const titles = new Map(rows.map((r) => [r.rec.set, r.rec.title]));
@@ -423,7 +448,9 @@ let token = 0;
 function route() {
   const tk = ++token, h = location.hash.slice(1); keys = null;
   scrollTo(0, 0);
-  if (h === 'teacher') teacher(tk);
+  header(h);
+  if ((h === 'teacher' || h === 'records') && !isTeacher()) teacherLogin(tk);
+  else if (h === 'teacher') teacher(tk);
   else if (h === 'records') records(tk);
   else if (h === 'book') bookPage();
   else if (h.startsWith('s=')) openSet(async () => (await loadSets()).find((s) => s.id === decodeURIComponent(h.slice(2))), tk);
