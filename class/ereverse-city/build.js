@@ -38,34 +38,66 @@ function _sheet(t) {
   }
   return sh;
 }
-function _rows(t) {
-  var sh = _sheet(t), cols = EreverseCore.TABLES[t].cols, n = sh.getLastRow() - 1;
-  if (n < 1) return [];
-  return sh.getRange(2, 1, n, cols.length).getValues().map(function (v) {
-    var o = {}; cols.forEach(function (c, i) { o[c] = v[i]; }); return o;
+/* 시트를 읽는 일이 가장 느리다. 표를 통째로 5분 동안 기억해 두고, 자료가 바뀌면(번호 V가 오르면) 새로 읽는다 */
+var FORMAT = "2-", MEM, KEPT, DIRTY, MISS, SHEETS, PROPS, BUMPED, PARTS = 20, PART = 30000;
+function _begin() { MEM = {}; KEPT = null; DIRTY = {}; MISS = false; SHEETS = {}; PROPS = null; BUMPED = false; }
+function _props() { return PROPS || (PROPS = PropertiesService.getScriptProperties().getProperties()); }
+function _tab(t) { return SHEETS[t] || (SHEETS[t] = _sheet(t)); }
+function _keys() { var k = []; for (var i = 0; i < PARTS; i++) k.push("T" + STORE.version() + "_" + i); return k; }
+function _kept() {
+  if (KEPT) return KEPT;
+  KEPT = {};
+  try {
+    var k = _keys(), got = CacheService.getScriptCache().getAll(k), s = "", n = Number((got[k[0]] || "0|").split("|")[0]);
+    for (var i = 0; i < n; i++) { if (!got[k[i]]) return KEPT; s += got[k[i]].slice(got[k[i]].indexOf("|") + 1); }
+    if (n) KEPT = JSON.parse(s);
+  } catch (e) { KEPT = {}; }
+  return KEPT;
+}
+function _keep() {
+  if (!MISS) return;
+  for (var t in EreverseCore.TABLES) if (!MEM[t]) return;
+  try {
+    var s = JSON.stringify(MEM), n = Math.ceil(s.length / PART), k = _keys(), o = {};
+    if (n > PARTS) return;
+    for (var i = 0; i < n; i++) o[k[i]] = n + "|" + s.slice(i * PART, (i + 1) * PART);
+    CacheService.getScriptCache().putAll(o, 300);
+  } catch (e) {}
+}
+function _read(t) {
+  var cols = EreverseCore.TABLES[t].cols, sh = SHEETS[t] || SpreadsheetApp.getActiveSpreadsheet().getSheetByName(EreverseCore.TABLES[t].name);
+  if (!sh) { _tab(t); return []; }
+  return sh.getDataRange().getValues().slice(1).map(function (v) {
+    var o = {}; cols.forEach(function (c, i) { var x = v[i]; o[c] = x == null ? "" : typeof x === "number" || typeof x === "boolean" ? x : String(x); }); return o;
   });
 }
+function _rows(t) {
+  if (!MEM[t]) { if (!DIRTY[t] && _kept()[t]) MEM[t] = _kept()[t]; else { MEM[t] = _read(t); MISS = true; } }
+  return MEM[t].map(function (r) { var o = {}; for (var k in r) o[k] = r[k]; return o; });
+}
+function _touch(t) { delete MEM[t]; DIRTY[t] = true; }
 function _vals(t, o) { return EreverseCore.TABLES[t].cols.map(function (c) { return o[c] == null ? "" : String(o[c]); }); }
 function _same(r, keys, o) { return keys.every(function (k) { return String(r[k]) === String(o[k]); }); }
 var STORE = {
   rows: _rows,
   put: function (t, keys, o) {
-    var list = _rows(t), sh = _sheet(t), cols = EreverseCore.TABLES[t].cols, row = -1;
+    var list = _read(t), sh = _tab(t), cols = EreverseCore.TABLES[t].cols, row = -1;   // 줄 번호가 필요하니 시트를 직접 읽는다
     for (var i = 0; i < list.length; i++) if (_same(list[i], keys, o)) { row = i + 2; break; }
     if (row < 0) row = sh.getLastRow() + 1;
-    sh.getRange(row, 1, 1, cols.length).setValues([_vals(t, o)]);
+    sh.getRange(row, 1, 1, cols.length).setValues([_vals(t, o)]); _touch(t);
   },
   add: function (t, o) {
-    var sh = _sheet(t), cols = EreverseCore.TABLES[t].cols;
-    sh.getRange(sh.getLastRow() + 1, 1, 1, cols.length).setValues([_vals(t, o)]);
+    var sh = _tab(t), cols = EreverseCore.TABLES[t].cols;
+    sh.getRange(sh.getLastRow() + 1, 1, 1, cols.length).setValues([_vals(t, o)]); DIRTY[t] = true;
+    if (MEM[t]) { var row = {}; _vals(t, o).forEach(function (x, i) { row[cols[i]] = x; }); MEM[t].push(row); }   // 여러 줄을 더할 때 시트를 되풀이해 읽지 않게
   },
   del: function (t, pred) {
-    var list = _rows(t), sh = _sheet(t);
-    for (var i = list.length - 1; i >= 0; i--) if (pred(list[i])) sh.deleteRow(i + 2);
+    var list = _read(t), sh = _tab(t);
+    for (var i = list.length - 1; i >= 0; i--) if (pred(list[i])) { sh.deleteRow(i + 2); _touch(t); }
   },
-  cfg: function (n) { return n === "teacherPw" ? (PropertiesService.getScriptProperties().getProperty("TEACHER_PW") || TEACHER_PW) : ""; },
-  version: function () { return PropertiesService.getScriptProperties().getProperty("V") || "1"; },
-  bump: function () { var p = PropertiesService.getScriptProperties(); p.setProperty("V", String(Number(p.getProperty("V") || "1") + 1)); },
+  cfg: function (n) { return n === "teacherPw" ? (_props().TEACHER_PW || TEACHER_PW) : ""; },
+  version: function () { return FORMAT + (_props().V || "1"); },
+  bump: function () { SpreadsheetApp.flush(); var v = String(Number(_props().V || "1") + 1); PropertiesService.getScriptProperties().setProperty("V", v); PROPS.V = v; BUMPED = true; },
   uid: function () { return Utilities.getUuid().slice(0, 8); }
 };
 
@@ -74,11 +106,12 @@ function doGet() { return _out({ ok: true, app: "ereverse" }); }
 function doPost(e) {
   var req;
   try { req = JSON.parse(e.postData.contents); } catch (err) { return _out({ ok: false, error: "bad" }); }
-  if (!EreverseCore.isWrite(req.action)) return _out(EreverseCore.handle(STORE, req));
+  _begin();
+  if (!EreverseCore.isWrite(req.action)) { var seen = EreverseCore.handle(STORE, req); _keep(); return _out(seen); }
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
-  try { return _out(EreverseCore.handle(STORE, req)); }
-  finally { lock.releaseLock(); }
+  try { var done = EreverseCore.handle(STORE, req); if (!Object.keys(DIRTY).length || BUMPED) _keep(); return _out(done); }
+  finally { try { if (Object.keys(DIRTY).length && !BUMPED) STORE.bump(); } finally { lock.releaseLock(); } }
 }
 
 function _out(obj) { return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON); }
