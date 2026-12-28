@@ -685,11 +685,12 @@ function growthHTML(id){
   const g=growth(id), pct=g.need?Math.min(100,Math.round((g.have-g.prev)/(g.need-g.prev)*100)):100;
   return '<div class="card"><div class="row"><b class="grow">'+ERA[g.lv-1]+' · '+g.lv+'/'+TOP+'단계</b><span class="muted small">'+(g.need?'다음 발전까지 활동 '+(g.need-g.have)+'번 남음':'최고 단계!')+'</span></div><div class="bar"><i style="width:'+pct+'%"></i></div></div>';
 }
+/* 섬 6개는 학생이 아직 없어도 늘 보인다 */
 function hubData(){
   const lots={}, marks={};
   roster().forEach(s=>{if(S.lots[s.no])(lots[s.cls]=lots[s.cls]||{})[S.lots[s.no]]={wall:wallOfNo(s.no),h:outer(s.no),mine:s.no===me()};});
   openActs().forEach(p=>{const id=placeOf(p);marks[id]=(marks[id]||0)+1;});
-  return {classes:classes(),lots:lots,tower:Number(S.config.tower)||1,marks:marks,levels:Object.fromEntries(Object.keys(PL).map(id=>[id,growth(id).lv]))};
+  return {classes:[1,2,3,4,5,6],lots:lots,tower:Number(S.config.tower)||1,marks:marks,levels:Object.fromEntries(Object.keys(PL).map(id=>[id,growth(id).lv]))};
 }
 function hubView(){
   if(S.oldHub)return '<div class="card muted">아직 구글 시트 쪽이 예전 버전이에요. 선생님이 새 Apps Script를 배포하면 열려요.</div>'+registerCard();
@@ -736,7 +737,7 @@ async function ensureHub(){
   try{
     await loadLibs([['EreverseCivic','civic.js'],['EreverseCivic2','civic2.js'],['EreverseVillage','village.js'],['EreverseHub','hub.js']]);
     hubHost=document.createElement('div');hubHost.className='vhost';
-    S.hub=window.EreverseHub.mount(hubHost,{onPlace:enterPlace,onIsland:c=>{S.viewCls=c;S.tab='village';render(true);window.scrollTo(0,0);}})?'ready':'fail';
+    S.hub=window.EreverseHub.mount(hubHost,{onPlace:enterPlace,onIsland:c=>{if(!classList(c).length)return toast(S.teacher?c+'반은 아직 학생이 없어요. 시민 관리에서 접속 코드를 만들어 주세요.':c+'반 섬에는 아직 아무도 살지 않아요.');S.viewCls=c;S.tab='village';render(true);window.scrollTo(0,0);}})?'ready':'fail';
   }catch(e){S.hub='fail';console.error('hub',e&&e.message||e);}
   render(true);
   ensureKit();
