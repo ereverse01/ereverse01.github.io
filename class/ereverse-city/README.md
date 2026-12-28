@@ -54,4 +54,5 @@
 본도의 단계별 디자인(1 마을 → 2 현대 도시 → 3 첨단 도시 → 4 미래 도시)은 장식이 느는 방식이 아니라 건축 양식이 바뀌는 방식입니다.
 - 문명 7단계(마을·산업·현대·첨단·하늘·미래·은하). 단계와 디자인의 짝은 `land.js`의 `ORDER`, 넘어가는 기준은 `index.html`의 `STEPS`, `TOWER_STEPS`.
 - 활동 건물과 사령탑 모양: `civic.js`, `civic2.js`(산업·하늘·은하), 마을 시대는 `hub.js`. 건물은 각자의 단계를 따릅니다.
+- 지도의 큰 제목 `이레버스`: `hub.js`의 `htitle`(모양은 `index.html`의 `.htitle`). 바다 위 이레: 모양은 `ire.js`, 떠다니는 자리는 `hub.js`의 `moveIre`.
 - 도로·나무·가로등·땅·하늘 색: `land.js`의 `road`, `treeKind`, `lamp`, `SOIL`, `SKY`. 광장·물가·농장·다리: `hub.js`의 `cityScape`, `buildIslands`. 도시 전체와 반 섬은 **사령탑 단계**를 따릅니다.
