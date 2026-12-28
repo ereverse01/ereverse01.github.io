@@ -1,8 +1,9 @@
-/* 본도 건물의 2~4단계 디자인. 단계가 오르면 장식이 느는 것이 아니라 건축 양식이 통째로 바뀐다.
+/* 본도 건물의 디자인 2~4번. 5~7번은 civic2.js. 단계가 오르면 장식이 느는 것이 아니라 건축 양식이 통째로 바뀐다.
    2 현대 도시(벽돌·콘크리트·통유리), 3 첨단 도시(하얀 곡선·유리·옥상 정원), 4 미래 도시(떠 있는 구조물·빛).
    three.js, models.js, land.js 가 먼저 로드되어 있어야 한다. 돌려주는 group.userData.anim 의 함수를 매 장면 부른다. */
 var EreverseCivic = (function () {
 "use strict";
+const MORE = {};                                          // civic2.js 가 5~7번 시대를 채운다
 const T = THREE, L = () => EreverseLand, PI = Math.PI;
 const cyl = (a, b, h, n, open) => new T.CylinderGeometry(a, b, h, n || 28, 1, !!open), box = (w, h, d) => new T.BoxGeometry(w, h, d), ball = (r, a, b) => new T.SphereGeometry(r, a || 20, b || 14);
 const torus = (r, t, n) => new T.TorusGeometry(r, t, 8, n || 56).rotateX(PI / 2), polar = (r, a) => [Math.cos(a) * r, Math.sin(a) * r];
@@ -150,13 +151,14 @@ function ground(g, m, lv, id) {
 }
 function building(id, lv) {
   const g = new T.Group(), anim = [], m = maker(g); g.userData.anim = anim;
-  ground(g, m, lv, id); [0, 0, MODERN, SMART, FUTURE][lv][id](g, m, anim); pack(g);
-  if (lv === 4) { const inner = new T.Group(); while (g.children.length) inner.add(g.children[0]); g.add(inner); const s = id.length; anim.push(t => inner.position.y = 1 + Math.sin(t * 0.9 + s) * 0.22); }
+  if (MORE[lv]) MORE[lv].ground(g, m, id); else ground(g, m, lv, id); (MORE[lv] || [0, 0, MODERN, SMART, FUTURE][lv])[id](g, m, anim); pack(g);
+  if (lv === 4 || lv > 5) { const lift = lv === 6 ? 3.4 : lv === 7 ? 1.9 : 1, inner = new T.Group(); while (g.children.length) inner.add(g.children[0]); g.add(inner); const s = id.length; anim.push(t => inner.position.y = lift + Math.sin(t * 0.9 + s) * 0.22); }
   return g;
 }
 /* ---------- 사령탑: 고른 머리 모양은 지키고, 몸통과 재료가 단계마다 바뀐다 ---------- */
 function head(no, lv, anim) {
-  const g = new T.Group(), m = maker(g), body = [0, 0, 0xdde3ea, WHITE, WHITE][lv], dark = [0, 0, 0x3d4a63, 0x8fa5bd, 0x24365f][lv], glow = [0, 0, 0xffd54a, CYAN, 0xc79bff][lv], ge = gl([0, 0, 0xffa800, 0x22c4e4, 0x8a4bff][lv], 0.85);
+  const g = new T.Group(), m = maker(g), body = [0, 0, 0xdde3ea, WHITE, WHITE, 0xd9a441, 0xfdfbf6, 0xf3ecff][lv], dark = [0, 0, 0x3d4a63, 0x8fa5bd, 0x24365f, 0x5a3a2c, 0xf0bf4a, 0x2d1f5e][lv], glow = [0, 0, 0xffd54a, CYAN, 0xc79bff, 0xffdf9a, 0xf0bf4a, 0xff9ae0][lv], ge = gl([0, 0, 0xffa800, 0x22c4e4, 0x8a4bff, 0xc8862a, 0xb07a10, 0xe040b0][lv], 0.85);
+  if (lv > 4) lv -= 3;                                   // 5·6·7번은 2·3·4번과 같은 뼈대에 다른 재료
   const turn = (fn, sp) => { const s = new T.Group(); fn(maker(s), s); g.add(s); s.userData.move = 1; anim.push(t => s.rotation.y = t * sp); return s; };
   if (no === 1) {                                     // 관제 원반
     if (lv === 2) { m(cyl(3.5, 2.2, 0.9, 32), dark, 0, 0.45, 0); m(cyl(3.3, 3.5, 1.2, 32), GLASS, 0, 1.5, 0, GL); m(cyl(2.8, 3.6, 0.5, 32), body, 0, 2.35, 0); turn((b, s) => { b(new T.SphereGeometry(1.3, 20, 10, 0, 6.283, 0, 1), body, 0.3, 4.4, 0, { side: T.DoubleSide }).rotation.z = 2.4; b(cyl(0.1, 0.1, 1.4, 8), dark, 0, 3.2, 0); }, 0.7); }
@@ -176,7 +178,8 @@ function head(no, lv, anim) {
 }
 function tower(no, lv) {
   const g = new T.Group(), m = maker(g), anim = []; g.userData.anim = anim; let top;
-  if (lv === 2) {                                     // 철골 격자를 두른 유리 탑
+  if (MORE[lv]) top = MORE[lv].tower(g, m, anim);
+  else if (lv === 2) {                                     // 철골 격자를 두른 유리 탑
     m(cyl(5.2, 5.6, 0.5, 8), 0xc8ced6, 0, 0.25, 0); m(cyl(3.6, 4, 1.4, 8), 0xe6eaef, 0, 1.2, 0); m(cyl(3.65, 3.85, 0.7, 8), GLASS, 0, 1.2, 0, GL); m(cyl(1.3, 2, 9.4, 8), GLASS, 0, 6.4, 0, GL);
     const R = y => 2.75 - y * 0.085, n = 6; for (let f = 0; f < 5; f++) { const y = 1.9 + f * 1.8; for (let i = 0; i < n; i++) { const a = i / n * 6.283, d = PI / n, A = polar(R(y), a + (f % 2 ? d : 0)), B = polar(R(y + 1.8), a + (f % 2 ? 0 : d)), C = polar(R(y + 1.8), a + (f % 2 ? 0 : d) + (f % 2 ? 2 * d : -2 * d)); bar(g, [A[0], y, A[1]], [B[0], y + 1.8, B[1]], 0.13, 0xf4f6f9); bar(g, [A[0], y, A[1]], [C[0], y + 1.8, C[1]], 0.13, 0xf4f6f9); } m(cyl(R(y) - 0.25, R(y) - 0.25, 0.14, 8), 0x3d4a63, 0, y, 0); }
     top = 11;
@@ -189,7 +192,7 @@ function tower(no, lv) {
     for (let i = 0; i < 5; i++) { const s = new T.Group(), b = maker(s), r = 2.7 - i * 0.24, y = 2.2 + i * 2.15; s.userData.move = 1; g.add(s); b(cyl(r, r * 0.72, 1.3, 6), WHITE, 0, 0, 0); b(cyl(r * 0.93, r * 0.86, 0.3, 6), 0x24365f, 0, 0.1, 0).scale.set(1.06, 1, 1.06); b(new T.TorusGeometry(r, 0.07, 6, 6).rotateX(PI / 2).rotateY(PI / 6), i % 2 ? 0xc79bff : CYAN, 0, 0.66, 0, i % 2 ? gl(0x8a4bff) : CY); anim.push(t => { s.position.y = y + Math.sin(t * 1.1 + i) * 0.16; s.rotation.y = t * (i % 2 ? 0.16 : -0.16); }); }
     top = 13;
   }
-  const h = head(no, lv, anim); h.position.y = top; pack(h); if (lv === 4) anim.push(t => h.position.y = top + 0.2 + Math.sin(t * 0.9) * 0.25); h.userData.move = 1; g.add(h); return pack(g);
+  const h = head(no, lv, anim); h.position.y = top; pack(h); if (lv === 4 || lv > 5) anim.push(t => h.position.y = top + 0.2 + Math.sin(t * 0.9) * 0.25); h.userData.move = 1; g.add(h); return pack(g);
 }
-return { building, tower, drone, GL, CY, clear, gl, ring, torus, bar };
+return { MORE, building, tower, drone, GL, CY, clear, gl, ring, torus, bar };
 })();
