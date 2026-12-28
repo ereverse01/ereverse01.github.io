@@ -614,6 +614,9 @@
     if (!D) return { off: true, label: '' };
     const info = D.dayInfo[d];
     if (!info) { const rn = rangeNote(d); return { off: true, label: rn ? '3학년 ' + rn.text.replace(/^3\s*학년\s*/, '') : (d < D.from || d > D.to ? '' : '3학년 시간표 없음') }; }
+    // 담임·부담임을 배정한 날은 행사 이름을 날짜 밑 메모로만 보여 주고 칸을 열어 둠
+    if (info.events.length && Object.entries(CHG[d] || {}).some(([k, v]) => v.h && k.includes('|c:')))
+      return { info: { ...info, events: [], note: [info.note, ...info.events.map(e => e.text)].filter(Boolean).join(' · ') }, off: false, label: '' };
     const whole = info.events.find(e => e.periods[0] === 1 && e.periods.length >= info.maxP);
     return { info, off: !!whole, label: whole ? whole.text : '' };
   }
@@ -1777,18 +1780,21 @@
     throw new Error('명단 파일에 학반·담임·부담임 머리글이 있어야 해요.');
   }
   function homeOps(d, roster, pHome, pSub) {
-    const dc = dayCells(d), ops = [], keep = new Set();
+    const dc = dayCells(d), ops = [], keep = new Set(), info = D && D.dayInfo[d];
+    const can = (p, col) => dc.valid(p, col) || (col.startsWith('c:') && !!info && p >= 1 && p <= info.maxP);   // 3학년 행사 시간에도 배정 가능
     classList().forEach(c => {
       const who = roster[c.label];
       if (!who || !who[0] || !who[1]) throw new Error(c.label + '반 담임·부담임이 명단에 없어요.');
       [[pHome, '담임', who[0]], [pSub, '부담임', who[1]]].forEach(([ps, s, t]) => ps.forEach(p => {
-        if (!dc.valid(p, c.col)) throw new Error(c.label + '반은 이 날 ' + p + '교시에 넣을 수 없어요. (행사가 있거나 수업이 없는 날)');
+        if (!can(p, c.col)) throw new Error(c.label + '반은 이 날 ' + p + '교시에 넣을 수 없어요. (행사가 있거나 수업이 없는 날)');
         keep.add(p + '|' + c.col);
         ops.push({ d, p, col: c.col, val: { s, t, h: 1 } });
       }));
     });
     // 나머지 수업(선택과목·교과교실, 뒤쪽 교시)은 없앰
-    Object.entries(dc.cells).forEach(([k, c]) => { if (!keep.has(k)) ops.push({ d, p: c.p, col: c.col, val: { s: '', t: '', x: 1 } }); });
+    const rest = new Map(Object.entries(dc.cells).map(([k, c]) => [k, { p: c.p, col: c.col }]));
+    if (D) D.lessons.filter(l => l.date === d && !l.deleted).forEach(l => rest.set(l.p + '|c:' + l.place, { p: l.p, col: 'c:' + l.place }));   // 행사에 가려져 있던 수업도
+    rest.forEach((c, k) => { if (!keep.has(k)) ops.push({ d, p: c.p, col: c.col, val: { s: '', t: '', x: 1 } }); });
     return ops;
   }
   $('homeApply').onclick = async () => {
@@ -1801,8 +1807,9 @@
       if (!p1.length && !p2.length) throw new Error('교시를 적어 주세요.');
       if (p1.some(p => p2.includes(p))) throw new Error('담임 교시와 부담임 교시가 겹쳐요.');
       const ops = homeOps(d, parseRoster(await f.arrayBuffer()), p1, p2);
+      const ev = ((D && D.dayInfo[d] && D.dayInfo[d].events) || []).map(e => e.text);
       const what = [p1.length ? p1.join(',') + '교시 담임' : '', p2.length ? p2.join(',') + '교시 부담임' : ''].filter(Boolean).join(' · ');
-      if (!confirm(md(d) + ' (' + dowOf(d) + ') 수업을 모두 빼고 ' + what + ' 선생님으로 배정할까요?')) return;
+      if (!confirm((ev.length ? '이 날 3학년은 ‘' + ev.join(', ') + '’ 행사가 있어요. 행사 이름은 날짜 밑에 남아요.\n\n' : '') + md(d) + ' (' + dowOf(d) + ') 수업을 모두 빼고 ' + what + ' 선생님으로 배정할까요?')) return;
       st.textContent = '저장 중…';
       await applyOps(ops, md(d) + '(' + dowOf(d) + ') 담임·부담임 배정: ' + what);
       const saved = Object.values(CHG[d] || {}).some(v => v.h);
