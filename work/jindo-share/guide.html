@@ -20,6 +20,7 @@
   summary { cursor:pointer; font-weight:700 }
   ol,ul { padding-left:22px; margin:6px 0 }
   .btn { display:block; text-align:center; background:#2f3566; color:#fff; text-decoration:none; font-weight:700; padding:13px; border-radius:10px; margin-top:14px }
+  body.side main { margin-left:0 }
   .note { background:var(--soft); border-radius:10px; padding:10px 14px; font-size:15px }
 </style>
 </head>
@@ -38,7 +39,7 @@
     <li>시간표 엑셀을 올리고 본인 이름을 골라요. 칸에 직접 적어도 돼요.</li>
     <li>휴일, 시간표, 학기 기간을 확인하고 <b>[진도표 보기]</b>를 눌러요.</li>
   </ol>
-  <a class="btn" href="./">진도표 열기</a>
+  <a class="btn" id="openApp" href="./" target="_blank">진도표 새 창으로 열기</a>
 </section>
 
 <details>
@@ -65,7 +66,17 @@
 
 <details>
   <summary>📲 앱처럼 쓰기 (선택)</summary>
-  <p><b>[설정]</b> 맨 아래 <b>[앱으로 설치]</b>를 누르거나, 주소창 오른쪽의 설치 아이콘을 눌러요.</p>
+  <p>설치하지 않아도 기능은 똑같아요. 설치하면 더 빨리 열 수 있어요.</p>
+  <ul>
+    <li><b>아이콘으로 바로 열기</b>: 주소를 찾지 않고 바탕 화면이나 작업 표시줄에서 열어요.</li>
+    <li><b>따로 뜨는 창</b>: 주소창과 탭이 없어 화면이 넓고, 다른 인터넷 탭과 섞이지 않아요.</li>
+    <li><b>자동 실행</b>: 컴퓨터를 켜면 진도표가 저절로 열리게 할 수 있어요.</li>
+    <li><b>단축키</b>: <b>Ctrl+Alt+J</b> 같은 키로 열 수 있어요.</li>
+  </ul>
+  <p><b>설치하기</b><br><b>[설정]</b> 맨 아래 <b>[앱으로 설치]</b>를 누르거나, 주소창 오른쪽의 설치 아이콘을 눌러요.</p>
+  <p><b>자동 실행 켜기 (윈도우 Edge)</b><br>설치 직후 나오는 창에서 <b>장치 로그인 시 자동 시작</b>을 체크해요. 단축키도 쓰려면 <b>바탕 화면 바로 가기 만들기</b>도 체크해요.</p>
+  <p><b>단축키 정하기 (윈도우)</b><br>바탕 화면의 진도표 아이콘을 오른쪽 클릭해 <b>[속성]</b>을 열어요. <b>[바로 가기 키]</b> 칸을 누르고 <b>J</b>를 누르면 Ctrl+Alt+J로 정해져요. <b>[확인]</b>을 누르면 끝나요.</p>
+  <p class="muted">자동 실행과 단축키는 설치만으로 켜지지 않아요. 위 방법으로 한 번 정해 주세요. 메뉴 이름은 브라우저 버전에 따라 조금 다를 수 있어요. 설치해도 인터넷은 연결되어 있어야 해요.</p>
 </details>
 
 <details>
@@ -81,5 +92,16 @@
   <p class="muted">'모든 사용자'가 안 보이면 학교 계정 제한일 수 있어요. 개인 구글 계정으로 만들어 보세요.</p>
 </details>
 </main>
+<script>
+// PC에서는 설명서를 왼쪽에 두고 진도표를 오른쪽 새 창으로 연다. 좁은 화면이나 팝업이 막힌 때는 새 탭으로 열린다.
+let appWin = null;
+document.getElementById('openApp').onclick = e => {
+  if (e.ctrlKey || e.shiftKey || e.metaKey || screen.availWidth < 1200) return;
+  if (appWin && !appWin.closed) { e.preventDefault(); appWin.focus(); return; }
+  const guideW = 660, x = screen.availLeft || 0, y = screen.availTop || 0;
+  appWin = window.open('./', '_blank', `popup,left=${x + guideW},top=${y},width=${screen.availWidth - guideW},height=${screen.availHeight}`);
+  if (appWin) { e.preventDefault(); document.body.classList.add('side'); }
+};
+</script>
 </body>
 </html>
