@@ -625,7 +625,7 @@ $('btnNewYear').onclick = () => {
   for (const k in S.items) if (k !== 'times') S.set(k, null);
   draft = null; schedAll = null; ttSem = 0; ttFrom = ''; save(); semIdx = 0; refresh(); window.scrollTo(0, 0); toast('비웠어요. 새 학사일정부터 올려 주세요.');
 };
-if (window.chrome && window.chrome.webview) $('pcHint').hidden = false; // PC 프로그램(desktop/) 안에서 열렸을 때
+if (window.chrome && window.chrome.webview) { $('pcHint').hidden = false; $('guideLink').href = 'guide.html#pc'; } // PC 프로그램(desktop/) 안에서 열렸을 때
 let installEv = null;
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEv = e; $('btnInstall').hidden = false; });
 $('btnInstall').onclick = () => { if (installEv) { installEv.prompt(); installEv = null; $('btnInstall').hidden = true; } };
