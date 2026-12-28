@@ -22,50 +22,123 @@
   .btn { display:block; text-align:center; background:#2f3566; color:#fff; text-decoration:none; font-weight:700; padding:13px; border-radius:10px; margin:10px 0 }
   .note { background:var(--soft); border-radius:10px; padding:10px 14px; margin:10px 0; font-size:15px }
   .muted { color:var(--muted); font-size:14px }
-  .choices { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:14px; margin-top:8px }
-  .choices section { display:flex; flex-direction:column; margin:0 }
-  .choices .btn { margin:auto 0 0 }
-  .choices p { margin:0 }
-  .phone { text-align:center; margin:16px 0 0 }
-  .more { text-align:center; margin:28px 0 0 }
+  .choices { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:14px; margin-top:8px }
+  .choice { display:flex; flex-direction:column; border:1px solid var(--line); border-radius:10px; padding:12px 14px }
+  .choice h3 { margin:0 }
+  .choice .btn { margin:auto 0 0 }
+  .choice.on { border:2px solid #2f6fe0 }
+  .js:not([data-mode]) .after { display:none }
+  [data-mode=pc] [data-for=web], [data-mode=web] [data-for=pc] { display:none }
   details { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 16px; margin-top:10px }
   summary { cursor:pointer; font-weight:700 }
 </style>
+<script>
+// 주소 끝의 #pc / #web 으로 고른 방법을 기억한다. 고르기 전에는 선택 칸만 보인다.
+const root = document.documentElement; root.classList.add('js');
+function pick() { const m = location.hash.slice(1); if (m === 'pc' || m === 'web') root.dataset.mode = m; else delete root.dataset.mode; }
+pick();
+</script>
 </head>
 <body>
 <main>
 <header>
   <img src="icon-192.png" alt="">
   <h1>별메모장</h1>
-  <div class="muted">하나만 고르세요. 메모는 어느 쪽이든 똑같이 동기화돼요.</div>
+  <div class="muted">PC와 휴대폰에서 같은 메모를 보는 메모장이에요.<br>메모는 내 드롭박스에 저장돼요.</div>
 </header>
 
-<div class="choices">
 <section>
-  <h2>⌨️ 단축키로 불러오기</h2>
-  <p class="muted">일하다가 바로 띄우고 다시 숨겨요. Windows 전용.</p>
+  <h2>어떻게 쓸지 먼저 골라 주세요</h2>
+  <div class="choices">
+    <div class="choice" id="cPc">
+      <h3>💻 PC에 설치해서 쓰기</h3>
+      <ul>
+        <li><b>Ctrl+Alt+S</b>로 바로 열고 숨겨요.</li>
+        <li>컴퓨터를 켤 때 저절로 켤 수 있어요.</li>
+        <li>윈도우 PC에서만 돼요.</li>
+      </ul>
+      <a class="btn" href="#pc">설치해서 쓸게요</a>
+    </div>
+    <div class="choice" id="cWeb">
+      <h3>🌐 설치 없이 웹앱으로 쓰기</h3>
+      <ul>
+        <li>인터넷 창에서 바로 써요.</li>
+        <li>휴대폰, 태블릿에서도 돼요.</li>
+        <li>설치가 막힌 PC에서도 돼요.</li>
+      </ul>
+      <a class="btn" href="#web">웹앱으로 쓸게요</a>
+    </div>
+  </div>
+  <p style="margin:12px 0 0"><b>나중에 바꾸거나 둘 다 써도 돼요.</b> 같은 드롭박스 계정으로 로그인하면 메모가 똑같이 보여요.</p>
+</section>
+
+<div class="after" id="steps">
+<section data-for="pc">
+  <h2>1. 설치하기</h2>
   <ol>
-    <li>내려받아 <b>압축 풀기</b></li>
-    <li><b>StarMemo.exe</b> 실행</li>
-    <li><b>Ctrl+Alt+S</b>로 열고 숨기기 (처음 뜨는 <b>자동 실행</b> 질문에 <b>예</b>)</li>
+    <li>아래 버튼으로 파일을 받아요.</li>
+    <li>받은 <b>StarMemo.zip</b>을 오른쪽 클릭 → <b>[압축 풀기]</b>를 해요. 문서 폴더처럼 지우지 않을 곳에 풀어요.</li>
+    <li>풀린 폴더의 <b>StarMemo.exe</b>를 두 번 눌러요.
+      <div class="note">
+        <b>🟦 파란 "Windows의 PC 보호" 창이 뜨면</b>
+        <ul>
+          <li>[실행 안 함]을 누르지 말고, 글 아래 <b><u>추가 정보</u></b>를 눌러요.</li>
+          <li>새로 생긴 <b>[실행]</b>을 눌러요.</li>
+        </ul>
+        개인이 만들어 서명이 없는 프로그램이라 뜨는 안내예요. 이 페이지에서 받은 파일일 때만 실행하세요.
+      </div>
+    </li>
+    <li>자동 실행을 물으면 <b>[예]</b>를 눌러요.</li>
   </ol>
-  <div class="note">🟦 파란 <b>"Windows의 PC 보호"</b> 창이 뜨면<br><b>'실행 안 함'을 누르지 말고</b><br>① 글 아래 <b><u>추가 정보</u></b> 클릭<br>② 새로 생긴 <b>실행</b> 버튼 클릭</div>
   <a class="btn" href="download/StarMemo.zip" download>프로그램 내려받기</a>
 </section>
-<section>
-  <h2>🖱️ 작업 표시줄에서 누르기</h2>
-  <p class="muted">설치 파일 없이 써요.</p>
-  <ol>
-    <li>Edge에서 별메모장 열기</li>
-    <li><b>⋯ → 앱 → 별메모장 설치</b></li>
-    <li>작업 표시줄의 ⭐ 오른쪽 클릭 → <b>작업 표시줄에 고정</b></li>
-  </ol>
-  <a class="btn" href="./">웹앱 열기</a>
-</section>
-</div>
-<p class="phone">📱 <b>휴대폰</b>은 웹앱을 열고 <b>홈 화면에 추가</b>하세요.</p>
 
-<p class="muted more">더 궁금할 때만 눌러 보세요.</p>
+<section data-for="web">
+  <h2>1. 별메모장 열기</h2>
+  <p style="margin:0">아래 버튼을 누르면 새 탭으로 열려요. 휴대폰은 아래 '휴대폰 홈 화면에 추가하는 법'도 보세요.</p>
+  <a class="btn" href="./" target="_blank" rel="noopener">별메모장 열기</a>
+</section>
+
+<section id="login">
+  <h2>2. 처음 한 번 로그인하기 (드롭박스)</h2>
+  <p class="muted" data-for="pc" style="margin:0"><b>드롭박스 연결</b>을 누르면 인터넷 창이 열려요. 로그인한 뒤 프로그램으로 돌아오면 돼요.</p>
+  <ol>
+    <li><b>드롭박스 연결</b>을 눌러요.</li>
+    <li><b>Google로 계속하기</b>를 누르면 구글 계정으로 바로 가입·로그인돼요. (학교 계정이 막히면 개인 Gmail)</li>
+    <li>"이 앱을 연결하기 전에…" 경고가 나오면 <b>계속</b></li>
+    <li><b>허용</b></li>
+  </ol>
+  <div class="note">경고는 안심하셔도 돼요. 개인이 만든 앱이라 드롭박스의 정식 심사를 거치지 않아 뜨는 안내예요. 별메모장은 내 드롭박스의 <b>앱 → StarMemo-ereverse</b> 폴더만 쓰고 다른 파일은 볼 수 없어요. 메모는 만든 사람에게 전달되지 않아요.</div>
+  <p><b>패스키 설정</b>을 권하면 나중에 해도 돼요.</p>
+  <p>로그인은 <b>기기마다 한 번</b>이면 계속 유지돼요. 로그아웃하거나 브라우저 데이터를 지우면 다시 해야 해요.</p>
+</section>
+
+<section data-for="pc">
+  <h2>3. 열고 닫기</h2>
+  <ul>
+    <li><b>Ctrl+Alt+S</b>: 열기 / 숨기기</li>
+    <li><b>Ctrl+Alt+P</b>: 항상 위에 띄우기</li>
+    <li><b>창의 X</b>: 꺼지지 않고 시계 옆에 숨어요.</li>
+    <li><b>시계 옆 ⭐ 아이콘 오른쪽 클릭</b>: 자동 실행, 끝내기. 아이콘이 안 보이면 시계 옆 <b>^</b>를 눌러요.</li>
+  </ul>
+</section>
+
+<details data-for="pc" id="program">
+  <summary>🖥️ 프로그램이 안 켜지거나 단축키를 바꾸려면</summary>
+  <ol>
+    <li>받은 zip 파일을 오른쪽 클릭 → <b>속성</b> → 아래쪽 <b>차단 해제</b>에 체크 → 확인. (항목이 없으면 건너뛰어요)</li>
+    <li>받은 파일을 오른쪽 클릭 → <b>압축 풀기</b>(문서 폴더 등). 압축 안에서 바로 실행하면 안 돼요.</li>
+    <li>푼 폴더의 <b>StarMemo.exe</b>를 두 번 눌러요.</li>
+    <li>파란 <b>"Windows의 PC 보호"</b> 창이 뜨면 <b>추가 정보 → 실행</b>.</li>
+    <li><b>드롭박스 연결</b>을 누르면 인터넷 창이 열려요. 로그인한 뒤 프로그램으로 돌아오면 돼요.</li>
+  </ol>
+  <div class="note">파란 창은 개인이 만들어 <b>서명이 없는 프로그램</b>이라서 뜨는 안내예요. 학교·회사 PC에서 막히면 웹으로 써 주세요.</div>
+  <h3>프로그램 단축키</h3>
+  <ul><li><b>Ctrl+Alt+S</b> 열기 / 숨기기</li><li><b>Ctrl+Alt+P</b> 항상 위에 띄우기</li></ul>
+  <p>바꾸려면 ⚙ 설정 → <b>단축키 (PC 프로그램)</b> → 칸을 누르고 새 조합(Ctrl 또는 Alt 포함)을 눌러요. 지우려면 Delete.</p>
+  <p>컴퓨터 켤 때 자동 실행은 알림 영역의 ⭐ 아이콘을 오른쪽 클릭해서 켜고 꺼요.</p>
+  <p class="muted">완전히 끄려면 알림 영역 아이콘 오른쪽 클릭 → 끝내기. 실행이 안 되면 Microsoft Edge WebView2 런타임이 필요할 수 있어요.</p>
+</details>
 
 <details id="phone">
   <summary>📱 휴대폰 홈 화면에 추가하는 법</summary>
@@ -83,43 +156,14 @@
   <p class="muted">카카오톡 안에서 링크를 열었다면 '다른 브라우저로 열기'를 먼저 눌러 주세요.</p>
 </details>
 
-<details id="login">
-  <summary>🔑 처음 로그인 (드롭박스)</summary>
-  <ol>
-    <li><b>드롭박스 연결</b>을 눌러요.</li>
-    <li><b>Google로 계속하기</b>를 누르면 구글 계정으로 바로 가입·로그인돼요. (학교 계정이 막히면 개인 Gmail)</li>
-    <li>"이 앱을 연결하기 전에…" 경고가 나오면 <b>계속</b></li>
-    <li><b>허용</b></li>
-  </ol>
-  <div class="note">경고는 안심하셔도 돼요. 개인이 만든 앱이라 드롭박스의 정식 심사를 거치지 않아 뜨는 안내예요. 별메모장은 내 드롭박스의 <b>앱 → StarMemo-ereverse</b> 폴더만 쓰고 다른 파일은 볼 수 없어요. 메모는 만든 사람에게 전달되지 않아요.</div>
-  <p><b>패스키 설정</b>을 권하면 나중에 해도 돼요.</p>
-  <p>로그인은 <b>기기마다 한 번</b>이면 계속 유지돼요. 로그아웃하거나 브라우저 데이터를 지우면 다시 해야 해요.</p>
-</details>
-
-<details id="program">
-  <summary>🖥️ 프로그램이 안 켜지거나 단축키를 바꾸려면</summary>
-  <ol>
-    <li>받은 zip 파일을 오른쪽 클릭 → <b>속성</b> → 아래쪽 <b>차단 해제</b>에 체크 → 확인. (항목이 없으면 건너뛰어요)</li>
-    <li>받은 파일을 오른쪽 클릭 → <b>압축 풀기</b>(문서 폴더 등). 압축 안에서 바로 실행하면 안 돼요.</li>
-    <li>푼 폴더의 <b>StarMemo.exe</b>를 두 번 눌러요.</li>
-    <li>파란 <b>"Windows의 PC 보호"</b> 창이 뜨면 <b>추가 정보 → 실행</b>.</li>
-    <li><b>드롭박스 연결</b>을 누르면 인터넷 창이 열려요. 로그인한 뒤 프로그램으로 돌아오면 돼요.</li>
-  </ol>
-  <div class="note">파란 창은 개인이 만들어 <b>서명이 없는 프로그램</b>이라서 뜨는 안내예요. 학교·회사 PC에서 막히면 웹으로 써 주세요.</div>
-  <h3>프로그램 단축키</h3>
-  <ul><li><b>Ctrl+Alt+S</b> 열기 / 숨기기</li><li><b>Ctrl+Alt+P</b> 항상 위에 띄우기</li></ul>
-  <p>바꾸려면 ⚙ 설정 → <b>단축키 (PC 프로그램)</b> → 칸을 누르고 새 조합(Ctrl 또는 Alt 포함)을 눌러요. 지우려면 Delete.</p>
-  <p>컴퓨터 켤 때 자동 실행은 알림 영역의 ⭐ 아이콘을 오른쪽 클릭해서 켜고 꺼요.</p>
-  <p class="muted">완전히 끄려면 알림 영역 아이콘 오른쪽 클릭 → 끝내기. 실행이 안 되면 Microsoft Edge WebView2 런타임이 필요할 수 있어요.</p>
-</details>
-
-<details id="pc">
-  <summary>💻 웹앱 자동 시작 · 단축키</summary>
+<details data-for="web" id="webpc">
+  <summary>📲 PC에서 웹앱을 앱처럼 쓰기 (자동 시작 · 단축키)</summary>
   <ol>
     <li>Edge나 Chrome에서 같은 주소를 열어요.</li>
     <li>주소창 오른쪽 <b>앱 설치</b> 아이콘, 또는 <b>⋯ → 앱 → 별메모장 설치</b>를 눌러요.</li>
     <li>설치 창에서 <b>바탕 화면 바로 가기 만들기</b>를 체크해요. PC를 켤 때 열리게 하려면 <b>장치 로그인 시 자동 시작</b>도 체크해요.</li>
   </ol>
+  <p>작업 표시줄의 ⭐를 오른쪽 클릭 → <b>작업 표시줄에 고정</b>하면 한 번 눌러 열 수 있어요.</p>
   <h3>단축키로 열기</h3>
   <ol>
     <li>바탕 화면의 별메모장 아이콘을 오른쪽 클릭 → <b>속성</b></li>
@@ -146,7 +190,17 @@
   <summary>🎨 스킨 바꾸기</summary>
   <p>⚙ 설정 → <b>화면</b>에서 24가지 스킨(파스텔, 진한 색, 종이 무늬, 그라데이션)을 골라요. 글꼴과 글자 크기도 바꿀 수 있어요. 스킨은 <b>기기마다 따로</b> 정해요.</p>
 </details>
-
+</div>
 </main>
+<script>
+function mark(scroll) {
+  pick();
+  for (const [id, m] of [['cPc', 'pc'], ['cWeb', 'web']]) document.getElementById(id).classList.toggle('on', root.dataset.mode === m);
+  if (scroll && root.dataset.mode) document.getElementById('steps').scrollIntoView();
+}
+window.addEventListener('hashchange', () => mark(true));
+document.querySelectorAll('.choice .btn').forEach(a => a.addEventListener('click', () => { if (a.hash === location.hash) mark(true); }));
+mark(false);
+</script>
 </body>
 </html>

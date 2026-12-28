@@ -139,6 +139,10 @@ select{font:inherit;color:var(--paper);background:var(--night-2);border:1px soli
 }
 .vslot{position:relative;border-radius:22px;overflow:hidden;background:#3fb0dd;height:calc(100dvh - var(--top,100px) - 190px);min-height:380px}
 .vhost,.vslot>.center{position:absolute;inset:0}
+.vhost{container-type:inline-size}
+.htitle{position:absolute;left:clamp(16px,2.6vw,44px);top:clamp(10px,1.6vw,24px);font-family:var(--font-display);font-size:clamp(52px,7.6cqw,96px);line-height:1.1;letter-spacing:.02em;color:#fff;-webkit-text-stroke:clamp(6px,.8cqw,10px) #1d3f8f;paint-order:stroke fill;filter:drop-shadow(0 5px 0 #f6c945) drop-shadow(0 10px 12px rgba(10,30,70,.35));pointer-events:none;transition:opacity .3s}
+.htitle.off{opacity:0}
+@media(max-width:700px){.htitle{left:0;right:0;text-align:center}}
 .bar{height:10px;border-radius:999px;background:rgba(255,255,255,.14);overflow:hidden}
 .bar i{display:block;height:100%;background:var(--star)}
 .tw{width:100%;border-radius:8px;display:block}
@@ -407,6 +411,7 @@ function render(force){
   const a=document.activeElement;
   if(!force&&a&&$app.contains(a)&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA')){S.dirty=true;return;}
   S.dirty=false;
+  const foc=a&&$app.contains(a)&&a.id?{id:a.id,s:a.selectionStart,e:a.selectionEnd}:null;
   const y=window.scrollY;
   document.body.classList.toggle('home',S.tab==='world'||S.tab==='base');
   document.body.classList.toggle('explore',S.tab==='explore');
@@ -415,6 +420,7 @@ function render(force){
   document.body.classList.toggle('command',S.tab==='command');
   document.body.classList.toggle('village',S.tab==='village'||S.tab==='hub');
   $app.innerHTML=header()+'<main>'+body()+'</main>'+(S.modal?modalHTML():'')+(S.toast?'<div class="toast" role="status">'+esc(S.toast)+'</div>':'');
+  if(foc){const n=document.getElementById(foc.id);if(n){n.focus({preventScroll:true});try{n.setSelectionRange(foc.s,foc.e);}catch(e){}}}
   window.scrollTo(0,y);
   const top=$app.querySelector('.top');if(top)document.documentElement.style.setProperty('--top',top.offsetHeight+'px');
   syncWorld();syncExplore();syncVillage();syncHub();syncRoom();
@@ -433,6 +439,7 @@ function header(){
     '</nav>'+(document.fullscreenEnabled?'<button class="btn sm" data-act="full" aria-label="전체화면 켜기/끄기">⛶<span class="full-t"> 전체화면</span></button>':'')+who+'</div></header>';
 }
 function body(){
+  if(!ready()&&S.tab==='hub')return hubView();   // 지도는 자료를 기다리지 않고 바로 보여 준다
   if(!ready())return '<div class="center muted">'+(S.timeout?'데이터를 아직 불러오지 못했어요. 네트워크를 확인하고 잠시 기다려 주세요.':'도시를 불러오는 중…')+'</div>';
   let v='';
   if(S.tab==='city')v=cityView();
@@ -566,8 +573,7 @@ function houseView(){
 let roomHost=null, kitWait=null;
 const LIBS=[['EreverseModels','models.js'],['EreverseAvatar','avatar.js'],['EreverseLand','land.js']];
 async function loadLibs(more){
-  if(!window.THREE)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js');
-  for(const [g,u] of LIBS.concat(more||[]))if(!window[g])await loadScript(u);
+  await Promise.all((window.THREE?[]:['https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js']).concat(LIBS.concat(more||[]).filter(x=>!window[x[0]]).map(x=>x[1])).map(loadScript));   // 한꺼번에 받되 적은 순서대로 실행된다
 }
 function ensureKit(){
   if(!kitWait)kitWait=(async()=>{
@@ -685,17 +691,18 @@ function growthHTML(id){
   const g=growth(id), pct=g.need?Math.min(100,Math.round((g.have-g.prev)/(g.need-g.prev)*100)):100;
   return '<div class="card"><div class="row"><b class="grow">'+ERA[g.lv-1]+' · '+g.lv+'/'+TOP+'단계</b><span class="muted small">'+(g.need?'다음 발전까지 활동 '+(g.need-g.have)+'번 남음':'최고 단계!')+'</span></div><div class="bar"><i style="width:'+pct+'%"></i></div></div>';
 }
+/* 섬 6개는 학생이 아직 없어도 늘 보인다 */
 function hubData(){
   const lots={}, marks={};
   roster().forEach(s=>{if(S.lots[s.no])(lots[s.cls]=lots[s.cls]||{})[S.lots[s.no]]={wall:wallOfNo(s.no),h:outer(s.no),mine:s.no===me()};});
   openActs().forEach(p=>{const id=placeOf(p);marks[id]=(marks[id]||0)+1;});
-  return {classes:classes(),lots:lots,tower:Number(S.config.tower)||1,marks:marks,levels:Object.fromEntries(Object.keys(PL).map(id=>[id,growth(id).lv]))};
+  return {classes:[1,2,3,4,5,6],lots:lots,tower:Number(S.config.tower)||1,marks:marks,levels:Object.fromEntries(Object.keys(PL).map(id=>[id,growth(id).lv]))};
 }
 function hubView(){
   if(S.oldHub)return '<div class="card muted">아직 구글 시트 쪽이 예전 버전이에요. 선생님이 새 Apps Script를 배포하면 열려요.</div>'+registerCard();
   const acts=me()?openActs():[];
   let h=acts.slice(0,3).map(p=>{const id=placeOf(p);return '<div class="banner row"><span class="grow">📢 <b>'+PL[id][1]+'</b>에서 「'+esc(titleOf(p))+'」 활동이 열렸어요!</span><button class="btn primary sm" data-act="enter" data-place="'+id+'">입장하기</button></div>';}).join('');
-  h+=registerCard()+growthHTML('command');
+  h+=ready()?registerCard()+growthHTML('command'):(S.cred?'':registerCard())+'<div class="card muted" role="status">'+(S.timeout?'데이터를 아직 불러오지 못했어요. 네트워크를 확인하고 잠시 기다려 주세요.':'마을 소식을 불러오는 중…')+'</div>';
   h+='<div class="row">'+Object.keys(PL).map(id=>'<button class="btn sm" data-act="enter" data-place="'+id+'">'+PL[id][0]+' '+PL[id][1]+'</button>').join('')+'</div>';
   h+='<div class="vslot" id="hslot">'+(S.hub==='fail'?'<div class="center">이 기기에서는 3D 지도를 열 수 없어요. 위의 건물 단추로 들어가세요.</div>':S.hub==='ready'?'':'<div class="center">지도를 불러오는 중…</div>')+'</div>';
   if(S.teacher&&S.hub==='ready'){
@@ -734,9 +741,9 @@ let hubHost=null;
 async function ensureHub(){
   if(S.hub)return;S.hub='loading';
   try{
-    await loadLibs([['EreverseCivic','civic.js'],['EreverseCivic2','civic2.js'],['EreverseVillage','village.js'],['EreverseHub','hub.js']]);
+    await loadLibs([['EreverseCivic','civic.js'],['EreverseCivic2','civic2.js'],['EreverseVillage','village.js'],['EreverseIre','ire.js'],['EreverseHub','hub.js']]);
     hubHost=document.createElement('div');hubHost.className='vhost';
-    S.hub=window.EreverseHub.mount(hubHost,{onPlace:enterPlace,onIsland:c=>{S.viewCls=c;S.tab='village';render(true);window.scrollTo(0,0);}})?'ready':'fail';
+    S.hub=window.EreverseHub.mount(hubHost,{onPlace:enterPlace,onIsland:c=>{if(!classList(c).length)return toast(S.teacher?c+'반은 아직 학생이 없어요. 시민 관리에서 접속 코드를 만들어 주세요.':c+'반 섬에는 아직 아무도 살지 않아요.');S.viewCls=c;S.tab='village';render(true);window.scrollTo(0,0);}})?'ready':'fail';
   }catch(e){S.hub='fail';console.error('hub',e&&e.message||e);}
   render(true);
   ensureKit();
@@ -1069,9 +1076,21 @@ const ERR={badtpw:'선생님 비밀번호가 맞지 않아요.',setup:'선생님
 const msg=code=>ERR[code]||'문제가 생겼어요. 다시 시도해 주세요.';
 function saveCred(){try{if(S.cred)localStorage.setItem(CRED_KEY,JSON.stringify(S.cred));else localStorage.removeItem(CRED_KEY);}catch(e){}}
 function loadCred(){try{return JSON.parse(localStorage.getItem(CRED_KEY)||'null');}catch(e){return null;}}
+/* 지난번에 받은 자료를 기기에 기억해 두었다가 다음에 열 때 먼저 보여 준다. 나가기를 누르면 지운다 */
+const SNAP_KEY='ereverse-snap-v1';
+function saveSnap(res){if(!SHEET_URL)return;try{localStorage.setItem(SNAP_KEY,JSON.stringify({cred:S.cred,at:Date.now(),res:res}));}catch(e){dropSnap();}}
+function dropSnap(){try{localStorage.removeItem(SNAP_KEY);}catch(e){}}
+function loadSnap(){
+  if(!SHEET_URL)return false;
+  try{
+    const d=JSON.parse(localStorage.getItem(SNAP_KEY)||'null');
+    if(!d||JSON.stringify(d.cred)!==JSON.stringify(S.cred)||Date.now()-d.at>7*864e5)return false;
+    applyState(d.res);S.landSeen=null;return true;
+  }catch(e){S.loaded.data=false;S.v=null;dropSnap();return false;}
+}
 let saving=false,pendingSave=false;
 function applyState(res){
-  if(res.same){S.loaded.data=true;return;}
+  if(res.same){S.loaded.data=true;S.offline=false;return;}
   S.v=res.v;S.role=res.role;S.teacher=res.role==='teacher';S.me=res.me||null;
   const st={};
   res.students.forEach(x=>{st[x.id]={no:x.id,realNo:x.no||'',nick:x.nick,seed:x.seed,plot:x.plot,cls:x.cls||0,claimed:!!x.claimed};});
@@ -1084,6 +1103,7 @@ function applyState(res){
   if(S.loaded.data&&S.landSeen===false&&l&&!S.teacher){S.celebrate=true;S.tab='land';}
   S.landSeen=S.me?!!l:null;
   S.loaded.data=true;S.err='';S.offline=false;
+  saveSnap(res);
 }
 async function call(action,extra){
   let res;
@@ -1097,8 +1117,10 @@ async function call(action,extra){
   return res;
 }
 async function refresh(force){
+  const who=S.cred;
   try{
     const res=await api('state',force?{}:{v:S.v});
+    if(who!==S.cred)return;   // 기다리는 사이에 로그인하거나 나갔으면 옛 답은 버린다
     if(!res.ok){if(S.cred&&['badcode','badtpw'].includes(res.error))logout(true);return;}
     applyState(res);schedule();
   }catch(e){S.offline=true;if(!S.loaded.data)S.timeout=true;schedule();}
@@ -1125,7 +1147,7 @@ async function loginTeacher(){
   applyState(res);S.draft.tpw='';S.modal=null;toast('선생님으로 로그인했어요.');
 }
 function logout(forced){
-  S.cred=null;saveCred();S.v=null;S.me=null;S.landSeen=null;S.myTiles=null;S.celebrate=false;S.teacher=false;S.role='guest';S.visit=null;S.look=null;
+  S.cred=null;saveCred();dropSnap();S.v=null;S.me=null;S.landSeen=null;S.myTiles=null;S.celebrate=false;S.teacher=false;S.role='guest';S.visit=null;S.look=null;
   if(S.tab==='land'||S.tab==='roster')S.tab='hub';
   if(forced)toast('로그인 정보가 맞지 않아 로그아웃했어요. 다시 로그인해 주세요.');
   refresh(true);
@@ -1238,7 +1260,7 @@ function tileClick(r,c){
 let worldHost=null;
 /* 같은 파일을 두 화면이 동시에 불러도 한 번만 받는다 */
 const scripts={};
-function loadScript(src){return scripts[src]||(scripts[src]=new Promise((ok,no)=>{const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=()=>{delete scripts[src];no(new Error(src));};document.head.appendChild(e);}));}
+function loadScript(src){return scripts[src]||(scripts[src]=new Promise((ok,no)=>{const e=document.createElement('script');e.src=src;e.async=false;e.onload=ok;e.onerror=()=>{delete scripts[src];no(new Error(src));};document.head.appendChild(e);}));}
 async function ensureWorld(){
   if(S.world==='loading'||S.world==='ready'||S.world==='fail')return;
   S.world='loading';
@@ -1246,6 +1268,7 @@ async function ensureWorld(){
     if(!window.THREE)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js');
     if(!THREE.OrbitControls)await loadScript('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js');
     if(!window.EreverseModels)await loadScript('models.js');
+    if(!window.EreverseIre)await loadScript('ire.js');
     if(!window.EreverseWorld)await loadScript('world.js');
     worldHost=document.createElement('div');worldHost.className='worldhost';
     S.world=window.EreverseWorld.mount(worldHost,no=>{if(S.demo||String(no).indexOf('demo')===0)return;S.modal={type:'plot',no:no};render(true);},id=>{S.tab={work:'base',command:'command',archive:'activity',training:'training',report:'homework'}[id]||'explore';render(true);},NAMES)?'ready':'fail';
@@ -1428,11 +1451,12 @@ $app.addEventListener('click',e=>{
 
 /* ---------- 시작 ---------- */
 async function init(){
-  render();
   S.cred=loadCred();
+  const had=loadSnap();
+  render();
   if(SIM){await simSeed();if(!S.cred){S.cred={role:'teacher',tpw:SIMPW};saveCred();}S.tab='hub';}
   setTimeout(()=>{if(!ready()){S.timeout=true;render();}},12000);
-  await refresh(true);
+  await refresh(!had);
   setInterval(()=>{if(document.visibilityState==='visible'&&!S.busy&&!saving)refresh(false);},20000);
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refresh(false);});
 }
