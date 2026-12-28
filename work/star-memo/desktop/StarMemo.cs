@@ -80,12 +80,18 @@ class MemoApp : ApplicationContext
         try { string p = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "app.ico"); if (File.Exists(p)) ico = new Icon(p); } catch { }
         var menu = new ContextMenuStrip();
         menu.Items.Add("열기", null, delegate { ShowMain(); });
+        var auto = new ToolStripMenuItem("컴퓨터 켤 때 자동 실행") { CheckOnClick = true };
+        auto.Click += delegate { AutoStart.Set(auto.Checked); };
+        menu.Opening += delegate { auto.Checked = AutoStart.On; };
+        menu.Items.Add(auto);
         menu.Items.Add("끝내기", null, delegate { Quit(); });
         tray = new NotifyIcon { Icon = ico, Text = "별메모장", ContextMenuStrip = menu, Visible = true };
         tray.MouseClick += (o, e) => { if (e.Button == MouseButtons.Left) ShowMain(); };
         saveTimer.Tick += delegate { saveTimer.Stop(); SaveSession(); };
         Microsoft.Win32.SystemEvents.SessionEnding += delegate { ending = true; saveTimer.Stop(); };
         foreach (var s in WinState.LoadAll()) Open(s);
+        AutoStart.Refresh();
+        AutoStart.AskOnce();
     }
 
     // WebView2 바탕 프로세스가 죽었을 때 새로 만들어 씀 (여러 창이 함께 실패해도 한 번만)
@@ -183,6 +189,54 @@ class MemoApp : ApplicationContext
         // 열린 창 전부를 다음 실행 때 다시 열도록 저장해 두고, 닫히는 동안에는 목록을 건드리지 않음
         SaveSession(); quitting = true; ending = true; saveTimer.Stop();
         foreach (var f in Forms.ToArray()) f.Close();
+    }
+}
+
+// 로그인할 때 자동 실행 (내 계정의 Run 항목만 씀, 관리자 권한 불필요)
+static class AutoStart
+{
+    const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run", Name = "StarMemo";
+    static string Command { get { return "\"" + Application.ExecutablePath + "\""; } }
+
+    public static bool On
+    {
+        get
+        {
+            try { using (var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(RunKey)) return k != null && k.GetValue(Name) != null; }
+            catch { return false; }
+        }
+    }
+
+    public static void Set(bool on)
+    {
+        try
+        {
+            using (var k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(RunKey))
+            {
+                if (on) k.SetValue(Name, Command); else k.DeleteValue(Name, false);
+            }
+        }
+        catch (Exception e) { MessageBox.Show("자동 실행 설정을 바꾸지 못했어요.\n" + e.Message, "별메모장"); }
+    }
+
+    // 폴더를 옮겼으면 새 위치로 고쳐 적음
+    public static void Refresh() { if (On) Set(true); }
+
+    // 처음 한 번만 물어봄
+    public static void AskOnce()
+    {
+        string mark = Path.Combine(Cfg.Dir, "autostart-asked");
+        if (On || File.Exists(mark)) return;
+        var t = new System.Windows.Forms.Timer { Interval = 1500 };
+        t.Tick += delegate
+        {
+            t.Stop(); t.Dispose();
+            try { Directory.CreateDirectory(Cfg.Dir); File.WriteAllText(mark, "1"); } catch { }
+            var r = MessageBox.Show("컴퓨터를 켤 때 별메모장을 자동으로 켤까요?\n\n나중에 시계 옆 ⭐ 아이콘을 오른쪽 클릭해 바꿀 수 있어요.\n열고 숨기는 단축키는 Ctrl+Alt+S 예요.",
+                "별메모장", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button1, MessageBoxOptions.DefaultDesktopOnly);
+            if (r == DialogResult.Yes) Set(true);
+        };
+        t.Start();
     }
 }
 
