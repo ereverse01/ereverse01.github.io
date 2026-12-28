@@ -1,5 +1,5 @@
 // 선생님이 배포한 Apps Script 웹 앱 주소 (apps-script.gs). 비어 있으면 이 기기에만 저장된다.
-const API_URL = '';
+const API_URL = 'https://script.google.com/macros/s/AKfycbysNezCjYUZpQjQ0abHKny-Q5LMEkwC5GCNvBytDjBgHXWOUSiKLPAwumwOsu2-KKyT/exec';
 
 const C = Core, app = document.getElementById('app');
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
