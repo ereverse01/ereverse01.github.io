@@ -123,6 +123,29 @@ function makeShip() {
 }
 
 /* 타는 사람: 내 아바타 (자리가 좁으니 손에 든 것과 반려동물은 두고 탄다) */
+/* 바다 위를 떠다니는 이레. 섬을 가리지 않게 화면 크기에 맞춰 빈 바다 자리를 고른다 */
+let ire, title;
+const IRE_S = 15;
+function makeIreShip() {
+  const g = new THREE.Group(), saucer = makeShip(), who = EreverseIre.make(), arm = who.armR;
+  who.fig.traverse(o => { if (o.material) o.material.emissive.copy(o.material.color).multiplyScalar(0.28); });   // 해를 등져도 얼굴이 어둡지 않게
+  who.fig.remove(arm); L().bake(who.fig); who.fig.add(arm);          // 흔드는 팔만 따로 움직인다
+  saucer.traverse(o => { if (o.material && !o.material.transparent) { o.material.metalness = 0; o.material.roughness = 0.6; } });
+  who.fig.scale.setScalar(0.85); who.fig.position.y = -0.12; saucer.visible = true; saucer.scale.setScalar(1); g.add(saucer, who.fig);
+  g.scale.setScalar(IRE_S); g.traverse(o => { o.castShadow = false; }); g.userData.arm = arm; g.userData.ire = true; return g;
+}
+/* 화면의 가로·세로 자리(지도를 옮기지 않았을 때 기준)를 바다 위 좌표로 바꾼다 */
+function moveIre(t) {
+  const w = host.clientWidth || 1, h = host.clientHeight || 1, view = Math.max(140, 215 / (w / h)), hw = view * (w / h) / 2, hh = view / 2, y = 5 + Math.sin(t * 1.1) * 1.2;
+  let sx, sy;
+  if (hw > 135) { const a = Math.sin(t * 0.11 + 0.9); sx = Math.min(hw - 13, 126 + (1 - a * a) * 6); sy = a * (hh - 20); }   // 넓은 화면: 오른쪽 바다를 오르내린다
+  else if (hh > 100) { sx = Math.sin(t * 0.13 + 0.6) * (hw - 22); sy = 72 + (hh - 100) * 0.35; }                              // 세로 화면: 위쪽 바다를 오간다
+  else { sx = hw - 14 + Math.sin(t * 0.2) * 3; sy = -hh + 16; }                                                              // 그 사이: 오른쪽 아래 구석
+  const d = (y * 0.831 - sy) / 0.556;
+  ire.position.set((sx + d) * 0.7071, y, (d - sx) * 0.7071);
+  ire.rotation.set(0, Math.PI / 4 + Math.sin(t * 0.5) * 0.25, Math.sin(t * 0.8) * 0.06);
+  ire.userData.arm.rotation.z = 2.5 + Math.sin(t * 5) * 0.3;
+}
 let riderKey = "";
 function dress(look) { const key = JSON.stringify(look || ""); if (key === riderKey) return; riderKey = key; EreverseModels.dispose(rider); rider.clear(); const a = EreverseAvatar.model(Object.assign({}, look, { held: 0, pet: 0 }), 0.6); a.scale.setScalar(0.45); a.position.y = -0.13; L().bake(a); rider.add(a); }
 function disc(parent, r, h, y, c) { K().mesh(parent, cyl(r, r, h, 48), K().mat(c), 0, y - h / 2, 0); }
@@ -136,6 +159,7 @@ function build() {
   const sea = k.mesh(scene, new THREE.PlaneGeometry(900, 900).rotateX(-Math.PI / 2), k.mat(0x2f9fd0, { transparent: true, opacity: 0.86 }), 0, k.SEA, 0); sea.castShadow = false; look = { scene: scene, sea: sea, hemi: hemi, sun: sun };
   townG = new THREE.Group(); scene.add(townG);
   islands = new THREE.Group(); scene.add(islands); marks = new THREE.Group(); scene.add(marks); ship = makeShip(); scene.add(ship);
+  ire = makeIreShip(); scene.add(ire); movers.push(moveIre);
   [0, 1].forEach(i => { const b = k.boat(); scene.add(b); movers.push(t => { const a = t * 0.04 + i * 3.1; b.position.set(Math.cos(a) * 112, -0.5, Math.sin(a) * 112); b.rotation.y = -a - Math.PI / 2; }); });
   const pl = k.plane(); scene.add(pl); movers.push(t => { const p = ((t * 7) % 220) - 110; pl.position.set(p, 30, -p * 0.3 - 20); pl.rotation.y = 0.29; });
   for (let i = 0; i < 5; i++) { const c = k.cloud(); scene.add(c); movers.push(t => c.position.set(((t * (0.8 + i * 0.15) + i * 47) % 230) - 115, 34, -80 + i * 37)); }
@@ -337,6 +361,7 @@ function place_() {
   const w = host.clientWidth || 1, h = host.clientHeight || 1, view = Math.max(140, 215 / (w / h)) / zoom, vw = view * (w / h);
   Object.assign(camera, { left: -vw / 2, right: vw / 2, top: view / 2, bottom: -view / 2 }); camera.updateProjectionMatrix();
   camera.position.set(cx + 190, 180, cz + 190); camera.lookAt(cx, 0, cz);
+  if (title) title.classList.toggle("off", zoom > 1.25 || Math.hypot(cx, cz) > 25);   // 가까이 보거나 옮기면 제목을 숨긴다
 }
 function resize() { if (!built) return; const w = host.clientWidth, h = host.clientHeight; if (w && h) { renderer.setSize(w, h, false); place_(); } }
 function frame(now) {
@@ -386,7 +411,7 @@ return {
     try { renderer = make(); } catch (e) { return false; }
     renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); renderer.shadowMap.enabled = !coarse; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.domElement.setAttribute("aria-label", "본도와 반 섬 지도. 건물을 누르면 들어가요."); renderer.domElement.style.cssText = "display:block;width:100%;height:100%;touch-action:none";
-    el.appendChild(renderer.domElement); build(); built = true; wire(); new ResizeObserver(resize).observe(el); return true;
+    el.appendChild(renderer.domElement); title = document.createElement("div"); title.className = "htitle"; title.textContent = "이레버스"; el.appendChild(title); build(); built = true; wire(); new ResizeObserver(resize).observe(el); return true;
   },
   start() { if (!built || running) return; running = true; resize(); raf = requestAnimationFrame(frame); },
   stop() { running = false; cancelAnimationFrame(raf); if (trip) trip.finish(); },

@@ -139,6 +139,10 @@ select{font:inherit;color:var(--paper);background:var(--night-2);border:1px soli
 }
 .vslot{position:relative;border-radius:22px;overflow:hidden;background:#3fb0dd;height:calc(100dvh - var(--top,100px) - 190px);min-height:380px}
 .vhost,.vslot>.center{position:absolute;inset:0}
+.vhost{container-type:inline-size}
+.htitle{position:absolute;left:clamp(16px,2.6vw,44px);top:clamp(10px,1.6vw,24px);font-family:var(--font-display);font-size:clamp(52px,7.6cqw,96px);line-height:1.1;letter-spacing:.02em;color:#fff;-webkit-text-stroke:clamp(6px,.8cqw,10px) #1d3f8f;paint-order:stroke fill;filter:drop-shadow(0 5px 0 #f6c945) drop-shadow(0 10px 12px rgba(10,30,70,.35));pointer-events:none;transition:opacity .3s}
+.htitle.off{opacity:0}
+@media(max-width:700px){.htitle{left:0;right:0;text-align:center}}
 .bar{height:10px;border-radius:999px;background:rgba(255,255,255,.14);overflow:hidden}
 .bar i{display:block;height:100%;background:var(--star)}
 .tw{width:100%;border-radius:8px;display:block}
@@ -735,7 +739,7 @@ let hubHost=null;
 async function ensureHub(){
   if(S.hub)return;S.hub='loading';
   try{
-    await loadLibs([['EreverseCivic','civic.js'],['EreverseCivic2','civic2.js'],['EreverseVillage','village.js'],['EreverseHub','hub.js']]);
+    await loadLibs([['EreverseCivic','civic.js'],['EreverseCivic2','civic2.js'],['EreverseVillage','village.js'],['EreverseIre','ire.js'],['EreverseHub','hub.js']]);
     hubHost=document.createElement('div');hubHost.className='vhost';
     S.hub=window.EreverseHub.mount(hubHost,{onPlace:enterPlace,onIsland:c=>{if(!classList(c).length)return toast(S.teacher?c+'반은 아직 학생이 없어요. 시민 관리에서 접속 코드를 만들어 주세요.':c+'반 섬에는 아직 아무도 살지 않아요.');S.viewCls=c;S.tab='village';render(true);window.scrollTo(0,0);}})?'ready':'fail';
   }catch(e){S.hub='fail';console.error('hub',e&&e.message||e);}
@@ -1247,6 +1251,7 @@ async function ensureWorld(){
     if(!window.THREE)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js');
     if(!THREE.OrbitControls)await loadScript('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js');
     if(!window.EreverseModels)await loadScript('models.js');
+    if(!window.EreverseIre)await loadScript('ire.js');
     if(!window.EreverseWorld)await loadScript('world.js');
     worldHost=document.createElement('div');worldHost.className='worldhost';
     S.world=window.EreverseWorld.mount(worldHost,no=>{if(S.demo||String(no).indexOf('demo')===0)return;S.modal={type:'plot',no:no};render(true);},id=>{S.tab={work:'base',command:'command',archive:'activity',training:'training',report:'homework'}[id]||'explore';render(true);},NAMES)?'ready':'fail';
