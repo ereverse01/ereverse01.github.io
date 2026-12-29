@@ -144,6 +144,10 @@ select{font:inherit;color:var(--paper);background:var(--night-2);border:1px soli
 .htitle small{display:block;font-size:.5em;font-weight:500;letter-spacing:.04em;margin-bottom:.3em}
 .htitle b{font-weight:700;color:#ffd84d}
 .htitle.off{opacity:0}
+.htitle[hidden]{display:none}
+.walkbtn{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);white-space:nowrap;z-index:2;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+body.walking main{display:flex;flex-direction:column;padding-top:8px}
+body.walking .vslot{order:-1;flex:none;height:calc(100dvh - var(--top,100px) - 20px);min-height:300px}
 @media(max-width:700px){.htitle{left:0;right:0;text-align:center}}
 .bar{height:10px;border-radius:999px;background:rgba(255,255,255,.14);overflow:hidden}
 .bar i{display:block;height:100%;background:var(--star)}
@@ -421,6 +425,7 @@ function render(force){
   document.body.classList.toggle('land',S.tab==='land');
   document.body.classList.toggle('command',S.tab==='command');
   document.body.classList.toggle('village',S.tab==='village'||S.tab==='hub');
+  document.body.classList.toggle('walking',!!S.walk&&(S.tab==='village'||S.tab==='hub'));
   $app.innerHTML=header()+'<main>'+body()+'</main>'+(S.modal?modalHTML():'')+(S.toast?'<div class="toast" role="status">'+esc(S.toast)+'</div>':'');
   if(foc){const n=document.getElementById(foc.id);if(n){n.focus({preventScroll:true});try{n.setSelectionRange(foc.s,foc.e);}catch(e){}}}
   window.scrollTo(0,y);
@@ -680,13 +685,13 @@ function villageView(){
   const no=me(), cls=viewCls(), st=no&&S.students[no], own=st&&st.cls===cls;
   const msg=own?(S.lots[no]?'내 집터는 '+S.lots[no]+'번이에요. 친구 집을 누르면 놀러 갈 수 있고, 빈 집터를 누르면 이사할 수 있어요.':'화살표가 있는 빈 집터를 눌러 내 집터를 골라요.'):st?'다른 반 마을을 구경 중이에요. 집을 누르면 놀러 갈 수 있어요.':'끌어서 움직이고, 두 손가락이나 휠로 확대해요.';
   return '<div class="row" style="justify-content:space-between"><h2>🏝 '+cls+'반 섬 마을</h2><span class="muted small">'+msg+'</span></div>'+(own&&!S.lots[no]?'<div class="banner"><b>🏡 아직 내 집터가 없어요!</b> 노란 화살표가 있는 빈 집터를 누르면 내 집이 섬에 세워져요.</div>':'')+classChips()+registerCard()+
-    '<div class="vslot" id="vslot">'+(S.village==='fail'?'<div class="center">이 기기에서는 3D 마을을 열 수 없어요.</div>':S.village==='ready'?'':'<div class="center">마을을 불러오는 중…</div>')+'</div>';
+    '<div class="vslot" id="vslot">'+(S.village==='fail'?'<div class="center">이 기기에서는 3D 마을을 열 수 없어요.</div>':S.village==='ready'?'':'<div class="center">마을을 불러오는 중…</div>')+walkBtn(S.village)+'</div>';
 }
 let villageHost=null;
 async function ensureVillage(){
   if(S.village)return;S.village='loading';
   try{
-    await loadLibs([['EreverseVillage','village.js']]);
+    await loadLibs([['EreverseWalk','walk.js'],['EreverseVillage','village.js']]);
     villageHost=document.createElement('div');villageHost.className='vhost';
     S.village=window.EreverseVillage.mount(villageHost,pickLot)?'ready':'fail';
   }catch(e){S.village='fail';console.error('village',e&&e.message||e);}
@@ -704,7 +709,7 @@ function syncVillage(){
   if(S.tab==='village'&&!S.oldLots){
     if(!S.village)ensureVillage();
     const slot=document.getElementById('vslot');
-    if(S.village==='ready'&&slot&&villageHost){if(villageHost.parentNode!==slot)slot.appendChild(villageHost);V.resize();V.setData(villageData());V.start();}
+    if(S.village==='ready'&&slot&&villageHost){if(villageHost.parentNode!==slot)slot.appendChild(villageHost);V.resize();V.setData(villageData());V.start();if(S.walk){const at=S.walkAt;S.walkAt='';V.walk(walkOpts('village'),at);live();}else V.walkOff();}
   }else if(S.village==='ready'&&V)V.stop();
 }
 
@@ -740,13 +745,68 @@ function hubData(){
   openActs().forEach(p=>{const id=placeOf(p);marks[id]=(marks[id]||0)+1;});
   return {classes:[1,2,3,4,5,6],lots:lots,tower:Number(S.config.tower)||1,marks:marks,levels:Object.fromEntries(Object.keys(PL).map(id=>[id,growth(id).lv]))};
 }
+/* ---------- 사령탑 안내: 새 활동은 사령탑에서 안내를 받은 뒤 건물에서 할 수 있다. 받은 기록은 기기에 남긴다 ---------- */
+const BRIEF_KEY='ereverse-brief-v1', dayNow=()=>new Date().toLocaleDateString('sv-SE');
+function briefed(){try{const b=JSON.parse(localStorage.getItem(BRIEF_KEY)||'null');if(b&&b.no===me())return b;}catch(e){}return {no:me(),day:'',ids:[]};}
+const newActs=()=>{if(!me()||S.teacher)return [];const b=briefed();return openActs().filter(p=>!b.ids.includes(p.id));};
+const needBrief=()=>!!me()&&!S.teacher&&(briefed().day!==dayNow()||newActs().length>0);
+function takeBrief(){if(!me()||S.teacher||!ready()||!needBrief())return;try{localStorage.setItem(BRIEF_KEY,JSON.stringify({no:me(),day:dayNow(),ids:openActs().map(p=>p.id)}));}catch(e){}}
+/* 지금 열린 활동. Voca School은 늘 열려 있다 */
+function actMenu(full){
+  const row=(id,t,p)=>'<div class="'+(full?'card':'row')+'"><div class="row"><span class="grow">'+PL[id][0]+' <b>'+PL[id][1]+'</b> · '+esc(t)+(p&&p.due?' <span class="chip gray">마감 '+esc(p.due)+'</span>':'')+'</span><button class="btn primary sm" data-act="enter" data-place="'+id+'">입장하기</button></div>'+(full&&p&&p.body?'<div class="body">'+linkify(p.body)+'</div>':'')+'</div>';
+  const acts=openActs(), rows=acts.map(p=>row(placeOf(p),titleOf(p),p));
+  if(!acts.some(p=>placeOf(p)==='school'))rows.push(row('school','지문 단어 확인하고 단어장 만들기'));
+  return full?'<h3>지금 열린 활동</h3>'+rows.join(''):'<div class="card"><b>지금 열린 활동</b>'+rows.slice(0,4).join('')+(rows.length>4?'<button class="btn sm" data-act="enter" data-place="command">모두 보기 ('+rows.length+')</button>':'')+'</div>';
+}
+/* ---------- 걸어서 구경하기 ---------- */
+const walkBtn=st=>st==='ready'&&!S.walk?'<button class="btn primary walkbtn" data-act="walk">🚶 걸어서 구경하기</button>':'';
+function walkOpts(where){
+  return {cls:myCls(),onExit:()=>{S.walk=false;render(true);},
+    menu:where==='hub'?()=>{const s=document.querySelector('.vslot'),n=s&&s.offsetHeight;window.scrollTo({top:n||0,behavior:'smooth'});}:null,
+    goal:()=>{
+      if(!me()||S.teacher)return null;
+      if(where==='village')return needBrief()?{id:'gate',label:'본도로 가는 다리'}:null;
+      if(needBrief())return {id:'command',label:'사령탑'};
+      const a=openActs()[0];return a?{id:placeOf(a),label:PL[placeOf(a)][1]}:null;
+    },
+    onEnter:id=>{
+      if(where==='village'){
+        if(id!=='gate')return pickLot(id);
+        S.walkAt=viewCls();S.tab='hub';render(true);return window.scrollTo(0,0);
+      }
+      const isle=/^isle(\d+)$/.exec(id);if(!isle)return arrive(id);
+      const c=Number(isle[1]);if(!classList(c).length)return toast(c+'반 마을에는 아직 아무도 살지 않아요.');
+      S.viewCls=c;S.tab='village';S.walkAt='gate';render(true);window.scrollTo(0,0);
+    }};
+}
+/* 함께 걷는 친구: 몇 초마다 내 자리를 알리고 같은 곳에 있는 친구 자리를 받는다. 시트에는 남지 않는다 */
+let liveOn=false, liveOld=false;
+const liveRoom=()=>!S.walk||!ready()||document.visibilityState!=='visible'?'':S.tab==='hub'?'m':S.tab==='village'?'v'+viewCls():'';
+async function live(){
+  if(liveOn)return;liveOn=true;
+  try{
+    for(let room;!liveOld&&S.cred&&(room=liveRoom());){
+      const w=(room==='m'?window.EreverseHub:window.EreverseVillage), W=w&&w.walker&&w.walker(), t0=Date.now();
+      if(!W||!W.on){await new Promise(r=>setTimeout(r,400));continue;}
+      const p=W.pos(), cred=S.cred;let near=[];
+      if(SIM||!SHEET_URL){const l=w.trail();near=classList(room==='m'?1:viewCls()).filter(s=>s.no!==me()).slice(0,8).map((s,i)=>{const u=Math.floor(Date.now()/700+i*l.length/8)%l.length,q=l[u];return [s.no,q[0]+(i%3-1)*0.5,q[1]+(i%2)*0.5,0];});}
+      else{
+        try{const r=await api('here',{room:room,x:p.x,z:p.z,r:p.yaw,ids:Object.keys(S.students)});if(!r.ok){if(r.error==='action')liveOld=true;}near=r.near||[];}catch(e){near=null;}
+      }
+      const took=Date.now()-t0, wait=Math.min(12000,Math.max(near&&near.length?2500:4000,took*3));   // 서버가 바쁘면 천천히 묻는다
+      if(near&&S.cred===cred&&liveRoom()===room&&W.on)W.setPeers(near.filter(n=>S.students[n[0]]).map(n=>({id:n[0],nick:S.students[n[0]].nick,look:lookOf(n[0]),x:n[1],z:n[2],r:n[3]})),(wait+took)/1000);
+      await new Promise(r=>setTimeout(r,wait));
+    }
+  }finally{liveOn=false;}
+}
+document.addEventListener('visibilitychange',()=>{if(liveRoom())live();});
+function arrive(id){if(id==='school'&&!S.teacher&&!schoolPosts().length)location.href=VOCA_URL;else openPlace(id);}
 function hubView(){
   if(S.oldHub)return '<div class="card muted">아직 구글 시트 쪽이 예전 버전이에요. 선생님이 새 Apps Script를 배포하면 열려요.</div>'+registerCard();
-  const acts=me()?openActs():[];
-  let h=acts.slice(0,3).map(p=>{const id=placeOf(p);return '<div class="banner row"><span class="grow">📢 <b>'+PL[id][1]+'</b>에서 「'+esc(titleOf(p))+'」 활동이 열렸어요!</span><button class="btn primary sm" data-act="enter" data-place="'+id+'">입장하기</button></div>';}).join('');
-  h+=ready()?registerCard()+growthHTML('command'):(S.cred?'':registerCard())+'<div class="card muted" role="status">'+(S.timeout?'데이터를 아직 불러오지 못했어요. 네트워크를 확인하고 잠시 기다려 주세요.':'마을 소식을 불러오는 중…')+'</div>';
-  h+='<div class="row">'+Object.keys(PL).map(id=>'<button class="btn sm" data-act="enter" data-place="'+id+'">'+PL[id][0]+' '+PL[id][1]+'</button>').join('')+'</div>';
-  h+='<div class="vslot" id="hslot">'+(S.hub==='fail'?'<div class="center">이 기기에서는 3D 지도를 열 수 없어요. 위의 건물 단추로 들어가세요.</div>':S.hub==='ready'?'':'<div class="center">지도를 불러오는 중…</div>')+'</div>';
+  let h=ready()&&me()?(needBrief()?'<div class="banner row"><span class="grow">📢 <b>먼저 사령탑에서 오늘의 안내를 받아요!</b>'+(newActs().length?' 새 활동 '+newActs().length+'개가 기다려요.':'')+'</span><button class="btn primary sm" data-act="enter" data-place="command">사령탑 가기</button></div>':actMenu()):'';
+  h+=ready()?registerCard()+(S.walk?'':growthHTML('command')):(S.cred?'':registerCard())+'<div class="card muted" role="status">'+(S.timeout?'데이터를 아직 불러오지 못했어요. 네트워크를 확인하고 잠시 기다려 주세요.':'마을 소식을 불러오는 중…')+'</div>';
+  h+='<div class="row">'+(ready()&&S.hub==='ready'&&!S.walk?'<button class="btn primary sm" data-act="walk">🚶 걸어서 구경하기</button>':'')+Object.keys(PL).map(id=>'<button class="btn sm" data-act="enter" data-place="'+id+'">'+PL[id][0]+' '+PL[id][1]+'</button>').join('')+'</div>';
+  h+='<div class="vslot" id="hslot">'+(S.hub==='fail'?'<div class="center">이 기기에서는 3D 지도를 열 수 없어요. 위의 건물 단추로 들어가세요.</div>':S.hub==='ready'?'':'<div class="center">지도를 불러오는 중…</div>')+walkBtn(ready()&&S.hub)+'</div>';
   if(S.teacher&&S.hub==='ready'){
     const cur=Number(S.config.tower)||1, pics=window.EreverseHub.towerPreviews(growth('command').lv);
     h+='<div class="card"><h3>사령탑 디자인 고르기</h3><div class="walls">'+pics.map((src,i)=>'<button class="wcard'+(cur===i+1?' on':'')+'" data-act="tower" data-n="'+(i+1)+'"><img class="tw" alt="" src="'+src+'"><b>'+(i+1)+'. '+window.EreverseHub.TOWERS[i]+'</b><span class="muted small">'+(cur===i+1?'사용 중':'이걸로 바꾸기')+'</span></button>').join('')+'</div></div>';
@@ -758,11 +818,10 @@ const VOCA_URL='../vocab-check/?from=city';
 const schoolPosts=()=>S.posts.filter(p=>placeOf(p)==='school'&&forMe(p));
 function placeView(){
   const id=S.place, pl=PL[id];
-  let h='<div class="row" style="justify-content:space-between"><h2>'+pl[0]+' '+pl[1]+'</h2><button class="btn sm" data-act="tab" data-tab="hub">← 지도로</button></div><p class="muted">'+pl[2]+'</p>'+registerCard()+growthHTML(id);
+  let h='<div class="row" style="justify-content:space-between"><h2>'+pl[0]+' '+pl[1]+'</h2><button class="btn sm" data-act="tab" data-tab="hub">'+(S.walk?'← 밖으로 나가기':'← 지도로')+'</button></div><p class="muted">'+pl[2]+'</p>'+registerCard()+growthHTML(id);
   if(id==='school')h+='<div class="card"><h3>🔤 지문 어휘 체크</h3><p class="muted">모르는 단어로 단어장 시트를 만들면 보상 코드를 받을 수 있어요. 코드는 집 짓기에서 재료와 아이템으로 바꿔요.</p><div class="row"><a class="btn primary" href="'+VOCA_URL+'">Voca School 수업 시작하기</a><button class="btn" data-act="tab" data-tab="house">보상 코드 입력하러 가기</button></div></div>';
   if(id==='command'){
-    const acts=openActs();
-    h+='<div class="card"><h3>지금 열린 활동</h3>'+(acts.length?acts.map(p=>{const at=placeOf(p);return '<div class="row"><span class="grow">'+PL[at][0]+' <b>'+esc(titleOf(p))+'</b>'+(p.due?' <span class="chip gray">마감 '+esc(p.due)+'</span>':'')+'</span><button class="btn primary sm" data-act="enter" data-place="'+at+'">입장하기</button></div>';}).join(''):'<p class="muted small">지금은 열린 활동이 없어요.</p>')+'</div>';
+    h+=actMenu(true)+(S.walk?'<div class="row"><button class="btn primary" data-act="tab" data-tab="hub">🚶 밖으로 나가 걸어서 가기</button></div>':'');
   }
   if(S.teacher){
     const all=classes(), c=Number(S.draft.pC||0);
@@ -773,7 +832,9 @@ function placeView(){
       (id==='command'?'':'<label class="row" style="margin:0;gap:6px"><input type="checkbox" id="pS" data-act="need-sub"'+(S.draft.pS!==false?' checked':'')+'>답안 제출 받기</label>')+
       '<button class="btn primary" data-act="act-add">올리기</button></div></div>';
   }
-  const posts=S.posts.filter(p=>placeOf(p)===id&&forMe(p));
+  const fresh=id==='command'?[]:newActs().map(p=>p.id), posts=S.posts.filter(p=>placeOf(p)===id&&forMe(p)&&!fresh.includes(p.id));
+  if(newActs().some(p=>placeOf(p)===id)&&fresh.length)h+='<div class="banner row"><span class="grow">📢 이곳에 <b>새 활동</b>이 열렸어요. 먼저 사령탑에서 안내를 받아 오세요!</span><button class="btn primary sm" data-act="enter" data-place="command">사령탑 가기</button></div>';
+  if(fresh.length&&!posts.length)return h;
   h+=posts.length?'<div class="list">'+posts.map(p=>p.board==='homework'?hwCard(p):actCard(p)).join('')+'</div>':'<div class="card muted">'+(id==='command'?'새 안내가 없어요.':'아직 열린 활동이 없어요.')+'</div>';
   return h;
 }
@@ -787,30 +848,31 @@ let hubHost=null;
 async function ensureHub(){
   if(S.hub)return;S.hub='loading';
   try{
-    await loadLibs([['EreverseCivic','civic.js'],['EreverseCivic2','civic2.js'],['EreverseVillage','village.js'],['EreverseIre','ire.js'],['EreverseHub','hub.js']]);
+    await loadLibs([['EreverseCivic','civic.js'],['EreverseCivic2','civic2.js'],['EreverseVillage','village.js'],['EreverseIre','ire.js'],['EreverseWalk','walk.js'],['EreverseHub','hub.js']]);
     hubHost=document.createElement('div');hubHost.className='vhost';
     S.hub=window.EreverseHub.mount(hubHost,{onPlace:enterPlace,onIsland:c=>{if(!classList(c).length)return toast(S.teacher?c+'반은 아직 학생이 없어요. 시민 관리에서 접속 코드를 만들어 주세요.':c+'반 섬에는 아직 아무도 살지 않아요.');S.viewCls=c;S.tab='village';render(true);window.scrollTo(0,0);}})?'ready':'fail';
   }catch(e){S.hub='fail';console.error('hub',e&&e.message||e);}
   render(true);
   ensureKit();
 }
-function openPlace(id){S.tab='place';S.place=id;render(true);window.scrollTo(0,0);}
+function openPlace(id){if(id==='command')takeBrief();S.tab='place';S.place=id;render(true);window.scrollTo(0,0);}
 /* 학생: 내 집에서 우주선을 타고 건물까지 간 뒤 들어간다. 같은 건물은 두 번째부터 짧게 */
 function enterPlace(id){
   const H=window.EreverseHub;
   if(!me()||S.teacher||S.hub!=='ready'||!H)return openPlace(id);
+  if(S.walk)return arrive(id);
   if(S.tab!=='hub'){S.tab='hub';render(true);}
   if(H.busy())return;
   const slot=document.getElementById('hslot');if(slot)slot.scrollIntoView({block:'center'});
   const sec=S.went[id]?1.8:5;S.went[id]=true;
-  H.travel(myCls(),S.lots[me()]||0,id,sec,()=>{if(id==='school'&&!schoolPosts().length)location.href=VOCA_URL;else openPlace(id);},lookOf(me()));
+  H.travel(myCls(),S.lots[me()]||0,id,sec,()=>arrive(id),lookOf(me()));
 }
 function syncHub(){
   const H=window.EreverseHub;
   if(S.tab==='hub'&&!S.oldHub){
     if(!S.hub)ensureHub();
     const slot=document.getElementById('hslot');
-    if(S.hub==='ready'&&slot&&hubHost){if(hubHost.parentNode!==slot)slot.appendChild(hubHost);H.resize();H.setData(hubData());H.start();}
+    if(S.hub==='ready'&&slot&&hubHost){if(hubHost.parentNode!==slot)slot.appendChild(hubHost);H.resize();H.setData(hubData());H.start();if(S.walk&&ready()){const at=S.walkAt;S.walkAt='';H.walk(walkOpts('hub'),at);live();}else H.walkOff();}
   }else if(S.hub==='ready'&&H)H.stop();
 }
 
@@ -1460,6 +1522,7 @@ $app.addEventListener('click',e=>{
   switch(a){
     case 'cls':S.viewCls=Number(d.cls);render(true);break;
     case 'enter':enterPlace(d.place);break;
+    case 'walk':S.walk=true;S.walkAt=S.tab==='village'?'home':'';render(true);window.scrollTo(0,0);break;
     case 'act-add':guard(addAct);break;
     case 'tower':guard(()=>call('setTower',{tower:Number(d.n)}));break;
     case 'pick':guard(()=>call('pick',{boardId:d.id,item:d.item}));break;

@@ -325,6 +325,8 @@ var EreverseCore = (function () {
       if (req.v != null && S(req.v) === S(st.version())) return { ok: true, same: true, v: st.version(), role: w.role };
       return stateFor(st, w);
     }
+    if (a === "here") { if (w.role === "guest" || !st.live) return fail("action"); return meet(st.live, w.stu ? pid(w.stu.plot) : "", req); }
+    if (a === "myid") return w.stu ? { ok: true, id: pid(w.stu.plot) } : fail("badcode");
     if (!WRITES[a]) return fail("action");
 
     if (a === "login") {
@@ -507,10 +509,20 @@ var EreverseCore = (function () {
     return stateFor(st, who(st, req));
   }
 
+  /* 걸어 다니는 친구 위치: 시트에 적지 않고 잠깐만 기억한다. live: { put(id, 글자), all([id]) → {id: 글자} }. room: m 본도, v+반 마을 */
+  function meet(live, id, req) {
+    var room = S(req.room).slice(0, 8), n = function (x) { x = Number(x); return isFinite(x) ? Math.round(Math.max(-200, Math.min(200, x)) * 10) / 10 : 0; }, now = Date.now(), out = [];
+    if (!/^(m|v\d+)$/.test(room)) return fail("bad");
+    if (id) live.put(id, JSON.stringify([room, n(req.x), n(req.z), n(req.r), now]));
+    var ids = (Array.isArray(req.ids) ? req.ids : []).map(S).filter(function (x) { return /^p\d+$/.test(x) && x !== id; }).slice(0, 250), got = ids.length ? live.all(ids) : {};
+    ids.forEach(function (x) { try { var p = JSON.parse(got[x]); if (p && p[0] === room && now - p[4] < 15000) out.push([x, p[1], p[2], p[3]]); } catch (e) {} });
+    return { ok: true, near: out };
+  }
+
   function handle(st, req) {
     try { return route(st, req || {}); }
     catch (e) { return { ok: false, error: "server", msg: String(e && e.message || e) }; }
   }
 
-  return { HOME_R: HOME_R, HOME_GAP: HOME_GAP, handle: handle, isWrite: function (a) { return !!WRITES[a]; }, TABLES: TABLES, MK: MK, BUILD: BUILD, WALLS: WALLS, wallOf: wallOf, STEPS: STEPS, EXTRA: EXTRA, LIST: LIST, itemOf: itemOf, stepOf: stepOf, AV: AV, LIM: LIM, enc: enc };
+  return { HOME_R: HOME_R, HOME_GAP: HOME_GAP, handle: handle, meet: meet, isWrite: function (a) { return !!WRITES[a]; }, TABLES: TABLES, MK: MK, BUILD: BUILD, WALLS: WALLS, wallOf: wallOf, STEPS: STEPS, EXTRA: EXTRA, LIST: LIST, itemOf: itemOf, stepOf: stepOf, AV: AV, LIM: LIM, enc: enc };
 })();

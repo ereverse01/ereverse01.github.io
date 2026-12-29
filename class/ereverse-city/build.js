@@ -101,12 +101,26 @@ var STORE = {
   uid: function () { return Utilities.getUuid().slice(0, 8); }
 };
 
+/* 걸어 다니는 친구 위치: 구글의 임시 기억 공간(캐시)에 20초만 둔다. 자주 불리므로 시트를 읽지 않는다 */
+var LIVE = {
+  put: function (id, s) { CacheService.getScriptCache().put("P" + id, s, 20); },
+  all: function (ids) { var got = CacheService.getScriptCache().getAll(ids.map(function (x) { return "P" + x; })), o = {}; for (var k in got) o[k.slice(1)] = got[k]; return o; }
+};
+STORE.live = LIVE;
+function _here(req) {
+  if (req.tpw || !req.code) return EreverseCore.handle(STORE, req);
+  var c = CacheService.getScriptCache(), k = "W" + String(req.code).slice(0, 20), id = c.get(k);
+  if (!id) { var r = EreverseCore.handle(STORE, { action: "myid", code: req.code }); _keep(); if (!r.ok) return r; id = r.id; c.put(k, id, 1800); }
+  return EreverseCore.meet(LIVE, id, req);
+}
+
 function doGet() { return _out({ ok: true, app: "ereverse" }); }
 
 function doPost(e) {
   var req;
   try { req = JSON.parse(e.postData.contents); } catch (err) { return _out({ ok: false, error: "bad" }); }
   _begin();
+  if (req.action === "here") return _out(_here(req));
   if (!EreverseCore.isWrite(req.action)) { var seen = EreverseCore.handle(STORE, req); _keep(); return _out(seen); }
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);

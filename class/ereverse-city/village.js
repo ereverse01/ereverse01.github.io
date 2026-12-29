@@ -5,7 +5,7 @@ var EreverseVillage = (function () {
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const L = () => EreverseLand, LOTS = 36;
 let host, renderer, scene, camera, built = false, running = false, raf = 0, lotGroup, onPick = null, last = 0, sig = "";
-let zoom = 1, cx = 0, cz = 0, lotHits = [], movers = [], fx = [], world = null, cur = null, look = null, seaY = -0.55;
+let zoom = 1, cx = 0, cz = 0, lotHits = [], movers = [], fx = [], world = null, cur = null, look = null, seaY = -0.55, W = null, shown = null, folk = [];
 const mat = (c, o) => L().mat(c, o), mesh = (...a) => L().mesh(...a), box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
 /* 탈것도 단계에 맞춰: 3 매끈한 자율주행차, 4 떠다니는 비행차 */
 function car(color, era) {
@@ -52,7 +52,7 @@ function build() {
 function buildWorld(cls, era) {
   L().sky(look, era);
   if (world) { scene.remove(world); EreverseModels.dispose(world); }
-  world = new THREE.Group(); scene.add(world); movers = []; cur = L().villageBase(world, cls, true, era); cur.cls = cls; cur.era = era;
+  world = new THREE.Group(); scene.add(world); movers = []; folk = []; cur = L().villageBase(world, cls, true, era); cur.cls = cls; cur.era = era;
   const H = cur.land.height, v = cur.layout, g = v.gate;
   for (let i = 0; i < 9; i++) mesh(world, box(2.4, 0.18, 0.75), mat([0, i % 2 ? 0xb98a52 : 0xa87b46, 0xc3c9d0, 0xf4f7ff, 0xf4f7ff, i % 2 ? 0x9c5a44 : 0xb06a50, 0xfdfbf6, 0x4a35a0][era]), g[0], 0.22, g[1] + i * 0.85);
   [1, 4, 8].forEach(i => [-1.1, 1.1].forEach(x => mesh(world, L().cyl(0.14, 0.14, 1.6, 6), era === 5 ? mat(0x3a4350) : era === 6 ? mat(0xf0bf4a, { emissive: 0x9a6a10 }) : era >= 3 ? mat(0x6ff2ff, { emissive: 0x22c4e4 }) : mat(0x7a5230), g[0] + x, -0.4, g[1] + i * 0.85)));
@@ -64,7 +64,7 @@ function buildWorld(cls, era) {
     movers.push(t => { const u = (t * 2.2 + i * n / 3) % n, a = v.loop[Math.floor(u)], b = v.loop[(Math.floor(u) + 1) % n], f = u % 1, x = a[0] + (b[0] - a[0]) * f, z = a[1] + (b[1] - a[1]) * f; m.position.set(x, H(x, z) + 0.05, z); m.rotation.y = -Math.atan2(b[1] - a[1], b[0] - a[0]); });
   });
   for (let i = 0; i < 12; i++) {
-    const line = i % 2 ? v.cross : v.spine, m = person([0xd95f4b, 0x3f7fc4, 0x2e9d6b, 0xe0a82f, 0x7b5bc4][i % 5]); world.add(m);
+    const line = i % 2 ? v.cross : v.spine, m = person([0xd95f4b, 0x3f7fc4, 0x2e9d6b, 0xe0a82f, 0x7b5bc4][i % 5]); world.add(m); folk.push(m);
     movers.push(t => { const n = line.length - 1, u = Math.abs(((t * 0.55 + i * 3.7) % (n * 2)) - n), k = Math.min(n - 1, Math.floor(u)), f = u - k, x = line[k][0] + (line[k + 1][0] - line[k][0]) * f + (i % 3 - 1) * 0.5, z = line[k][1] + (line[k + 1][1] - line[k][1]) * f; m.position.set(x, H(x, z) + 0.08 + Math.abs(Math.sin(t * 8 + i)) * 0.05, z); });
   }
   const b = boat(); world.add(b); movers.push(t => { const a = t * 0.05; b.position.set(Math.cos(a) * 50, seaY + 0.05, Math.sin(a) * 50); b.rotation.y = -a - Math.PI / 2; });
@@ -76,7 +76,7 @@ function buildWorld(cls, era) {
 function setData(d) {
   if (!built) return;
   const s = JSON.stringify(d); if (s === sig) return; sig = s;
-  const era = L().style(d.era); if (!cur || cur.cls !== d.cls || cur.era !== era) buildWorld(d.cls, era);
+  const era = L().style(d.era), moved = !cur || cur.cls !== d.cls; if (!cur || cur.cls !== d.cls || cur.era !== era) buildWorld(d.cls, era);
   EreverseModels.dispose(lotGroup); lotGroup.clear(); lotHits = []; fx = [];
   const H = cur.land.height, R = L().rng(d.cls + 3), still = new THREE.Group(); lotGroup.add(still);
   cur.layout.lots.forEach(l => {
@@ -88,7 +88,8 @@ function setData(d) {
       if (o.wall) { const h = EreverseHouse.model(o.h || o.wall); h.scale.setScalar(2.5); h.position.set(0, 0.15, -0.35); g.add(h); }
       else mesh(g, new THREE.ConeGeometry(1.1, 1.4, 5), mat(0xf28a5c), 0, 0.85, -0.3, l.n);
       if (!yard) L().tree(g, -1.8, 0.1, 1.2, 0.6, L().treeKind(era, R() * 0.99, R()));
-      if (o.look) { const a = EreverseAvatar.model(o.look, 0.42); a.scale.setScalar(o.mine ? 1.05 : 0.85); a.position.set(1.15, 0.15, 2.5); g.add(a); }   // 집 앞에 선 아바타
+      if (o.look) { const a = EreverseAvatar.model(o.look, 0.42); a.scale.setScalar(o.mine ? 1.05 : 0.85); a.position.set(1.15, 0.15, 2.5); g.add(a);
+        g.updateMatrixWorld(true); const top = new THREE.Box3().setFromObject(a), s2 = EreverseModels.nameSprite(o.nick, 1.4, 0.35); s2.position.set((top.min.x + top.max.x) / 2, top.max.y + 0.25, (top.min.z + top.max.z) / 2); s2.userData.near = 12; s2.visible = false; lotGroup.add(s2); }   // 집 앞에 선 아바타
       if (!yard) [-1, 0, 1].forEach(i => mesh(g, new THREE.IcosahedronGeometry(0.14, 0), mat([0xff7aa8, 0xffd33d, 0xffffff][i + 1]), 1.3 + i * 0.35, 0.28, 1.4));
       const sp = EreverseModels.nameSprite((o.mine ? "⭐ " : "") + o.nick, 4.8, 1.2); sp.position.set(l.x, H(l.x, l.z) + (o.h && o.h.u.roof ? 4 : 2.9), l.z); sp.material.depthTest = false; sp.renderOrder = 5; lotGroup.add(sp);
     } else {
@@ -97,17 +98,33 @@ function setData(d) {
       if (d.canPick) { const a = mesh(lotGroup, new THREE.ConeGeometry(0.35, 0.7, 8), mat(0xffc93c, { emissive: 0x8a6500 }), l.x, 3, l.z); a.rotation.x = Math.PI; a.userData.keep = true; const y = H(l.x, l.z) + 2.9; fx.push(t => a.position.y = y + Math.sin(t * 3 + l.n) * 0.2); }
     }
   });
-  L().bake(still);
+  L().bake(still); shown = d; if (W) { if (moved || !W.placed) toGate(); W.refresh(); }
+}
+/* ---------- 걸어서 구경하기 (조종은 walk.js) ---------- */
+function toGate() { const g = cur.layout.gate; W.put([g[0], g[1] + 4.6], [g[0], g[1] - 10]); }
+function toHome() {
+  const n = Object.keys(shown.lots).find(k => shown.lots[k].mine), l = n && cur.layout.lots[n - 1]; if (!l) return toGate();
+  const k = 3.9 / Math.hypot(l.road[0] - l.x, l.road[1] - l.z); W.put([l.x + (l.road[0] - l.x) * k, l.z + (l.road[1] - l.z) * k], l.road);
+}
+function walker() {
+  return W || (W = EreverseWalk.create({
+    host: host, scene: scene, renderer: renderer, eye: 1.7, speed: 5.5, see: 26, far: 26, size: 0.85,
+    height(x, z) { const g = cur.layout.gate; if (Math.abs(x - g[0]) < 0.95 && z > g[1] - 0.6 && z < g[1] + 7.4) return Math.max(0.32, cur.land.height(x, z)); const h = cur.land.height(x, z); return h < 0.02 ? null : h + 0.12; },
+    solids: () => cur.layout.lots.filter(l => shown.lots[l.n]).map(l => ({ x: l.x, z: l.z, r: 1.7, h: 3 })).concat(cur.trees.map(p => ({ x: p[0], z: p[1], r: 0.45, h: 1.6 }))),
+    spots: () => cur.layout.lots.map(l => { const o = shown.lots[l.n]; return o ? { id: l.n, x: l.x, z: l.z, r: 2.5, near: 5, auto: true, label: o.mine ? "🏠 우리 집에 들어가기" : "🏠 " + o.nick + "의 집에 놀러 가기" } : shown.canPick ? { id: l.n, x: l.x, z: l.z, r: 1, near: 3.2, label: "🏡 " + l.n + "번을 내 집터로 고르기" } : null; }).filter(Boolean)
+      .concat([{ id: "gate", x: cur.layout.gate[0], z: cur.layout.gate[1] + 7.4, r: 1.3, near: 5, auto: true, label: "🌉 다리 건너 본도로 가기" }]),
+    labels: () => lotGroup.children.filter(o => o.isSprite)
+  }));
 }
 function place() {
   const w = host.clientWidth || 1, h = host.clientHeight || 1, view = Math.max(56, 80 / (w / h)) / zoom, vw = view * (w / h);
   Object.assign(camera, { left: -vw / 2, right: vw / 2, top: view / 2, bottom: -view / 2 }); camera.updateProjectionMatrix();
   camera.position.set(cx + 90, 88, cz + 90); camera.lookAt(cx, 0, cz);
 }
-function resize() { if (!built) return; const w = host.clientWidth, h = host.clientHeight; if (w && h) { renderer.setSize(w, h, false); place(); } }
+function resize() { if (!built) return; const w = host.clientWidth, h = host.clientHeight; if (w && h) { if (W && W.on) return W.resize(); renderer.setSize(w, h, false); place(); } }
 function frame(now) {
   if (!running) return; raf = requestAnimationFrame(frame);
-  const t = reduce ? 0 : now / 1000; movers.forEach(f => f(t)); fx.forEach(f => f(t)); renderer.render(scene, camera);
+  const t = reduce ? 0 : now / 1000; movers.forEach(f => f(t)); fx.forEach(f => f(t)); const w = W && W.on; if (w) W.step(now); renderer.render(scene, w ? W.camera : camera);
 }
 function wire() {
   const el = renderer.domElement, pts = new Map(); let moved = 0, pinch = 0;
@@ -139,6 +156,10 @@ return {
     return true;
   },
   setData, resize,
+  /* at: "gate" 부두에서, "home" 내 집 앞에서, 없으면 서 있던 자리에서 */
+  walk(o, at) { if (!built || !cur) return; walker(); if (at === "gate") toGate(); else if (at === "home" || !W.placed) toHome(); W.start(o); folk.forEach(m => m.scale.setScalar(1.7)); },
+  walkOff() { if (W && W.on) { W.stop(); folk.forEach(m => m.scale.setScalar(1)); resize(); } },
+  walker: () => W, trail: () => cur.layout.loop,
   start() { if (!built || running) return; running = true; resize(); raf = requestAnimationFrame(frame); },
   stop() { running = false; cancelAnimationFrame(raf); },
   _screen(n) { const l = cur.layout.lots[n - 1], v = new THREE.Vector3(l.x, cur.land.height(l.x, l.z) + 0.6, l.z).project(camera), r = renderer.domElement.getBoundingClientRect(); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height }; }

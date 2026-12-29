@@ -238,10 +238,10 @@ function villageBase(parent, cls, detail, era) {
   v.lots.forEach(l => road(parent, l.path, 0.9, H, era));
   road(parent, v.loop.concat([v.loop[0]]), 2, H, era); road(parent, v.spine, 2.2, H, era); road(parent, v.cross, 1.7, H, era);
   const roads = v.loop.concat(v.spine, v.cross), free = (x, z) => !v.lots.some(l => Math.hypot(l.x - x, l.z - z) < 3.4) && !roads.some(p => Math.hypot(p[0] - x, p[1] - z) < 1.8);
-  const r = rng(cls + 71);
-  for (let i = 0, made = 0; i < 1400 && made < (detail ? 120 : 45); i++) { const x = (r() - 0.5) * 80, z = (r() - 0.5) * 80, h = H(x, z); if (h < 0.3 || !free(x, z)) continue; made++; const s = (detail ? 0.95 : 1.3) + r() * 0.6; tree(parent, x, h - 0.1, z, s, treeKind(era, r(), r())); }
+  const r = rng(cls + 71), trees = [];
+  for (let i = 0, made = 0; i < 1400 && made < (detail ? 120 : 45); i++) { const x = (r() - 0.5) * 80, z = (r() - 0.5) * 80, h = H(x, z); if (h < 0.3 || !free(x, z)) continue; made++; const s = (detail ? 0.95 : 1.3) + r() * 0.6; trees.push([x, z]); tree(parent, x, h - 0.1, z, s, treeKind(era, r(), r())); }
   if (detail) scatter(parent, land, 900, cls + 5, free, era);
-  return { land: land, layout: v };
+  return { land: land, layout: v, trees: trees };
 }
 return { ORDER, ERAS, style, SEA, rng, mat, mesh, box, cyl, gable, bake, island, terrain, curve, ribbon, road, sky, treeKind, glow, tree, scatter, fence, lamp, bunting, cottage, smoke, layout, routeToGate, villageBase };
 })();
