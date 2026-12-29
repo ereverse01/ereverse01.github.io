@@ -81,4 +81,5 @@
 - 앱 주소: `https://ereverse01.github.io/폴더/` (예: `.../work/class-progress/`)
 - GitHub Pages로 바로 배포된다. main에 올라가면 곧 실제 사이트에 반영된다.
 - `.gs` 파일은 Google Apps Script 코드다. 고친 뒤에는 사용자가 Apps Script 편집기에 직접 붙여넣고 다시 배포해야 할 수 있으니, 그 경우 꼭 알려준다.
+- **비밀번호·API 키는 코드에 적지 않는다.** Apps Script 비밀번호는 언제나 [프로젝트 설정 → 스크립트 속성]에 넣도록 만들고, 사용자에게도 그렇게 안내한다(속성 이름과 값을 넣는 순서까지). 코드에는 `PropertiesService.getScriptProperties().getProperty('TEACHER_PASSWORD')`처럼 읽는 부분만 둔다. 코드를 새로 붙여넣어도 비밀번호가 지워지지 않고, 공개 저장소에 새지 않는다. 이레버스의 속성 이름은 `TEACHER_PW`.
 - 커밋 메시지는 `앱이름: 바뀐 내용` 형식의 한국어로 쓴다 (예: `진도표: 오늘 크게 보기 버튼 추가`).
