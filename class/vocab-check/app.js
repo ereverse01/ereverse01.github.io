@@ -2,6 +2,8 @@
 const API_URL = 'https://script.google.com/macros/s/AKfycbysNezCjYUZpQjQ0abHKny-Q5LMEkwC5GCNvBytDjBgHXWOUSiKLPAwumwOsu2-KKyT/exec';
 // 학생 본인 드라이브에 단어장 시트를 만들어 주는 Apps Script. 영어 독해 멘토링 앱과 같은 것을 함께 쓴다 (english-mentoring 저장소의 sheet-gas/)
 const MY_SHEETS_URL = 'https://script.google.com/macros/s/AKfycbxVZEZL1ZmusCHYcnYSr2pokEBojj-5z2NGjSa3uFeJkqITZ_Y0p5ohob71kxI-mqhWCw/exec';
+// 이레버스 (보상 코드를 쓰는 곳)
+const CITY_URL = '../ereverse-city/';
 
 const C = Core, app = document.getElementById('app');
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -172,17 +174,52 @@ function result(set, rec) {
     ${left ? `<p>모르는 단어 ${left}개를 단어장에 넣었어요. 아래에서 뜻을 보고, 연습으로 ${C.GOAL}번 연속 맞히면 외운 단어가 돼요.</p>` : bk.length ? '<p>단어장에 들어간 단어를 모두 외웠어요.</p>' : '<p>모든 단어를 확실히 알고 있어요. 이제 지문을 읽어 보세요.</p>'}
     <div class="row">${left ? '<button class="pri" id="go">모르는 단어 연습하기</button>' : ''}<button id="again">처음부터 다시 확인</button><a class="btn" href="#book">내 단어장</a><a class="btn" href="#">지문 목록</a></div>
     <p class="mut" id="sent"></p></div>
+    ${API_URL && set.reward ? '<div class="card" id="rw"></div>' : ''}
     ${bk.length ? `<div class="card"><h2>이 지문의 내 단어장 (${bk.length})</h2>${bookTable(bk)}</div>` : ''}
     <div class="card"><details ${left ? '' : 'open'}><summary>지문 읽기</summary><p class="pass">${passageHtml(set, bk.map((x) => x.w))}</p></details></div>`;
   scrollTo(0, 0);
   on('#go', () => { rec.phase = 'learn'; saveRec(rec); quiz(set, rec); });
   on('#again', () => { C.restart(rec, set); rec.dirty = 1; saveRec(rec); quiz(set, rec); });
+  if ($('#rw')) reward(set, rec, bk.length > 0);
   if (API_URL) {
     const el = $('#sent'); el.textContent = '선생님께 기록을 보내는 중…';
     (rec.dirty ? sync(rec) : Promise.resolve(true)).then((ok) => {
       el.textContent = ok ? '선생님께 기록을 보냈어요.' : '기록을 아직 보내지 못했어요. 이 기기에 저장해 뒀고, 다음에 열면 다시 보내요.';
     });
   }
+}
+
+// 이레버스 보상: 단어장 시트를 만들고 그 주소를 내면 나만의 코드를 받는다
+function reward(set, rec, hasBook) {
+  const box = $('#rw'), tk = token, ck = `code.${me.sid}|${me.name}`, lk = `sheet.${me.sid}|${me.name}`;
+  const showCode = (code) => {
+    box.innerHTML = `<h2>이레버스 보상 코드</h2><p class="ko" style="margin:10px 0">${esc(code)}</p><div class="row"><a class="btn pri" target="_blank" rel="noopener" href="${CITY_URL}?coupon=${encodeURIComponent(code)}">이레버스에서 받기</a><button id="cc">코드 복사</button></div><p class="mut">이레버스에 내 접속 코드로 들어가 [집 짓기] 탭에 이 코드를 넣으면 재료와 아이템을 받아요. 한 번만 쓸 수 있으니 친구에게 알려 주지 마세요.</p>`;
+    on('#cc', () => { if (copy(code)) $('#cc').textContent = '복사했어요'; });
+  };
+  const had = store.get(ck, {})[set.id]; if (had) return showCode(had);
+  const get = async () => {
+    const link = hasBook ? $('#sl').value.trim() : '', b = $('#gc'), m = $('#rm');
+    if (hasBook && !/docs\.google\.com\/.*spreadsheets\/.*d\/[\w-]{20,}/.test(link)) { m.className = 'err'; m.textContent = '구글 시트 주소를 붙여넣어 주세요. https://docs.google.com/spreadsheets/ 로 시작해요.'; return; }
+    b.disabled = true; m.className = 'mut'; m.textContent = '확인하는 중…';
+    try {
+      if (rec.dirty && !await sync(rec)) throw new Error('기록을 보내지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.');
+      const j = await send({ action: 'code', sid: me.sid, name: me.name, set: set.id, link });
+      store.set(ck, { ...store.get(ck, {}), [set.id]: j.code }); if (link) store.set(lk, link);
+      if (tk === token && box.isConnected) showCode(j.code);
+    } catch (e) { if (box.isConnected) { m.className = 'err'; m.textContent = e.message; b.disabled = false; } }
+  };
+  box.innerHTML = '<h2>이레버스 보상 받기</h2>' + (hasBook ? `<p>단어장을 내 구글 시트로 만들면 이레버스에서 쓸 보상 코드를 받아요.</p>
+    <p><b>1.</b> 버튼을 눌러 이 지문의 단어를 내 시트에 쌓으세요.</p><div class="row" id="rl"></div>
+    <label for="sl">2. 만들어진 시트를 열고 주소를 복사해 붙여넣으세요</label><input type="text" id="sl" inputmode="url" autocomplete="off" placeholder="https://docs.google.com/spreadsheets/d/…" value="${esc(store.get(lk, ''))}">
+    <p class="mut">휴대폰에서는 완성 화면의 [내 구글 시트 열기]를 길게 눌러 링크를 복사하세요. 한 번 낸 주소는 다음 지문에도 그대로 써요.</p>
+    <div class="row"><button class="pri" id="gc" disabled>3. 보상 코드 받기</button></div>` : '<p>모르는 단어가 없어서 단어장을 만들지 않아도 돼요. 바로 코드를 받으세요.</p><div class="row"><button class="pri" id="gc">보상 코드 받기</button></div>') + '<p id="rm" class="mut" role="status"></p>';
+  on('#gc', get);
+  if (!hasBook) return;
+  sheetLinks().then((ls) => {
+    const el = $('#rl'), l = ls.find((x) => x.sets.includes(set.id)); if (!el || !box.isConnected || !l) return;
+    el.innerHTML = `<a class="btn pri" target="_blank" rel="noopener" href="${esc(l.url)}">내 구글 시트에 쌓기</a>`;
+    el.firstChild.onclick = () => { $('#gc').disabled = false; };
+  }).catch(() => { $('#rm').className = 'err'; $('#rm').textContent = '이 브라우저에서는 구글 시트를 만들 수 없어요. 크롬이나 사파리를 최신으로 바꿔 주세요.'; });
 }
 
 // 내 구글 시트로 보내기: 그동안의 모든 지문을 한 탭에 쌓는다.
@@ -193,7 +230,7 @@ async function sheetLinks() {
   const make = async (gs, i) => {
     const rows = gs.flatMap((g, j) => (j ? [['', ''], ...g] : g));
     const data = { title: '모든 지문' + (i ? ' ' + (i + 1) : ''), name, book: name + ' 어휘 체크 단어장', rows };
-    return { tab: data.title, n: gs.length, url: MY_SHEETS_URL + '?d=' + await pack(data, 'gzip') };
+    return { tab: data.title, sets: gs.map((g) => g.set), url: MY_SHEETS_URL + '?d=' + await pack(data, 'gzip') };
   };
   let cur = [], link = null;
   for (const g of C.sheetRows(Object.values(recs()))) {
@@ -284,9 +321,12 @@ function teacherLogin(tk, note) {
     pw.set(v); route();
   }, 'submit');
 }
+// 이레버스의 Voca School에서 들어왔으면 돌아가는 링크를 보여 준다
+let fromCity = false;
+try { if (new URLSearchParams(location.search).get('from') === 'city') sessionStorage.setItem('vchk.city', '1'); fromCity = sessionStorage.getItem('vchk.city') === '1'; } catch { /* 저장이 막힌 브라우저 */ }
 function header(h) {
   const t = API_URL && pw.get();
-  document.querySelector('header').innerHTML = '<b><a href="#">지문 어휘 체크</a></b>' + (t ? '<a href="#teacher">선생님 화면</a><a href="#" id="lo">로그아웃</a>'
+  document.querySelector('header').innerHTML = '<b><a href="#">지문 어휘 체크</a></b>' + (fromCity ? `<a href="${CITY_URL}">← 이레버스</a>` : '') + (t ? '<a href="#teacher">선생님 화면</a><a href="#" id="lo">로그아웃</a>'
     : `<a href="#book">내 단어장</a>${h === 'teacher' ? '' : `<a href="#teacher">${API_URL ? '선생님 로그인' : '선생님 화면'}</a>`}`);
   const lo = document.getElementById('lo');
   if (lo) lo.onclick = (e) => { e.preventDefault(); pw.set(''); if (location.hash.length > 1) location.hash = ''; else route(); };
@@ -317,12 +357,16 @@ async function teacher(tk) {
       <div class="scroll"><table class="words"><tbody>${d.words.map((x, i) => `<tr data-i="${i}"><td><input type="checkbox" ${x.on ? 'checked' : ''} aria-label="${esc(x.w)} 출제"></td><td><input type="text" data-k="w" value="${esc(x.w)}" aria-label="영어"></td><td style="width:60%"><input type="text" data-k="k" value="${esc(x.k)}" class="${x.k ? '' : 'blank'}" placeholder="뜻을 적어 주세요" aria-label="뜻"></td></tr>`).join('')}</tbody></table></div>
       <div class="row"><button id="add">단어 추가</button></div>
       <label for="rd">단어마다 동형문제 횟수 (1단계)</label><select id="rd">${[2, 3, 4].map((n) => `<option value="${n}" ${n === d.rounds ? 'selected' : ''}>${n}번 모두 맞혀야 아는 단어</option>`).join('')}</select>
+      ${API_URL ? `<label for="rk">이레버스 보상 열쇠 <span class="mut">(선택)</span></label><input type="text" id="rk" autocomplete="off" value="${esc(d.rkey || '')}" placeholder="${d.reward ? '연결되어 있어요. 바꿀 때만 새 열쇠를 붙여넣으세요' : '이레버스 집 짓기 탭에서 복사한 열쇠'}">
+      <p class="mut">붙여넣으면 이 지문의 단어장 시트를 만든 학생이 이레버스 보상 코드를 받아요.${d.reward ? ' <button id="rx">연결 끊기</button>' : ''}</p>` : ''}
       <div class="row"><button class="pri" id="sv">${d.id ? '고친 내용 저장' : '저장하기'}</button><button id="lk">링크에 담아 나눠 주기</button><button id="nw">새 지문 쓰기</button></div><div id="lkb"></div>`;
     count();
     $('#rd') && ($('#rd').onchange = (e) => { d.rounds = +e.target.value; keep(); });
     on('#add', () => { d.words.push({ w: '', k: '', f: '', s: '', on: true }); words(); $('#wl tr:last-child input[type=text]').focus(); });
+    if ($('#rk')) $('#rk').oninput = (e) => { d.rkey = e.target.value.trim(); keep(); };
+    on('#rx', () => { d.rkey = ''; d.reward = false; d.unlink = true; keep(); words(); msg('저장하면 보상 연결이 끊겨요.'); });
     on('#sv', save); on('#lk', share);
-    on('#nw', () => { if (d.text && !confirm('지금 쓰던 내용을 비우고 새로 쓸까요? 저장한 지문은 그대로 있어요.')) return; Object.assign(d, { id: '', title: '', text: '', words: [] }); keep(); fill(); msg(''); });
+    on('#nw', () => { if (d.text && !confirm('지금 쓰던 내용을 비우고 새로 쓸까요? 저장한 지문은 그대로 있어요.')) return; Object.assign(d, { id: '', title: '', text: '', words: [], rkey: '', reward: false, unlink: false }); keep(); fill(); msg(''); });
   }
   $('#wl').addEventListener('input', (e) => {
     const tr = e.target.closest('tr'); if (!tr) return;
@@ -388,17 +432,22 @@ async function teacher(tk) {
     const s = build(); if (!s) return;
     const b = $('#sv'); b.disabled = true; msg('저장하는 중…');
     try {
-      if (API_URL) s.id = (await send({ action: 'save', password: pw.get(), set: s })).id;
+      let old = false;
+      if (API_URL) {
+        if (d.rkey || d.unlink) s.rkey = d.rkey || ''; // 비워 두면 서버에 있는 열쇠를 그대로 둔다
+        const j = await send({ action: 'save', password: pw.get(), set: s });
+        old = !!s.rkey && !j.reward; s.id = j.id; if (!old) Object.assign(d, { rkey: '', reward: !!j.reward, unlink: false });
+      }
       else { const all = store.get('sets', []); s.id = s.id || 'v' + Date.now().toString(36); const i = all.findIndex((x) => x.id === s.id); if (i < 0) all.push(s); else all[i] = s; if (!store.set('sets', all)) throw new Error('이 기기에 저장하지 못했어요.'); }
       d.id = s.id; d.title = s.title; keep(); if (tk !== token) return;
-      fill(); msg('저장했어요. 학생 화면 지문 목록에 바로 나와요.'); list();
+      fill(); if (old) msg('지문은 저장했지만 이레버스 열쇠는 저장되지 않았어요. 어휘 앱의 Apps Script를 새 코드로 바꿔 다시 배포한 뒤 저장해 주세요.', true); else msg(`저장했어요. 학생 화면 지문 목록에 바로 나와요.${d.reward ? ' 이레버스 보상도 연결됐어요.' : ''}`); list();
     } catch (e) { if (tk === token) { msg(e.message, true); b.disabled = false; } }
   }
   async function share() {
     const s = build(); if (!s) return;
     // 내용이 같으면 같은 id가 되어, 링크를 다시 만들어도 학생 기록이 이어진다
     let h = 5381; for (const c of s.title + s.text) h = ((h << 5) + h + c.charCodeAt(0)) | 0;
-    showLink(location.href.split('#')[0] + '#p=' + await pack({ ...s, id: s.id || 'L' + (h >>> 0).toString(36) }));
+    showLink(location.origin + location.pathname + '#p=' + await pack({ ...s, id: s.id || 'L' + (h >>> 0).toString(36) }));
   }
   function showLink(url) {
     const box = $('#lkb'); if (!box) return prompt('학생 링크', url);
@@ -413,7 +462,7 @@ async function teacher(tk) {
   $('#sets').addEventListener('click', async (e) => {
     const a = e.target.dataset.a; if (!a) return;
     const s = sets[e.target.closest('li').dataset.i];
-    if (a === 'ed') { Object.assign(d, { id: s.id, title: s.title, text: s.text, rounds: s.rounds || 3, words: s.words.map((x) => ({ ...x, on: true })) }); keep(); fill(); msg(''); $('#edt').scrollIntoView({ behavior: 'smooth' }); return; }
+    if (a === 'ed') { Object.assign(d, { id: s.id, title: s.title, text: s.text, rkey: '', reward: !!s.reward, unlink: false, rounds: s.rounds || 3, words: s.words.map((x) => ({ ...x, on: true })) }); keep(); fill(); msg(''); $('#edt').scrollIntoView({ behavior: 'smooth' }); return; }
     if (!confirm(`"${s.title}" 지문을 삭제할까요? 학생 기록과 단어장은 남아요.`)) return;
     try {
       if (API_URL) await send({ action: 'delete', password: pw.get(), id: s.id }); else store.set('sets', store.get('sets', []).filter((x) => x.id !== s.id));

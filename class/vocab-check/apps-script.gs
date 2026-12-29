@@ -10,15 +10,20 @@
  *
  * '지문' 탭: 선생님이 저장한 지문과 단어
  * '학생기록' 탭: 학생 × 지문마다 한 줄. 모르는 단어(단어장)가 자동으로 적힌다.
+ * '보상코드' 탭: 단어장 시트를 만든 학생에게 준 이레버스 보상 코드.
+ *
+ * [코드를 새것으로 바꿀 때] 붙여넣고 저장 → 배포 관리 → 연필 → 버전: 새 버전 → 배포 (주소는 그대로)
  */
 const ZW = '\u200B'; // 앞에 붙여 두면 시트가 글을 수식·숫자로 바꾸지 않는다
-const SETS = { name: '지문', head: ['id', '제목', '지문', '단어(데이터)', '동형문제 횟수', '저장한 때'] };
+const SETS = { name: '지문', head: ['id', '제목', '지문', '단어(데이터)', '동형문제 횟수', '저장한 때', '이레버스 열쇠'] };
+const CODES = { name: '보상코드', head: ['학번', '이름', '지문', '학생 시트 주소', '보상 코드', '받은 때', 'key', '시트 번호'] };
 const RECS = { name: '학생기록', head: ['학번', '이름', '지문', '아는 단어 수', '모르는 단어 수', '모르는 단어(단어장)', '외운 단어 수', '마지막으로 한 때', 'key', '데이터'] };
 
 function tab_(t) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   let sh = ss.getSheetByName(t.name);
   if (!sh) { sh = ss.insertSheet(t.name); sh.appendRow(t.head); sh.setFrozenRows(1); }
+  else if (sh.getLastColumn() < t.head.length) sh.getRange(1, 1, 1, t.head.length).setValues([t.head]); // 새로 생긴 열의 제목
   return sh;
 }
 function rows_(t) { return tab_(t).getDataRange().getValues().slice(1); }
@@ -29,7 +34,7 @@ function parse_(v) { try { return JSON.parse(plain_(v)); } catch (e) { return nu
 
 function sets_() {
   return rows_(SETS).filter(function (r) { return r[0]; }).map(function (r) {
-    return { id: String(r[0]), title: plain_(r[1]), text: plain_(r[2]), words: parse_(r[3]) || [], rounds: Number(r[4]) || 3 };
+    return { id: String(r[0]), title: plain_(r[1]), text: plain_(r[2]), words: parse_(r[3]) || [], rounds: Number(r[4]) || 3, reward: !!plain_(r[6] || '') }; // 열쇠 자체는 내보내지 않는다
   });
 }
 function put_(t, col, key, row) {
@@ -57,6 +62,7 @@ function doPost(e) {
       const pre = who_(q).key + '|';
       return json_({ ok: true, recs: rows_(RECS).filter(function (r) { return plain_(r[8]).indexOf(pre) === 0; }).map(function (r) { return parse_(r[9]); }).filter(Boolean) });
     }
+    if (q.action === 'code') return locked_(function () { return code_(q); });
     if (q.action === 'record') return locked_(function () { return record_(q); });
 
     // ----- 선생님 -----
@@ -70,8 +76,11 @@ function doPost(e) {
       const s = q.set, id = s.id || 'v' + Utilities.getUuid().slice(0, 8);
       const words = JSON.stringify(s.words);
       if (words.length > 44000 || s.text.length > 44000) throw new Error('지문이나 단어가 너무 많아요. 지문을 나눠서 저장해 주세요.');
-      put_(SETS, 0, id, [id, safe_(s.title, 200), safe_(s.text), safe_(words), Number(s.rounds) || 3, new Date()]);
-      return json_({ ok: true, id: id });
+      const old = rows_(SETS).filter(function (r) { return String(r[0]) === id; })[0];
+      let key = old ? plain_(old[6] || '') : '';
+      if (s.rkey != null) { key = String(s.rkey).toUpperCase().replace(/[^A-Z0-9]/g, ''); if (String(s.rkey).trim() && key.length !== 16) throw new Error('이레버스 열쇠는 16글자예요. 이레버스의 [열쇠 복사]로 다시 붙여넣어 주세요.'); }
+      put_(SETS, 0, id, [id, safe_(s.title, 200), safe_(s.text), safe_(words), Number(s.rounds) || 3, new Date(), key ? safe_(key) : '']);
+      return json_({ ok: true, id: id, reward: !!key });
     });
     if (q.action === 'delete') return locked_(function () { // 학생 기록은 남긴다
       const ids = rows_(SETS).map(function (r) { return String(r[0]); }), i = ids.indexOf(String(q.id));
@@ -105,4 +114,37 @@ function record_(q) {
   put_(RECS, 8, key, [safe_(u.sid), safe_(u.name), safe_(rec.title, 200), known.length, book.length, safe_(text),
     book.filter(function (w) { return rec.words[w].m; }).length, new Date(), safe_(key), safe_(data)]);
   return json_({ ok: true });
+}
+
+// ---------- 이레버스 보상 코드 ----------
+// 단어장 시트를 만든 학생에게 한 사람에 하나씩. 다시 물어도 같은 코드를 준다.
+function code_(q) {
+  const u = who_(q), key = u.key + '|' + String(q.set);
+  const set = rows_(SETS).filter(function (r) { return String(r[0]) === String(q.set); })[0];
+  const rkey = set ? plain_(set[6] || '') : '';
+  if (!rkey) throw new Error('이 지문에는 이레버스 보상이 없어요.');
+  const row = rows_(RECS).filter(function (r) { return plain_(r[8]) === key; })[0], rec = row && parse_(row[9]);
+  if (!rec || rec.phase === 'diag') throw new Error('1단계 확인을 끝까지 마친 뒤에 받을 수 있어요.');
+  const code = couponFor_(rkey, u.key), all = rows_(CODES);
+  const had = all.filter(function (r) { return plain_(r[6]) === key && plain_(r[4]) === code; })[0];
+  if (had) return json_({ ok: true, code: code });
+  const book = Object.keys(rec.words).some(function (w) { return rec.words[w].c; });
+  let link = '', id = '';
+  if (book) { // 모르는 단어가 하나도 없으면 만들 시트도 없으니 바로 준다
+    const m = String(q.link || '').match(/docs\.google\.com\/(?:a\/[^\/]+\/)?spreadsheets\/(?:u\/\d+\/)?d\/([\w-]{20,})/);
+    if (!m) throw new Error('구글 시트 주소가 아니에요. 단어장 시트를 열고 주소를 그대로 복사해 주세요.');
+    id = m[1]; link = 'https://docs.google.com/spreadsheets/d/' + id;
+    if (all.some(function (r) { return plain_(r[7]) === id && plain_(r[0]) + '|' + plain_(r[1]) !== u.key; })) throw new Error('다른 학생이 이미 낸 시트 주소예요. 내 단어장 시트의 주소를 넣어 주세요.');
+  }
+  put_(CODES, 6, key, [safe_(u.sid), safe_(u.name), safe_(plain_(set[1]), 200), link, safe_(code), new Date(), safe_(key), safe_(id)]);
+  return json_({ ok: true, code: code });
+}
+// 열쇠 = 보상 번호 3자 + 비밀 13자, 코드 = 보상 번호 3 + 학생마다 다른 일련 5 + 확인 4. ereverse-city/core.js 의 couponOk 와 같아야 한다.
+const ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+function enc_(str, n) {
+  return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, str, Utilities.Charset.UTF_8).slice(0, n).map(function (b) { return ABC[(b + 256) % 256 % ABC.length]; }).join('');
+}
+function couponFor_(rkey, who) {
+  const secret = rkey.slice(3), ser = enc_(secret + '|s|' + who, 5);
+  return (rkey.slice(0, 3) + ser + enc_(secret + '|m|' + ser, 4)).replace(/(.{4})(?=.)/g, '$1-');
 }

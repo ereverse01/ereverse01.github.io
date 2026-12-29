@@ -248,6 +248,7 @@ function sheetRows(recs) {
     [['❌ 몰랐던 단어', (x) => !x.m && x.c === 'unk'], ['❓ 찍은 것 같은 단어', (x) => !x.m && x.c === 'guess'], ['✅ 외운 단어', (x) => x.m]].forEach(([h, f]) => {
       const l = b.filter(f); if (l.length) rows.push([`${h} ${l.length}개`, ''], ...l.map((x) => [x.w, x.k]));
     });
+    rows.set = r.set;
     return rows;
   });
 }

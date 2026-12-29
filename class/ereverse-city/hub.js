@@ -4,7 +4,7 @@ var EreverseHub = (function () {
 "use strict";
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches, coarse = matchMedia("(pointer: coarse)").matches;
 const PLACES = {
-  command: { n: "사령탑", i: "🗼" }, school: { n: "학교", i: "🏫" }, library: { n: "도서관", i: "📚" },
+  command: { n: "사령탑", i: "🗼" }, school: { n: "Voca School", i: "🏫" }, library: { n: "도서관", i: "📚" },
   plaza: { n: "광장", i: "⛲" }, gym: { n: "체육관", i: "🎯" }, post: { n: "우체국", i: "📮" }
 };
 const TOWERS = ["우주 관제탑", "등대 사령탑", "시계탑 성", "유리 마천루"];
