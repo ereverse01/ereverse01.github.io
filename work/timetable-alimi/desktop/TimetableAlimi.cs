@@ -1,7 +1,7 @@
 ﻿// 시간표 알리미 — Windows 프로그램 (배포용)
 // 웹 앱(https://ereverse01.github.io/work/timetable-alimi/)을 창에 띄우고, 컴퓨터를 켜면 자동으로 보여 주며, 시간표가 바뀌면 알림을 띄웁니다.
 // 화면과 기능은 웹 앱 그대로라서, 웹을 고치면 프로그램에도 자동으로 반영됩니다. (work/jindo-share/desktop에서 가져와 고친 것)
-// 웹 → 프로그램 신호: "mode|simple", "mode|dash"(창 크기), "notify|내용"(알림), "show"(날이 바뀌어 창 보여 주기)
+// 웹 → 프로그램 신호: "mode|simple", "mode|dash"(창 크기), "notify|내용"(알림), "show"(날이 바뀌어 창 보여 주기), "size|s·m·l·x"(창 크기), "cool"(쿨메신저 열기 → "cool|ok" 또는 "cool|no"로 답함)
 // 빌드: build.cmd (Windows에 들어 있는 C# 컴파일러 + WebView2)
 using System;
 using System.Collections.Generic;
@@ -18,7 +18,7 @@ using Microsoft.Web.WebView2.WinForms;
 
 [assembly: AssemblyTitle("시간표 알리미")]
 [assembly: AssemblyProduct("시간표 알리미")]
-[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.1.0.0")]
 
 static class Program
 {
@@ -310,16 +310,33 @@ class AlimiForm : Form
     void OnMessage(string m)
     {
         if (m == "show") { ShowQuietly(); return; }
+        if (m == "cool") { string r = Cool.Open() ? "cool|ok" : "cool|no"; try { web.CoreWebView2.PostWebMessageAsString(r); } catch (Exception ex) { Program.LogError(ex); } return; }
         int i = m.IndexOf('|');
         if (i < 0) return;
         string kind = m.Substring(0, i), v = m.Substring(i + 1);
         if (kind == "notify" && v != "" && Notify != null) Notify(v.Length > 240 ? v.Substring(0, 240) : v);
+        if (kind == "size") Resize_(v);
         if (kind == "mode" && (v == "simple" || v == "dash") && v != Cfg.Get("mode"))
         {
             if (Cfg.Get("mode") != "") SaveBounds();
             Cfg.Set("mode", v);
             Place();
         }
+    }
+
+    // 설정의 [창 크기] 단추: 지금 자리에서 크기만 바꾸고 화면 밖으로 나가지 않게
+    void Resize_(string v)
+    {
+        if (full) return;
+        if (v == "x") { WindowState = FormWindowState.Maximized; SaveBounds(); return; }
+        int w = v == "s" ? 390 : v == "m" ? 760 : v == "l" ? 1200 : 0, h = v == "s" ? 600 : v == "m" ? 680 : 860;
+        if (w == 0) return;
+        if (WindowState != FormWindowState.Normal) WindowState = FormWindowState.Normal;
+        Rectangle wa = Screen.FromControl(this).WorkingArea, b = Bounds;
+        w = Math.Min(Dpi.Scale(w), wa.Width); h = Math.Min(Dpi.Scale(h), wa.Height);
+        int x = b.X + (b.Width - w) / 2, y = b.Y + (b.Height - h) / 2;
+        Bounds = new Rectangle(Math.Max(wa.X, Math.Min(x, wa.Right - w)), Math.Max(wa.Y, Math.Min(y, wa.Bottom - h)), w, h);
+        SaveBounds();
     }
 
     // 하던 일(입력 중인 창)을 가로채지 않고 보여 줌
@@ -484,6 +501,51 @@ static class Cfg
     }
 }
 
+// 이 PC에 설치된 쿨메신저를 찾아 실행 (이미 켜져 있으면 쿨메신저가 알아서 창을 보여 줌)
+static class Cool
+{
+    static string Find()
+    {
+        foreach (var root in new[] { @"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall", @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall" })
+            foreach (var hive in new[] { Microsoft.Win32.Registry.LocalMachine, Microsoft.Win32.Registry.CurrentUser })
+                try
+                {
+                    using (var k = hive.OpenSubKey(root))
+                    {
+                        if (k == null) continue;
+                        foreach (var n in k.GetSubKeyNames())
+                            using (var i = k.OpenSubKey(n))
+                            {
+                                if (i == null || !Convert.ToString(i.GetValue("DisplayName")).StartsWith("CoolMessenger", StringComparison.OrdinalIgnoreCase)) continue;
+                                string f = Convert.ToString(i.GetValue("DisplayIcon")).Split(',')[0].Trim('"');
+                                if (Path.GetFileName(f).Equals("CoolMessenger.exe", StringComparison.OrdinalIgnoreCase) && File.Exists(f)) return f;
+                            }
+                    }
+                }
+                catch { }
+        foreach (var d in new[] { Environment.SpecialFolder.ProgramFilesX86, Environment.SpecialFolder.ProgramFiles })
+            try
+            {
+                foreach (var dir in Directory.GetDirectories(Environment.GetFolderPath(d), "CoolMessenger*"))
+                    if (File.Exists(Path.Combine(dir, "CoolMessenger.exe"))) return Path.Combine(dir, "CoolMessenger.exe");
+            }
+            catch { }
+        return null;
+    }
+    public static bool Open()
+    {
+        string f = Find();
+        if (f == null) return false;
+        try
+        {
+            Native.AllowSetForegroundWindow(-1);
+            Process.Start(new ProcessStartInfo(f) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(f) });
+            return true;
+        }
+        catch (Exception e) { Program.LogError(e); return false; }
+    }
+}
+
 static class Dpi
 {
     public static int Scale(int v) { int d = 96; try { d = Native.GetDpiForSystem(); } catch { } return v * d / 96; }
@@ -501,5 +563,6 @@ static class Native
     [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int cmd);
     [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hWnd, IntPtr after, int x, int y, int w, int h, uint flags);
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] public static extern bool AllowSetForegroundWindow(int pid);
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
 }
