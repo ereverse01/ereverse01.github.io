@@ -4,6 +4,8 @@ const API_URL = 'https://script.google.com/macros/s/AKfycbysNezCjYUZpQjQ0abHKny-
 const MY_SHEETS_URL = 'https://script.google.com/macros/s/AKfycbxVZEZL1ZmusCHYcnYSr2pokEBojj-5z2NGjSa3uFeJkqITZ_Y0p5ohob71kxI-mqhWCw/exec';
 // 이레버스 (보상 코드를 쓰는 곳)
 const CITY_URL = '../ereverse-city/';
+// 이레버스 서버: 닉네임이 있는지 물어보기만 한다 (ereverse-city/index.html의 REAL_URL과 같은 주소)
+const CITY_API = 'https://script.google.com/macros/s/AKfycbx-oiYmaQMlADccKrnf_vJxAhl88SJoE9r2zrj5qBHD57NH-uhR-0WfckdabnlHOExngA/exec';
 
 const C = Core, app = document.getElementById('app');
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -33,7 +35,25 @@ async function loadSets() {
 }
 
 // ---------- 학생 ----------
+// 개인정보를 받지 않으려고 학번·이름 대신 이레버스 닉네임으로 학생을 구분한다. 서버의 '학번' 칸에는 닉네임이, '이름' 칸에는 언제나 '시민'이 들어간다.
+const NAME = '시민';
+const normCode = (v) => { const m = /^(\d{1,2})([A-Z0-9]{5})$/.exec(String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '')); return m ? m[1] + '-' + m[2] : ''; };
 let me = store.get('me', null);
+if (me && me.name !== NAME) { me = null; store.set('me', null); } // 진짜 학번·이름으로 들어왔던 예전 로그인
+// 같은 기기에서 이레버스에 들어가 있으면 그 접속 코드 (닉네임을 알아내는 데만 쓴다)
+function cityCode() { try { const c = JSON.parse(localStorage.getItem('ereverse-city-cred')); return c && c.role === 'student' ? normCode(c.code) : ''; } catch { return ''; } }
+let cityFor = ''; // 지금 들어온 학생을 찾는 데 쓴 접속 코드
+let auto = true; // [다른 학생으로 바꾸기]를 누르면 자동으로 들어가지 않는다
+// 이레버스에서 받은 닉네임으로 들어간다. 접속 코드를 적어도 그 학생의 닉네임을 찾아 준다
+async function enter(v) {
+  const code = normCode(v), nick = String(v || '').replace(/\s/g, '').toLowerCase();
+  let j;
+  try { j = await (await fetch(CITY_API, { method: 'POST', body: JSON.stringify(code ? { action: 'state', code } : { action: 'state' }) })).json(); }
+  catch { throw new Error('닉네임을 확인하지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요.'); }
+  const u = (j.students || []).find((x) => code ? x.id === j.me : x.nick.toLowerCase() === nick);
+  if (!u) throw new Error('이레버스에 없는 닉네임이에요. 영어 철자를 다시 확인해 주세요.');
+  me = { sid: u.nick, name: NAME }; store.set('me', me); cityFor = code;
+}
 const recKey = (u) => `rec.${u.sid}|${u.name}`;
 const recs = () => store.get(recKey(me), {});
 function saveRec(rec) { const all = recs(); all[rec.set] = rec; if (!store.set(recKey(me), all)) alert('이 기기에 기록을 저장하지 못했어요. 저장 공간이나 비공개 창인지 확인해 주세요.'); }
@@ -63,18 +83,23 @@ async function pull() {
   Object.values(recs()).filter((r) => r.dirty).forEach(sync);
 }
 
-function login(then) {
-  app.innerHTML = `<form class="card quiz"><h1>학번과 이름을 적어 주세요</h1><p class="mut">내 단어장을 만들고 이어서 하는 데 써요. 늘 똑같이 적어야 해요.</p>
-    <label for="sid">학번</label><input type="text" id="sid" inputmode="numeric" maxlength="20" autocomplete="off" required placeholder="예: 20315">
-    <label for="nm">이름</label><input type="text" id="nm" maxlength="30" autocomplete="off" required>
-    <div class="row"><button class="pri grow">시작하기</button></div></form>`;
+async function login(then) {
+  const tk = token, cc = auto && cityCode();
+  if (cc) {
+    app.innerHTML = '<p class="mut">이레버스 닉네임으로 들어가는 중…</p>';
+    try { await enter(cc); if (tk === token) then(); return; } catch { if (tk !== token) return; }
+  }
+  app.innerHTML = `<form class="card quiz"><h1>내 닉네임을 적어 주세요</h1><p class="mut">이레버스에서 받은 영어 닉네임이에요. 학번과 이름은 쓰지 않아요.</p>
+    <label for="cd">닉네임</label><input type="text" id="cd" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false" required placeholder="예: MightyGecko">
+    <p class="err" id="ce" role="alert"></p><div class="row"><button class="pri grow">시작하기</button></div></form>`;
   on('form', async (e) => {
     e.preventDefault();
-    const sid = $('#sid').value.replace(/[\s|]/g, ''), name = $('#nm').value.replace(/[\s|]/g, '');
-    if (!sid || !name) return;
-    me = { sid, name }; store.set('me', me);
+    const b = $('form button'); b.disabled = true; $('#ce').textContent = '';
+    try { await enter($('#cd').value); }
+    catch (err) { if (tk === token) { $('#ce').textContent = err.message; b.disabled = false; $('#cd').select(); } return; }
+    if (tk !== token) return;
     app.innerHTML = '<p class="mut">기록을 불러오는 중…</p>';
-    await pull(); then();
+    await pull(); if (tk === token) then();
   }, 'submit');
 }
 
@@ -85,13 +110,13 @@ async function home(tk) {
   try { [sets] = await Promise.all([loadSets(), pull()]); } catch (e) { if (tk === token) app.innerHTML = `<div class="card err">${esc(e.message)}</div>`; return; }
   if (tk !== token) return;
   const all = recs(), n = Object.values(all).flatMap(C.book).filter((x) => !x.m).length;
-  app.innerHTML = `<div class="card"><h1>${esc(me.name)}</h1><p class="mut">학번 ${esc(me.sid)}</p>
+  app.innerHTML = `<div class="card"><h1>${esc(me.sid)}</h1>
     <div class="row"><a class="btn" href="#book">내 단어장${n ? ` (외울 단어 ${n}개)` : ''}</a><button id="out">다른 학생으로 바꾸기</button></div></div>
     <div class="card"><h2>지문 고르기</h2><ul class="list">${sets.map((s) => {
       const r = all[s.id], st = !r ? '' : r.phase === 'done' ? '<span class="tag">끝냄</span>' : '<span class="tag guess">하던 중</span>';
       return `<li><span class="grow">${esc(s.title)} <span class="mut">단어 ${s.words.length}개</span></span>${st}<a class="btn ${r ? '' : 'pri'}" href="#s=${encodeURIComponent(s.id)}">${!r ? '시작' : r.phase === 'done' ? '결과 보기' : '이어 하기'}</a></li>`;
     }).join('') || '<li class="mut">아직 올라온 지문이 없어요.</li>'}</ul></div>`;
-  on('#out', () => { me = null; store.set('me', null); route(); });
+  on('#out', () => { auto = false; me = null; store.set('me', null); route(); });
 }
 
 async function openSet(get, tk) {
@@ -226,7 +251,7 @@ function reward(set, rec, hasBook) {
 // 주소가 길면 구글 로그인에서 막히므로(약 5천 자) 넘치면 '모든 지문 2' 탭으로 나눈다.
 const SHEET_MAX = 4800;
 async function sheetLinks() {
-  const name = me.name, out = [];
+  const name = me.sid, out = [];
   const make = async (gs, i) => {
     const rows = gs.flatMap((g, j) => (j ? [['', ''], ...g] : g));
     const data = { title: '모든 지문' + (i ? ' ' + (i + 1) : ''), name, book: name + ' 어휘 체크 단어장', rows };
@@ -246,7 +271,7 @@ function bookPage() {
   if (!me) return login(route);
   const show = () => {
     const all = Object.values(recs()).map((r) => ({ title: r.title, list: C.book(r) })).filter((x) => x.list.length);
-    app.innerHTML = `<div class="card"><h1>${esc(me.name)}의 단어장</h1><p class="mut">모르는 단어로 확인된 단어가 자동으로 모여요.</p>
+    app.innerHTML = `<div class="card"><h1>${esc(me.sid)}의 단어장</h1><p class="mut">모르는 단어로 확인된 단어가 자동으로 모여요.</p>
       <div class="row no-print"><button id="pr">인쇄 · PDF 저장</button><label style="margin:0;font-weight:400"><input type="checkbox" id="hide"> 외운 단어 숨기기</label></div><div id="gs" class="no-print"></div></div><div id="bk"></div>`;
     const draw = () => {
       const hide = $('#hide').checked;
@@ -258,7 +283,7 @@ function bookPage() {
     sheetLinks().then((ls) => {
       if (!ls.length) return;
       box.innerHTML = `<div class="row">${ls.map((l) => `<a class="btn pri" target="_blank" rel="noopener" href="${esc(l.url)}">내 구글 시트에 쌓기${ls.length > 1 ? ` · ${esc(l.tab)}` : ''}</a>`).join('')}</div>
-        <p class="mut">내 구글 드라이브의 "${esc(me.name)} 어휘 체크 단어장" 시트에 지금까지 공부한 지문의 단어가 차례로 쌓여요. 새 지문을 공부한 뒤 다시 누르면 아래에 이어 붙어요.${ls.length > 1 ? ' 단어가 많아 탭이 나뉘었어요. 버튼을 하나씩 모두 눌러 주세요.' : ''} 처음 한 번은 구글 계정을 고르고 [허용]을 눌러 주세요.</p>
+        <p class="mut">내 구글 드라이브의 "${esc(me.sid)} 어휘 체크 단어장" 시트에 지금까지 공부한 지문의 단어가 차례로 쌓여요. 새 지문을 공부한 뒤 다시 누르면 아래에 이어 붙어요.${ls.length > 1 ? ' 단어가 많아 탭이 나뉘었어요. 버튼을 하나씩 모두 눌러 주세요.' : ''} 처음 한 번은 구글 계정을 고르고 [허용]을 눌러 주세요.</p>
         <p class="mut">누를 때마다 탭 전체를 최신 내용으로 다시 써요. 따로 적고 싶은 메모는 다른 탭에 적어 주세요.</p>`;
     }).catch(() => { box.innerHTML = '<p class="mut">이 브라우저에서는 구글 시트로 보낼 수 없어요. 크롬이나 사파리를 최신으로 바꿔 주세요.</p>'; });
   };
@@ -474,6 +499,7 @@ async function teacher(tk) {
   fill(); list();
 }
 
+const who = (s) => s.name === NAME ? s.sid : s.sid + ' ' + s.name; // 예전 기록에는 학번과 이름이 있다
 async function records(tk) {
   app.innerHTML = '<p class="mut">학생 기록을 불러오는 중…</p>';
   let rows;
@@ -484,7 +510,7 @@ async function records(tk) {
   if (tk !== token) return;
   rows = rows.filter((r) => r.rec.n || r.rec.run > 1).sort((a, b) => a.sid.localeCompare(b.sid, 'ko', { numeric: true }));
   const titles = new Map(rows.map((r) => [r.rec.set, r.rec.title]));
-  app.innerHTML = `<div class="card no-print"><h1>학생 기록</h1><label for="f">지문</label><select id="f"><option value="">전체 지문</option>${[...titles].map(([id, t]) => `<option value="${esc(id)}">${esc(t)}</option>`).join('')}</select><div class="row"><a class="btn" href="#teacher">선생님 화면으로</a></div></div><div id="o"></div>`;
+  app.innerHTML = `<div class="card no-print"><h1>학생 기록</h1><p class="mut">학생은 이레버스 닉네임으로 표시돼요. 누구인지는 이레버스 [시민 관리]에서 내려받은 짝지은 엑셀에서 확인하세요.</p><label for="f">지문</label><select id="f"><option value="">전체 지문</option>${[...titles].map(([id, t]) => `<option value="${esc(id)}">${esc(t)}</option>`).join('')}</select><div class="row"><a class="btn" href="#teacher">선생님 화면으로</a></div></div><div id="o"></div>`;
   const draw = () => {
     const f = $('#f').value, rs = rows.filter((r) => !f || r.rec.set === f), miss = new Map(), st = new Map();
     rs.forEach((r) => {
@@ -496,12 +522,12 @@ async function records(tk) {
       });
     });
     const top = [...miss].sort((a, b) => b[1].u.size - a[1].u.size).slice(0, 15), S = [...st.values()];
-    $('#o').innerHTML = !S.length ? '<div class="card mut">아직 기록이 없어요.</div>' : `<div class="card no-print"><h2>학생별 (${S.length}명)</h2><div class="scroll"><table><thead><tr><th>학생</th><th>확실히 앎</th><th>찍은 것 같음</th><th>몰랐음</th><th>외움</th><th></th></tr></thead><tbody>${S.map((s, i) => `<tr><td>${esc(s.sid)} ${esc(s.name)}${s.open ? '<div class="mut">하는 중</div>' : ''}</td><td>${s.known}</td><td>${s.guess}</td><td>${s.unk}</td><td>${s.m}</td><td><button data-i="${i}">단어장</button></td></tr>`).join('')}</tbody></table></div></div>
+    $('#o').innerHTML = !S.length ? '<div class="card mut">아직 기록이 없어요.</div>' : `<div class="card no-print"><h2>학생별 (${S.length}명)</h2><div class="scroll"><table><thead><tr><th>학생</th><th>확실히 앎</th><th>찍은 것 같음</th><th>몰랐음</th><th>외움</th><th></th></tr></thead><tbody>${S.map((s, i) => `<tr><td>${esc(who(s))}${s.open ? '<div class="mut">하는 중</div>' : ''}</td><td>${s.known}</td><td>${s.guess}</td><td>${s.unk}</td><td>${s.m}</td><td><button data-i="${i}">단어장</button></td></tr>`).join('')}</tbody></table></div></div>
       ${top.length ? `<div class="card no-print"><h2>많이 모르는 단어</h2><div class="scroll"><table><tbody>${top.map(([w, x]) => `<tr><td class="en">${esc(w)}</td><td>${esc(x.k)}</td><td style="white-space:nowrap">${x.u.size}명</td></tr>`).join('')}</tbody></table></div></div>` : ''}<div id="one"></div>`;
     $('#o').onclick = (e) => {
       if (e.target.id === 'pr') return print();
       const s = e.target.dataset.i && S[e.target.dataset.i]; if (!s) return;
-      $('#one').innerHTML = `<div class="card"><h2>${esc(s.sid)} ${esc(s.name)} 단어장</h2><div class="row"><button id="pr">인쇄 · PDF 저장</button></div>${s.recs.map((r) => { const b = C.book(r); return b.length ? `<h2 style="margin-top:16px">${esc(r.title)} (${b.length})</h2>${bookTable(b)}` : ''; }).join('') || '<p class="mut">모르는 단어가 없어요.</p>'}</div>`;
+      $('#one').innerHTML = `<div class="card"><h2>${esc(who(s))} 단어장</h2><div class="row"><button id="pr">인쇄 · PDF 저장</button></div>${s.recs.map((r) => { const b = C.book(r); return b.length ? `<h2 style="margin-top:16px">${esc(r.title)} (${b.length})</h2>${bookTable(b)}` : ''; }).join('') || '<p class="mut">모르는 단어가 없어요.</p>'}</div>`;
       $('#one').scrollIntoView({ behavior: 'smooth' });
     };
   };
@@ -512,6 +538,7 @@ async function records(tk) {
 let token = 0;
 function route() {
   const tk = ++token, h = location.hash.slice(1); keys = null;
+  const cc = fromCity && auto && cityCode(); if (cc && cc !== cityFor) me = null; // 이레버스에 들어간 학생을 따라간다
   scrollTo(0, 0);
   header(h);
   if ((h === 'teacher' || h === 'records') && !isTeacher()) teacherLogin(tk);
