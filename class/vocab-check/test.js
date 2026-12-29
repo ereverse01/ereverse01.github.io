@@ -28,3 +28,6 @@ T('Claude 답 읽기', () => { const src = "It was waiting to berevealed. We don
   const a = "여기 있어요\n```\n[지문]\nIt was waiting to be revealed. We don’t see the things that ____.\nOur inherent gifts are hidden.\n[단어]\nrevealed = reveal = 드러내다\n- inherent = inherent = 타고난, 고유한\n3. hidden = 숨겨진\nrevealed = reveal = 중복\n```\n";
   const r = C.parseAnswer(a, src); assert.equal(r.fixed, 'yes'); assert(r.text.includes('be revealed')); assert.deepEqual(r.words.map((x) => [x.w, x.k]), [['reveal', '드러내다'], ['inherent', '타고난, 고유한'], ['hide', '숨겨진']]); assert(r.words[1].s.startsWith('Our'));
   const bad = C.parseAnswer(a.replace('waiting', 'ready'), src); assert.equal(bad.fixed, 'no'); assert.equal(bad.text, src); });
+T('구글 시트에 쌓을 줄', () => { const w = (c, m) => ({ k: '뜻', c, m, d: 'X', p: '' });
+  const g = C.sheetRows([{ title: '나중', t: 2e12, words: { b: w('unk', 0) } }, { title: '먼저', t: 1e12, words: { a: w('guess', 0), c: w('unk', 1), z: w('', 0) } }, { title: '다 앎', words: { q: w('', 0) } }]);
+  assert.equal(g.length, 2); assert(g[0][0][0].startsWith('📖 먼저 (2001-')); assert.deepEqual(g[0].slice(1).map((x) => x[0]), ['❓ 찍은 것 같은 단어 1개', 'a', '✅ 외운 단어 1개', 'c']); });

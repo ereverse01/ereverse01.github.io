@@ -159,7 +159,7 @@ function options(item, words, rnd, avoid, mix) {
 // 단어마다 { d:진단 기록, p:연습 기록, q:연속 정답, c:'guess'|'unk' 단어장에 들어간 까닭, m:외움, mix:헷갈린 단어 }
 // 기록 글자: O 맞음, X 틀림, ? 모르겠어요
 const GOAL = 3; // 연습에서 이만큼 연속으로 맞혀야 외운 것
-function newRec(set) { return sync({ set: set.id, title: set.title, run: 1, n: 0, phase: 'diag', words: {} }, set); }
+function newRec(set) { return sync({ set: set.id, title: set.title, run: 1, n: 0, t: Date.now(), phase: 'diag', words: {} }, set); }
 
 // 선생님이 지문·단어를 고쳤을 때 맞춰 준다. 단어장에 들어간 단어는 문제에서 빠져도 남긴다.
 function sync(rec, set) {
@@ -240,9 +240,20 @@ function verdict(rec, r) {
   return r.c && !r.m ? 'guess' : 'known';
 }
 const book = (rec) => Object.entries(rec.words).filter(([, r]) => r.c).map(([w, r]) => ({ w, k: r.k, s: r.s, c: r.c, m: r.m, d: r.d, p: r.p }));
+// 학생 구글 시트에 쌓을 줄. 지문마다 한 묶음([영어, 뜻]의 배열), 먼저 공부한 지문부터
+function sheetRows(recs) {
+  const day = (t) => { const d = new Date(t); return t ? ` (${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()})` : ''; };
+  return recs.map((r) => ({ r, b: book(r) })).filter((x) => x.b.length).sort((a, b) => (a.r.t || 0) - (b.r.t || 0)).map(({ r, b }) => {
+    const rows = [['📖 ' + r.title + day(r.t), '']];
+    [['❌ 몰랐던 단어', (x) => !x.m && x.c === 'unk'], ['❓ 찍은 것 같은 단어', (x) => !x.m && x.c === 'guess'], ['✅ 외운 단어', (x) => x.m]].forEach(([h, f]) => {
+      const l = b.filter(f); if (l.length) rows.push([`${h} ${l.length}개`, ''], ...l.map((x) => [x.w, x.k]));
+    });
+    return rows;
+  });
+}
 // 두 기기의 기록 중 더 많이 한 쪽
 const newer = (a, b) => (!a ? b : !b ? a : (b.run - a.run || b.n - a.n) > 0 ? b : a);
 
-const api = { DICT, BASIC, GOAL, lemma, sentences, extract, prompt, parseAnswer, clash, pos, options, newRec, sync, restart, next, answer, progress, advance, verdict, book, newer };
+const api = { DICT, BASIC, GOAL, lemma, sentences, extract, prompt, parseAnswer, clash, pos, options, newRec, sync, restart, next, answer, progress, advance, verdict, book, sheetRows, newer };
 if (typeof module !== 'undefined') module.exports = api; else root.Core = api;
 })(this);

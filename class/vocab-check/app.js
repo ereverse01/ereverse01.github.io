@@ -1,5 +1,7 @@
 // 선생님이 배포한 Apps Script 웹 앱 주소 (apps-script.gs). 비어 있으면 이 기기에만 저장된다.
 const API_URL = 'https://script.google.com/macros/s/AKfycbysNezCjYUZpQjQ0abHKny-Q5LMEkwC5GCNvBytDjBgHXWOUSiKLPAwumwOsu2-KKyT/exec';
+// 학생 본인 드라이브에 단어장 시트를 만들어 주는 Apps Script. 영어 독해 멘토링 앱과 같은 것을 함께 쓴다 (english-mentoring 저장소의 sheet-gas/)
+const MY_SHEETS_URL = 'https://script.google.com/macros/s/AKfycbxVZEZL1ZmusCHYcnYSr2pokEBojj-5z2NGjSa3uFeJkqITZ_Y0p5ohob71kxI-mqhWCw/exec';
 
 const C = Core, app = document.getElementById('app');
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -183,26 +185,53 @@ function result(set, rec) {
   }
 }
 
+// 내 구글 시트로 보내기: 그동안의 모든 지문을 한 탭에 쌓는다.
+// 주소가 길면 구글 로그인에서 막히므로(약 5천 자) 넘치면 '모든 지문 2' 탭으로 나눈다.
+const SHEET_MAX = 4800;
+async function sheetLinks() {
+  const name = me.name, out = [];
+  const make = async (gs, i) => {
+    const rows = gs.flatMap((g, j) => (j ? [['', ''], ...g] : g));
+    const data = { title: '모든 지문' + (i ? ' ' + (i + 1) : ''), name, book: name + ' 어휘 체크 단어장', rows };
+    return { tab: data.title, n: gs.length, url: MY_SHEETS_URL + '?d=' + await pack(data, 'gzip') };
+  };
+  let cur = [], link = null;
+  for (const g of C.sheetRows(Object.values(recs()))) {
+    const next = await make([...cur, g], out.length);
+    if (link && next.url.length > SHEET_MAX) { out.push(link); cur = [g]; link = await make(cur, out.length); }
+    else { cur.push(g); link = next; }
+  }
+  if (link) out.push(link);
+  return out;
+}
+
 function bookPage() {
   if (!me) return login(route);
   const show = () => {
     const all = Object.values(recs()).map((r) => ({ title: r.title, list: C.book(r) })).filter((x) => x.list.length);
     app.innerHTML = `<div class="card"><h1>${esc(me.name)}의 단어장</h1><p class="mut">모르는 단어로 확인된 단어가 자동으로 모여요.</p>
-      <div class="row no-print"><button id="pr">인쇄 · PDF 저장</button><label style="margin:0;font-weight:400"><input type="checkbox" id="hide"> 외운 단어 숨기기</label></div></div><div id="bk"></div>`;
+      <div class="row no-print"><button id="pr">인쇄 · PDF 저장</button><label style="margin:0;font-weight:400"><input type="checkbox" id="hide"> 외운 단어 숨기기</label></div><div id="gs" class="no-print"></div></div><div id="bk"></div>`;
     const draw = () => {
       const hide = $('#hide').checked;
       $('#bk').innerHTML = all.map((x) => ({ ...x, list: hide ? x.list.filter((y) => !y.m) : x.list })).filter((x) => x.list.length)
         .map((x) => `<div class="card"><h2>${esc(x.title)} (${x.list.length})</h2>${bookTable(x.list)}</div>`).join('') || '<div class="card mut">단어가 없어요. 지문을 골라 어휘를 확인해 보세요.</div>';
     };
     draw(); on('#hide', draw, 'change'); on('#pr', () => print());
+    const box = $('#gs');
+    sheetLinks().then((ls) => {
+      if (!ls.length) return;
+      box.innerHTML = `<div class="row">${ls.map((l) => `<a class="btn pri" target="_blank" rel="noopener" href="${esc(l.url)}">내 구글 시트에 쌓기${ls.length > 1 ? ` · ${esc(l.tab)}` : ''}</a>`).join('')}</div>
+        <p class="mut">내 구글 드라이브의 "${esc(me.name)} 어휘 체크 단어장" 시트에 지금까지 공부한 지문의 단어가 차례로 쌓여요. 새 지문을 공부한 뒤 다시 누르면 아래에 이어 붙어요.${ls.length > 1 ? ' 단어가 많아 탭이 나뉘었어요. 버튼을 하나씩 모두 눌러 주세요.' : ''} 처음 한 번은 구글 계정을 고르고 [허용]을 눌러 주세요.</p>
+        <p class="mut">누를 때마다 탭 전체를 최신 내용으로 다시 써요. 따로 적고 싶은 메모는 다른 탭에 적어 주세요.</p>`;
+    }).catch(() => { box.innerHTML = '<p class="mut">이 브라우저에서는 구글 시트로 보낼 수 없어요. 크롬이나 사파리를 최신으로 바꿔 주세요.</p>'; });
   };
   show();
   const tk = token; pull().then(() => { if (tk === token && API_URL && !$('#hide').checked) show(); });
 }
 
 // ---------- 링크에 지문 담기 (#p=) ----------
-async function pack(obj) {
-  const b = new Uint8Array(await new Response(new Blob([JSON.stringify(obj)]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());
+async function pack(obj, how = 'deflate-raw') {
+  const b = new Uint8Array(await new Response(new Blob([JSON.stringify(obj)]).stream().pipeThrough(new CompressionStream(how))).arrayBuffer());
   let s = ''; b.forEach((c) => { s += String.fromCharCode(c); });
   return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
