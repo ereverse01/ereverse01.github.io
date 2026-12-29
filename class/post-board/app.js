@@ -127,7 +127,7 @@ function drawHome() {
 }
 function boardCard(b) {
   return h("article.bcard", {},
-    h("a", { href: "#b=" + b.id }, h("div.thumb.t-" + theme(b.theme)[0], {}, ["yellow", "pink", "blue", "green"].map((c, i) => h("i", { style: `left:${7 + i * 22.5}%;background:${hex(c)}` }))),
+    h("a", { href: "#b=" + b.id }, h("div.thumb.t-" + theme(b.theme)[0], {}, ["yellow", "pink", "blue", "green"].map((c, i) => h("i", { style: `left:${7 + i * 22.5}%;--c:${hex(c)}` }))),
       h("div.info", {}, h("h3", {}, b.title), h("small", {}, [b.klass, b.act, `글 ${b.count}개`].filter(Boolean).join(" · ")))),
     h("div.tools", {}, h("button.link", { onclick: () => share(b) }, "주소·QR"), h("button.link", { onclick: () => boardForm(b) }, "고치기"),
       h("button.link", { onclick: () => ask("판을 지울까요?", `‘${b.title}’ 판이 목록에서 사라지고 학생들도 들어올 수 없어요.`, "판 지우기", async () => { await call({ action: "editBoard", pw, id: b.id, deleted: true }); home(); }) }, "지우기")));
@@ -249,7 +249,7 @@ function memo(p, own) {
   const del = x => (pw || own[x.id]) && h("button.link", { "aria-label": `${x.name}의 ${x.parent ? "답글" : "글"} 지우기`, onclick: () => ask(x.parent ? "답글을 지울까요?" : "글을 지울까요?",
     x.parent || !replies.length ? "지우면 되돌릴 수 없어요." : `답글 ${replies.length}개도 함께 지워지고, 되돌릴 수 없어요.`, "지우기",
     async () => { await call({ action: "remove", board: cur.id, id: x.id, del: own[x.id], pw: own[x.id] ? "" : pw }); cur.rev = ""; await refresh(); }) }, "지우기");
-  return h("article.memo", { style: "background:" + hex(p.color) },
+  return h("article.memo", { style: "--c:" + hex(p.color) },
     h("h3", {}, p.title), h("p.by", {}, `${p.name} · ${ago(p.at)}`), photo(p), h("p.txt", {}, p.text),
     replies.length > 0 && h("div.replies", {}, replies.map(r => h("div.reply", {}, h("b", {}, r.name), h("time", {}, ago(r.at)), del(r), photo(r), h("p.txt", {}, r.text)))),
     h("div.acts", {}, h("button.link", { onclick: () => postForm(p) }, "답글 달기"), del(p)));
@@ -313,7 +313,7 @@ function postForm(parent) {
     !parent && field("제목", h("input", { name: "title", required: true, maxlength: 60, autocomplete: "off" })),
     field("내용", h("textarea", { name: "text", maxlength: 1000 })),
     field("사진 (없어도 돼요)", file), prev, drop,
-    !parent && radios("colors", "메모지 색", "color", COLORS, store.get(sessionStorage, "color") || "yellow", x => h("span", { style: "background:" + x[2] })),
+    !parent && radios("colors", "메모지 색", "color", COLORS, store.get(sessionStorage, "color") || "yellow", x => h("span", { style: "--c:" + x[2] })),
   ], parent ? "답글 달기" : "붙이기", async f => {
     if (work) await work;
     const v = Object.fromEntries(new FormData(f)), name = v.name.trim(), title = (v.title || "").trim(), text = v.text.trim();
@@ -342,6 +342,17 @@ function route() {
   m ? openBoard(m[1]) : home();
 }
 addEventListener("hashchange", route);
+// 스킨은 아직 샘플 단계라 체험 모드에서만 바꿔 볼 수 있음
+function skin(id) {
+  document.body.dataset.skin = id = (SKINS.find(s => s[0] === id) || SKINS[0])[0];
+  $("skinPick").value = id;
+  return id;
+}
+if (DEMO) {
+  $("skinPick").append(...SKINS.map(s => h("option", { value: s[0] }, s[1])));
+  store.set(localStorage, "skin", skin(new URLSearchParams(location.search).get("skin") || store.get(localStorage, "skin")));
+  $("skinPick").addEventListener("change", e => { store.set(localStorage, "skin", skin(e.target.value)); history.replaceState(null, "", location.pathname + location.hash); if (cur && cur.board) drawBoard(); });
+}
 $("demoBar").hidden = !DEMO;
 route();
 })();
