@@ -1,5 +1,6 @@
 // 3학년 개인시간표 앱 저장소 (GitHub Pages 앱에서 fetch로 사용)
 // GET  ?a=load            → 저장된 data(3학년)/g12(1·2학년)/cal(특별한 날)/chg(수업 교체) 전부 (누구나)
+// GET  ?a=ver             → 마지막으로 바뀐 시각(updated)만. 여러 PC의 시간표 알리미가 5분마다 물어보므로 여기서 다른 속성을 읽지 말 것 (하루 읽기 한도)
 // POST {a:'setpw',pw}      → 담당자 암호가 없을 때만 처음 정하기
 // POST {a:'check',pw}      → 담당자 암호 확인
 // POST {a:'save',pw,set}   → set의 키들(data) 저장 (담당자만)
@@ -16,11 +17,13 @@ function hash(s) {
     .map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join('');
 }
 
-function readKey(k) {
-  var p = props(), n = Number(p.getProperty('k:' + k + ':n') || 0);
+// all: 속성 전체를 한 번에 읽어 둔 것 (없으면 여기서 읽음)
+function readKey(k, all) {
+  all = all || props().getProperties();
+  var n = Number(all['k:' + k + ':n'] || 0);
   if (!n) return null;
   var s = '';
-  for (var i = 0; i < n; i++) s += p.getProperty('k:' + k + ':' + i) || '';
+  for (var i = 0; i < n; i++) s += all['k:' + k + ':' + i] || '';
   try { return JSON.parse(s); } catch (e) { return null; }
 }
 function writeKey(k, v) {
@@ -33,8 +36,8 @@ function writeKey(k, v) {
 }
 
 // 예전에 압축({z})해서 저장한 교체 내역도 읽기
-function readChg() {
-  var v = readKey('chg');
+function readChg(all) {
+  var v = readKey('chg', all);
   if (v && v.z) {
     var blob = Utilities.newBlob(Utilities.base64Decode(v.z), 'application/x-gzip');
     v = JSON.parse(Utilities.ungzip(blob).getDataAsString('UTF-8'));
@@ -44,8 +47,9 @@ function readChg() {
 }
 
 function doGet(e) {
-  var p = props(), r = { ok: true, hasPw: !!p.getProperty('pw'), updated: p.getProperty('updated') || '' };
-  KEYS.forEach(function (k) { r[k] = k === 'chg' ? readChg() : readKey(k); });
+  if (e && e.parameter && e.parameter.a === 'ver') return json({ ok: true, updated: props().getProperty('updated') || '' });
+  var all = props().getProperties(), r = { ok: true, hasPw: !!all.pw, updated: all.updated || '' };
+  KEYS.forEach(function (k) { r[k] = k === 'chg' ? readChg(all) : readKey(k, all); });
   return json(r);
 }
 
