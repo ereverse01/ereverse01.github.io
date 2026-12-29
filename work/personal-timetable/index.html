@@ -1574,6 +1574,7 @@
     $('modal').hidden = false;
   }
   function boHTML(rg) {
+    if (!adminPw) return '';   // 보강 집계는 담당자에게만 보임
     const rows = [];
     Object.entries(CHG).forEach(([dd, m]) => { if (dd < rg[0] || dd > rg[1]) return; Object.entries(m).forEach(([k, v]) => { if (v.bo) { const p = +k.split('|')[0], col = k.slice(k.indexOf('|') + 1); rows.push({ dd, p, col, v }); } }); });
     if (!rows.length) return '';
