@@ -40,6 +40,15 @@ A.ok(!G.anyHit(F)); A.equal(F.b.x, 4); A.equal(F.d.y, 4);
 const nd = { d: '2026-12-30', p: 2 };
 let nw = T.addNews([], [{ ...nd, from: '3-5', to: '' }]); nw = T.addNews(nw, [{ ...nd, from: '', to: '3-5' }]); A.deepEqual(nw, [{ ...nd, from: '3-5', to: '3-5' }]); A.match(T.changeText(nw[0]), /3-5 수업으로 되돌아왔어요/);
 nw = T.addNews(T.addNews([], [{ ...nd, from: '', to: '3-5' }]), [{ ...nd, from: '3-5', to: '' }]); A.match(T.changeText(nw[0]), /취소됐어요/); nw = T.addNews(nw, [{ ...nd, from: '', to: '1-2' }]); A.match(T.changeText(nw[0]), /1-2 수업이 생겼어요/); A.equal(nw.length, 1);
+// 스킨: 글자가 바탕에서 잘 보이는지 (명암비 4.5 이상)
+const SK = require('./skins.js').SKINS, rgb = (h, under) => { const x = i => parseInt(h.substr(i, 2), 16), a = h.length > 7 ? x(7) / 255 : 1; return [1, 3, 5].map((i, k) => x(i) * a + (under ? under[k] : 255) * (1 - a)); };
+const lum = c => { const f = c.map(v => (v /= 255) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return f[0] * .2126 + f[1] * .7152 + f[2] * .0722; }, cr = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };
+const weak = []; Object.entries(SK).filter(([, k]) => k.v).forEach(([id, k]) => { const v = { chg: '#fff0d6', chgInk: '#8a4b00', ...k.v }, bg = rgb(v.bg), card = rgb(v.card, bg), soft = rgb(v.soft, card), pop = rgb(v.pop || v.card, bg), main = rgb(v.main), on = rgb(v.on || v.card), chg = rgb(v.chg);
+  [['ink', v.ink, 'card', card], ['ink', v.ink, 'bg', bg], ['ink', v.ink, 'soft', soft], ['ink', v.ink, 'chg', chg], ['sub', v.sub, 'card', card], ['sub', v.sub, 'bg', bg], ['sub', v.sub, 'soft', soft], ['main', v.main, 'card', card], ['main', v.main, 'soft', soft], ['main', v.main, 'pop', pop], ['chgInk', v.chgInk, 'chg', chg]].forEach(([a, x, b, y]) => { const r = cr(rgb(x), y); if (r < 4.5) weak.push(id + ' ' + a + '/' + b + ' ' + r.toFixed(2)); }); const r = cr(on, main); if (r < 4.5) weak.push(id + ' on/main ' + r.toFixed(2)); });
+A.deepEqual(weak, []); A.ok(Object.keys(SK).length >= 17);
+// 시계: 모든 시각에서 그려지는지
+const CK = require('./clocks.js'); for (const k of Object.keys(CK.LIST)) for (let h = 0; h < 24; h++) for (const m of [0, 7, 30, 59]) A.ok(!/NaN|undefined/.test(CK.draw(k, new Date(2026, 2, 4, h, m, 9), '', h % 2 ? { f: .5, t: '3교시' } : null)), k);
+A.match(CK.draw('word', new Date(2026, 2, 4, 14, 20), ''), /오후.*두 시 이십 분/); A.match(CK.draw('word', new Date(2026, 2, 4, 0, 11), ''), /열두 시 십일 분/);
 // 명렬
 const R = require('./roster.js');
 let q = R.fromRows([['2026학년도 명렬', '', ''], ['번호', '성명', '비고'], ['2', '홍 길동', ''], ['1', '김가나', '회장'], ['', '', '']]);

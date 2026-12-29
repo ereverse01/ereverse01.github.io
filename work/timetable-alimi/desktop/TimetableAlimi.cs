@@ -1,7 +1,7 @@
 ﻿// 시간표 알리미 — Windows 프로그램 (배포용)
 // 웹 앱(https://ereverse01.github.io/work/timetable-alimi/)을 창에 띄우고, 컴퓨터를 켜면 자동으로 보여 주며, 시간표가 바뀌면 알림을 띄웁니다.
 // 화면과 기능은 웹 앱 그대로라서, 웹을 고치면 프로그램에도 자동으로 반영됩니다. (work/jindo-share/desktop에서 가져와 고친 것)
-// 웹 → 프로그램 신호: "mode|simple", "mode|dash"(창 크기), "alert|내용"([확인했어요]를 누를 때까지 남는 알림 창. 내용이 비면 닫음 → 창에서 누르면 "newsOk"로 답함), "notify|내용"(방금 바뀜), "show"(날이 바뀌어 창 보여 주기), "size|s·m·l·x"(창 크기), "cool"(쿨메신저 열기 → "cool|ok" 또는 "cool|no"로 답함),
+// 웹 → 프로그램 신호: "mode|simple", "mode|dash"(창 크기), "alert|내용"([확인했어요]를 누를 때까지 남는 알림 창. 내용이 비면 닫음 → 창에서 누르면 "newsOk"로 답함), "skin|모양;바탕;옅은색;선;글자;강조;강조 위 글자;그림(png)"(알림 창 꾸밈), "notify|내용"(방금 바뀜), "show"(날이 바뀌어 창 보여 주기), "size|s·m·l·x"(창 크기), "cool"(쿨메신저 열기 → "cool|ok" 또는 "cool|no"로 답함),
 //   "find|낱말"·"reindex|낱말"(파일 이름 찾기 → "find|{json}"으로 답함), "open|번호"·"dir|번호"(찾은 파일·폴더 열기),
 //   "ver"(→ "ver|1.3.0"), "update"(새 버전을 받아 바꾸고 다시 켬. 못 하면 "update|까닭"으로 답함)
 // 버전을 올리면 index.html의 NEWVER도 같은 값으로 바꾸고 zip을 새로 묶을 것 (화면이 이 값과 비교해 업데이트 팝업을 띄움)
@@ -21,7 +21,7 @@ using Microsoft.Web.WebView2.WinForms;
 
 [assembly: AssemblyTitle("시간표 알리미")]
 [assembly: AssemblyProduct("시간표 알리미")]
-[assembly: AssemblyVersion("1.3.1.0")]
+[assembly: AssemblyVersion("1.3.2.0")]
 
 static class Program
 {
@@ -117,7 +117,7 @@ class TrayApp : ApplicationContext
         tray.BalloonTipClicked += delegate { form.BringUp(); };
         form.Quit = delegate { quitting = true; form.Close(); };
         alert = new AlertForm(ico, form.BringUp, form.NewsOk, () => form.IsFull);
-        form.Alert = alert.Set;
+        form.Alert = alert.Set; form.Skin = alert.Wear;
         form.Notify = text => { if (alert.Waiting) alert.Ring(); else { Balloon(text); form.ShowQuietly(); } };
         tray.MouseClick += (o, e) => { if (e.Button == MouseButtons.Left) form.BringUp(); };
 
@@ -241,12 +241,15 @@ static class Shortcut
 // 화면 오른쪽 아래에 떠서 [확인했어요]를 누를 때까지 남는 알림 창. 하던 입력을 가로채지 않음
 class AlertForm : Form
 {
-    readonly Label text;
-    readonly Panel bar;
-    readonly Button see, ok;
+    readonly Label head, text;
+    readonly SkinButton see, ok;
     readonly Func<bool> ownFull;
     readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer { Interval = 2000 };
     bool ring;
+    // 화면에서 고른 스킨 (받기 전에는 파랑)
+    string kind = "flat", worn = "";
+    Color back = Color.White, soft = Hex("#e3eefa"), line = Hex("#e1e7ef"), ink = Hex("#1f2a37"), main = Hex("#2563a8"), on = Color.White;
+    Image art;
 
     public bool Waiting { get { return text.Text != ""; } }
     protected override bool ShowWithoutActivation { get { return true; } }
@@ -254,22 +257,80 @@ class AlertForm : Form
 
     public AlertForm(Icon ico, Action open, Action done, Func<bool> own)
     {
-        ownFull = own;
+        ownFull = own; DoubleBuffered = true;
         Text = Program.Title + " 알림"; Icon = ico; FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; StartPosition = FormStartPosition.Manual;
-        AutoScaleMode = AutoScaleMode.None; BackColor = Color.White; Font = new Font("맑은 고딕", 10.5f);
-        bar = new Panel { BackColor = Color.FromArgb(224, 138, 0), Dock = DockStyle.Left, Width = Dpi.Scale(7) };
-        var head = new Label { Text = "바뀐 시간표", AutoSize = true, Font = new Font("맑은 고딕", 12f, FontStyle.Bold), ForeColor = Color.FromArgb(138, 75, 0), Location = new Point(Dpi.Scale(20), Dpi.Scale(12)) };
-        text = new Label { AutoSize = true, UseMnemonic = false, ForeColor = Color.FromArgb(31, 42, 55), Location = new Point(Dpi.Scale(20), Dpi.Scale(42)), MaximumSize = new Size(Dpi.Scale(330), 0) };
-        see = Btn("시간표 보기", Color.White, Color.FromArgb(31, 42, 55)); see.Click += delegate { open(); };
-        ok = Btn("확인했어요", Color.FromArgb(37, 99, 168), Color.White); ok.Click += delegate { Set(""); done(); };
-        Controls.AddRange(new Control[] { bar, head, text, see, ok });
+        AutoScaleMode = AutoScaleMode.None; Font = new Font("맑은 고딕", 10.5f);
+        head = new Label { Text = "바뀐 시간표", AutoSize = true, Font = new Font("맑은 고딕", 12.5f, FontStyle.Bold), Location = new Point(Dpi.Scale(82), Dpi.Scale(14)), BackColor = Color.Transparent };
+        text = new Label { AutoSize = true, UseMnemonic = false, Location = new Point(Dpi.Scale(82), Dpi.Scale(44)), MaximumSize = new Size(Dpi.Scale(300), 0), BackColor = Color.Transparent };
+        see = new SkinButton { Text = "시간표 보기" }; see.Click += delegate { open(); };
+        ok = new SkinButton { Text = "확인했어요", Strong = true }; ok.Click += delegate { Set(""); done(); };
+        Controls.AddRange(new Control[] { head, text, see, ok });
         FormClosing += (o, e) => { if (e.CloseReason == CloseReason.UserClosing) e.Cancel = true; };
         timer.Tick += delegate { Refresh_(); };
+        Paint_();
     }
-    static Button Btn(string t, Color back, Color fore)
+
+    static Color Hex(string s) { return ColorTranslator.FromHtml(s); }
+    public static Color Mix(Color a, Color b, double t) { return Color.FromArgb((int)(a.R + (b.R - a.R) * t), (int)(a.G + (b.G - a.G) * t), (int)(a.B + (b.B - a.B) * t)); }
+    // 입체 스킨의 바탕 (위가 밝고 아래가 어두움). 단추도 같은 바탕을 이어 그림
+    public static Brush Slope(Color c, Rectangle r) { return new System.Drawing.Drawing2D.LinearGradientBrush(r, Mix(c, Color.White, .6), Mix(c, Color.Black, .06), 90f); }
+    // #rrggbbaa(비치는 색)는 바탕과 섞음
+    static Color Over(string s, Color under) { s = s.Trim(); if (s.Length != 9) return Hex(s); return Mix(under, Hex(s.Substring(0, 7)), Convert.ToInt32(s.Substring(7), 16) / 255.0); }
+
+    // "모양;바탕;옅은색;선;글자;강조;강조 위 글자;그림(png)"
+    public void Wear(string s)
     {
-        var b = new Button { Text = t, Size = new Size(Dpi.Scale(112), Dpi.Scale(34)), FlatStyle = FlatStyle.Flat, BackColor = back, ForeColor = fore };
-        b.FlatAppearance.BorderColor = Color.FromArgb(37, 99, 168); return b;
+        if (s == worn) return;
+        try
+        {
+            string[] p = s.Split(';'); if (p.Length < 8) return;
+            Color b = Over(p[1], Color.White), so = Over(p[2], b), li = Over(p[3], b), i = Over(p[4], b), m = Over(p[5], b), o = Over(p[6], m);
+            Image pic; using (var ms = new MemoryStream(Convert.FromBase64String(p[7]))) using (var t = Image.FromStream(ms)) pic = new Bitmap(t);
+            if (art != null) art.Dispose();
+            kind = p[0]; back = b; soft = so; line = li; ink = i; main = m; on = o; art = pic; worn = s;
+            Paint_();
+        }
+        catch (Exception e) { Program.LogError(e); }
+    }
+    void Paint_()
+    {
+        BackColor = back; text.ForeColor = ink; head.ForeColor = main;
+        see.Dress(kind, back, back, ink, main); ok.Dress(kind, back, main, on, main);
+        if (IsHandleCreated) Edge();
+        Invalidate(true);
+    }
+    protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); Edge(); }
+    // Windows 11에서는 모서리를 둥글게, 테두리를 스킨 색으로 (Windows 10에서는 무시됨)
+    void Edge()
+    {
+        try
+        {
+            int r = 2, c = ColorTranslator.ToWin32(kind == "flat" || kind == "raise" ? line : main);
+            Native.DwmSetWindowAttribute(Handle, 33, ref r, 4); Native.DwmSetWindowAttribute(Handle, 34, ref c, 4);
+        }
+        catch { }
+    }
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        base.OnPaint(e);
+        var g = e.Graphics; g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias; g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+        int w = Dpi.Scale(66), a = Dpi.Scale(kind == "cute" ? 50 : 38);
+        if (kind == "raise")
+        {
+            using (var b = Slope(back, new Rectangle(0, 0, Width + 1, Height + 1))) g.FillRectangle(b, ClientRectangle);
+            // 볼록한 동그라미 위에 그림
+            int d = Dpi.Scale(52), x = Dpi.Scale(15), y = Dpi.Scale(14);
+            for (int k = Dpi.Scale(5); k > 0; k--) using (var b = new SolidBrush(Color.FromArgb(14, 0, 0, 0))) g.FillEllipse(b, x - k + Dpi.Scale(2), y - k + Dpi.Scale(4), d + 2 * k, d + 2 * k);
+            using (var b = new System.Drawing.Drawing2D.LinearGradientBrush(new Rectangle(x, y, d, d + 1), Color.White, soft, 90f)) g.FillEllipse(b, x, y, d, d);
+            a = Dpi.Scale(30); if (art != null) g.DrawImage(art, x + (d - a) / 2, y + (d - a) / 2, a, a);
+            return;
+        }
+        if (kind != "neon") using (var b = new SolidBrush(soft)) g.FillRectangle(b, 0, 0, w, Height);
+        if (kind == "flat") using (var b = new SolidBrush(main)) g.FillRectangle(b, 0, 0, Dpi.Scale(4), Height);
+        if (kind == "neon")
+            for (int k = 0, n = Dpi.Scale(12); k < n; k++) using (var p = new Pen(Color.FromArgb(k < 2 ? 230 : 70 * (n - k) / n, main))) g.DrawRectangle(p, k, k, Width - 1 - 2 * k, Height - 1 - 2 * k);
+        if (kind == "cute") using (var p = new Pen(main, Dpi.Scale(2) * 2)) g.DrawRectangle(p, 0, 0, Width, Height);
+        if (art != null) g.DrawImage(art, (w - a) / 2 + Dpi.Scale(kind == "neon" ? 8 : 1), Dpi.Scale(14), a, a);
     }
 
     public void Set(string s)
@@ -284,10 +345,10 @@ class AlertForm : Form
     void Refresh_()
     {
         if (Busy()) { if (Visible) Hide(); return; }
-        int m = Dpi.Scale(12), w = Dpi.Scale(370), y = text.Bottom + Dpi.Scale(12);
+        int m = Dpi.Scale(14), w = Dpi.Scale(396), y = Math.Max(text.Bottom + Dpi.Scale(12), Dpi.Scale(76));
         Rectangle wa = Screen.PrimaryScreen.WorkingArea;
         var r = new Rectangle(wa.Right - w - m, wa.Bottom - (y + see.Height + m) - m, w, y + see.Height + m);
-        if (Bounds != r) { Bounds = r; ok.Location = new Point(w - m - ok.Width, y); see.Location = new Point(ok.Left - Dpi.Scale(8) - see.Width, y); }
+        if (Bounds != r) { Bounds = r; ok.Location = new Point(w - m - ok.Width, y); see.Location = new Point(ok.Left - Dpi.Scale(8) - see.Width, y); Invalidate(); }
         if (!Visible) Show();
         Native.SetWindowPos(Handle, (IntPtr)(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);
         if (ring) { ring = false; System.Media.SystemSounds.Asterisk.Play(); }
@@ -300,8 +361,44 @@ class AlertForm : Form
         Native.RECT r; IntPtr f = Native.GetForegroundWindow(); Rectangle b = Screen.PrimaryScreen.Bounds;
         return f != IntPtr.Zero && Native.GetWindowRect(f, out r) && r.Left <= b.Left && r.Top <= b.Top && r.Right >= b.Right && r.Bottom >= b.Bottom;
     }
-    protected override void OnPaint(PaintEventArgs e) { base.OnPaint(e); using (var p = new Pen(Color.FromArgb(200, 208, 218))) e.Graphics.DrawRectangle(p, 0, 0, Width - 1, Height - 1); }
-    protected override void Dispose(bool d) { if (d) timer.Dispose(); base.Dispose(d); }
+    protected override void Dispose(bool d) { if (d) { timer.Dispose(); if (art != null) art.Dispose(); } base.Dispose(d); }
+}
+
+// 알림 창의 단추: 스킨에 맞춰 평면·입체·네온·둥근 모양으로 그림
+class SkinButton : Button
+{
+    public bool Strong;
+    string kind = "flat"; Color under, fill, ink, main; bool over, down;
+    public SkinButton()
+    {
+        SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true);
+        Size = new Size(Dpi.Scale(114), Dpi.Scale(38)); Cursor = Cursors.Hand;
+        MouseEnter += delegate { over = true; Invalidate(); }; MouseLeave += delegate { over = down = false; Invalidate(); };
+        MouseDown += delegate { down = true; Invalidate(); }; MouseUp += delegate { down = false; Invalidate(); };
+    }
+    public void Dress(string k, Color back, Color f, Color i, Color m) { kind = k; under = back; fill = f; ink = i; main = m; Invalidate(); }
+    static System.Drawing.Drawing2D.GraphicsPath Round(RectangleF r, float q)
+    {
+        var p = new System.Drawing.Drawing2D.GraphicsPath(); q = Math.Min(q * 2, r.Height);
+        p.AddArc(r.X, r.Y, q, q, 180, 90); p.AddArc(r.Right - q, r.Y, q, q, 270, 90); p.AddArc(r.Right - q, r.Bottom - q, q, q, 0, 90); p.AddArc(r.X, r.Bottom - q, q, q, 90, 90); p.CloseFigure(); return p;
+    }
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g = e.Graphics; g.Clear(under);
+        if (kind == "raise" && Parent != null) using (var b = AlertForm.Slope(under, new Rectangle(0, -Top, Width + 1, Parent.Height + 1))) g.FillRectangle(b, ClientRectangle);
+        g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+        int drop = kind == "raise" ? Dpi.Scale(4) : 0, push = down ? drop : 0, pad = Dpi.Scale(2); float q = kind == "cute" ? 99 : Dpi.Scale(8);
+        var r = new RectangleF(pad, pad + push, Width - 2 * pad - 1, Height - 2 * pad - drop - 1);
+        Color f = over ? AlertForm.Mix(fill, Strong ? Color.White : main, .12) : fill;
+        if (drop > 0) using (var p = Round(new RectangleF(r.X, pad + drop, r.Width, r.Height), q)) using (var b = new SolidBrush(Strong ? AlertForm.Mix(main, Color.Black, .35) : AlertForm.Mix(under, Color.Black, .25))) g.FillPath(b, p);
+        using (var p = Round(r, q))
+        {
+            if (kind == "raise") using (var b = new System.Drawing.Drawing2D.LinearGradientBrush(new RectangleF(r.X, r.Y - 1, r.Width, r.Height + 2), AlertForm.Mix(f, Color.White, Strong ? .12 : .7), f, 90f)) g.FillPath(b, p);
+            else using (var b = new SolidBrush(f)) g.FillPath(b, p);
+            if (kind != "raise") using (var n = new Pen(main, Dpi.Scale(kind == "neon" ? 2 : 1))) g.DrawPath(n, p);
+        }
+        using (var fo = Strong ? new Font(Font, FontStyle.Bold) : new Font(Font, FontStyle.Regular)) TextRenderer.DrawText(g, Text, fo, Rectangle.Round(r), ink, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
+    }
 }
 
 // 숨은 창이 단축키를 받음
@@ -396,7 +493,7 @@ class AlimiForm : Form
         Cfg.Set(WinKey, b.X + "," + b.Y + "," + b.Width + "," + b.Height + "," + (wasMax ? "1" : "0"));
     }
 
-    public Action<string> Notify, Alert;
+    public Action<string> Notify, Alert, Skin;
     public bool IsFull { get { return full && Visible && Native.GetForegroundWindow() == Handle; } }
     public void NewsOk() { Reply("newsOk"); }
     public Action Quit;
@@ -420,6 +517,7 @@ class AlimiForm : Form
         string kind = m.Substring(0, i), v = m.Substring(i + 1);
         if (kind == "notify" && v != "" && Notify != null) Notify(v.Length > 240 ? v.Substring(0, 240) : v);
         if (kind == "alert" && Alert != null) Alert(v.Length > 900 ? v.Substring(0, 900) : v);
+        if (kind == "skin" && Skin != null) Skin(v);
         if (kind == "size") Resize_(v);
         if (kind == "find" || kind == "reindex") Finder.Search(v, kind == "reindex", Reply);
         if (kind == "open" || kind == "dir") Finder.Open(v, kind == "dir");
@@ -909,6 +1007,7 @@ static class Native
     [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hWnd, IntPtr after, int x, int y, int w, int h, uint flags);
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT r);
+    [DllImport("dwmapi.dll")] public static extern int DwmSetWindowAttribute(IntPtr hWnd, int attr, ref int value, int size);
     [DllImport("shell32.dll")] public static extern int SHQueryUserNotificationState(out int state);
     [DllImport("user32.dll")] public static extern bool AllowSetForegroundWindow(int pid);
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);

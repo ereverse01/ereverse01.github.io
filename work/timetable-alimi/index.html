@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>시간표 알리미</title>
 <style>
-  :root, [data-theme] { --r:12px; --bd:1px solid; --font:"Malgun Gothic","맑은 고딕",sans-serif; --bg:#eef3f9; --card:#fff; --ink:#1f2a37; --sub:#5f6c7b; --line:#e1e7ef; --main:#2563a8; --soft:#e3eefa; --chg:#fff0d6; --chgInk:#8a4b00; }
+  :root, [data-theme] { --r:12px; --bd:1px solid; --font:"Malgun Gothic","맑은 고딕",sans-serif; --bg:#eef3f9; --card:#fff; --ink:#1f2a37; --sub:#5f6c7b; --line:#e1e7ef; --main:#2563a8; --soft:#e3eefa; --chg:#fff0d6; --chgInk:#8a4b00; --pop:var(--card); --on:var(--card); --bgi:none; --art:none; --sh:none; --bsh:none; }
   [data-theme=green] { --bg:#eef5f0; --main:#2b7350; --soft:#dff0e6; --line:#dde8e1; }
   [data-theme=pink] { --bg:#fbf0f4; --main:#b03a68; --soft:#fbe0ea; --line:#f0dde5; }
   [data-theme=lavender] { --bg:#f3f0fa; --main:#6a4fa8; --soft:#e8e1f7; --line:#e2dcef; }
@@ -17,17 +17,17 @@
   * { box-sizing:border-box; }
   [hidden] { display:none !important; }
   html { scrollbar-gutter:stable; }
-  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.45 var(--font,"Malgun Gothic","맑은 고딕",sans-serif); word-break:keep-all; }
+  body { margin:0; min-height:100vh; background:var(--bgi,none) fixed var(--bg); color:var(--ink); font:15px/1.45 var(--font,"Malgun Gothic","맑은 고딕",sans-serif); word-break:keep-all; }
   button,input,select,textarea { font:inherit; color:inherit; }
-  button { border:1px solid var(--line); background:var(--card); border-radius:8px; padding:4px 10px; cursor:pointer; }
-  button.on,button.pri { background:var(--main); border-color:var(--main); color:var(--card); font-weight:700; }
+  button { border:1px solid var(--line); background:var(--card); border-radius:8px; padding:4px 10px; cursor:pointer; box-shadow:var(--bsh); }
+  button.on,button.pri { background:var(--main); border-color:var(--main); color:var(--on); font-weight:700; }
   button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,a:focus-visible { outline:2px solid var(--main); outline-offset:1px; }
   input,select,textarea { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:6px 9px; min-width:0; }
   a { color:var(--main); }
   header { display:flex; align-items:center; gap:8px; padding:10px 14px 0; }
   header h1 { font-size:17px; margin:0; flex:1; min-width:0; }
   main { padding:10px 14px 14px; }
-  .card { background:var(--card); border:var(--bd,1px solid) var(--line); border-radius:var(--r,12px); padding:12px; margin:0 0 12px; }
+  .card { background:var(--card); border:var(--bd,1px solid) var(--line); border-radius:var(--r,12px); padding:12px; margin:0 0 12px; box-shadow:var(--sh); }
   .card h2 { font-size:15px; margin:0 0 8px; }
   .bar { display:flex; align-items:center; gap:6px; margin-bottom:8px; flex-wrap:wrap; }
   .day { font-size:18px; font-weight:700; flex:1 0 auto; }
@@ -60,11 +60,12 @@
   body.free #main { position:relative; }
   body.free .card { position:absolute; margin:0; overflow:auto; }
   body.free .card.k-memo { display:flex; flex-direction:column; } body.free .k-memo textarea { flex:1; resize:none; min-height:40px; }
-  body.free .k-clock .clk { height:100%; min-height:0; } body.free .k-clock .clk svg { flex:1 1 0; min-height:0; width:100%; height:auto; }
-  body.free .k-clock .clk b { font-size:38px; }
+  /* 시계 카드: 카드 크기에 맞춰 시계도 커지고 작아짐 */
+  .card.k-clock { overflow:hidden; } #clkCard { container-type:size; height:210px; } body.free #clkCard { height:100%; } #clkCard .clk { height:100%; min-height:0; }
+  #clkCard .clk svg { flex:1 1 0; min-height:0; width:100%; height:auto; } #clkCard .clk b { font-size:min(34cqw,62cqh); line-height:1.1; } #clkCard .clk.sec b { font-size:min(22cqw,62cqh); } #clkCard .clk span { font-size:clamp(11px,min(7cqw,10cqh),36px); white-space:nowrap; }
   body.arr .card { cursor:grab; outline:2px dashed var(--main); outline-offset:-2px; touch-action:none; user-select:none; overflow:hidden; }
   body.arr .card > * { pointer-events:none; } body.arr .card > .rs { pointer-events:auto; }
-  .rs { display:none; position:absolute; right:0; bottom:0; width:26px; height:26px; cursor:nwse-resize; background:var(--main); color:var(--card); border-radius:10px 0 0 0; text-align:center; line-height:26px; }
+  .rs { display:none; position:absolute; right:0; bottom:0; width:26px; height:26px; cursor:nwse-resize; background:var(--main); color:var(--on); border-radius:10px 0 0 0; text-align:center; line-height:26px; }
   body.arr .rs { display:block; } .card.mv { opacity:.85; z-index:5; box-shadow:0 10px 26px rgba(0,0,0,.3); }
   #arrBar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:10px 14px 0; background:var(--soft); border-radius:10px; padding:8px 12px; }
   header { flex-wrap:wrap; } #clk { order:1; } #who { order:2; } .hb { order:4; display:flex; gap:6px; flex-wrap:wrap; }
@@ -75,11 +76,12 @@
   .pvh > div { order:1; } .pvh[data-clk=center] > div, .pvh[data-clk=right] > div { order:3; } .pvh[data-clk=center] > s { flex:1 1 0; order:4; text-decoration:none; text-align:right; } .pvh > s { order:4; text-decoration:none; }
   .pvh .clk span { font-size:12px; } #pv .pvc { background:var(--card); border:var(--bd,1px solid) var(--line); border-radius:var(--r,12px); padding:10px; width:220px; max-width:100%; margin:0 auto; }
   .clk { display:flex; align-items:center; gap:8px; } .clk b { font-size:21px; font-variant-numeric:tabular-nums; } .clk span { color:var(--sub); font-size:14px; }
-  .clk.flip b { background:var(--ink); color:var(--card); border-radius:7px; padding:1px 9px; letter-spacing:1px; } .clk svg { width:44px; height:44px; }
-  :is(.card,.pvc) .clk { flex-direction:column; justify-content:center; min-height:90%; gap:4px; } :is(.card,.pvc) .clk b { font-size:44px; line-height:1.15; } :is(.card,.pvc) .clk svg { width:130px; height:130px; } :is(.card,.pvc) .clk span { font-size:16px; }
+  .clk svg { height:46px; width:auto; display:block; }
+  .clks { display:grid; grid-template-columns:repeat(auto-fill,minmax(104px,1fr)); gap:6px; margin-bottom:8px; } .clks h3 { grid-column:1/-1; font-size:13px; margin:6px 0 0; color:var(--sub); } .clks label { border:2px solid var(--line); border-radius:10px; padding:7px 5px; text-align:center; font-size:13px; cursor:pointer; background:var(--card); } .clks label:has(:checked) { outline:3px solid var(--main); } .clks .clk { justify-content:center; height:62px; margin-bottom:4px; } .clks .clk svg { height:60px; max-width:92px; } .clks input { margin:0 3px 0 0; }
+  :is(.card,.pvc) .clk { flex-direction:column; justify-content:center; min-height:90%; gap:4px; } :is(.card,.pvc) .clk b { font-size:44px; line-height:1.15; } .pvc .clk svg { height:130px; max-width:100%; } :is(.card,.pvc) .clk span { font-size:16px; }
   .next b { font-size:19px; color:var(--main); } .next p { margin:2px 0 0; } .line { background:var(--soft); border-radius:8px; padding:6px 10px; margin-bottom:8px; } .line b { color:var(--main); }
   .cal { table-layout:fixed; text-align:center; } .cal th { font-size:12px; color:var(--sub); } .cal button { width:100%; border:0; background:none; padding:2px 0; border-radius:8px; position:relative; min-height:32px; }
-  .cal .t0 { outline:2px solid var(--main); outline-offset:-2px; font-weight:700; } .cal .sel { background:var(--main); color:var(--card); } .cal .ev::after { content:""; position:absolute; left:50%; bottom:2px; width:5px; height:5px; margin-left:-2px; border-radius:50%; background:#e08a00; } .cal .we { color:var(--sub); }
+  .cal .t0 { outline:2px solid var(--main); outline-offset:-2px; font-weight:700; } .cal .sel { background:var(--main); color:var(--on); } .cal .ev::after { content:""; position:absolute; left:50%; bottom:2px; width:5px; height:5px; margin-left:-2px; border-radius:50%; background:#e08a00; } .cal .we { color:var(--sub); }
   .links a, .links .cool { border:1px solid transparent; } .links .cool { background:#d9f0ff; color:#0b4a78; font-weight:700; border-radius:8px; padding:5px 10px; }
   .cats { display:flex; flex-wrap:wrap; gap:6px 16px; } .cats section { display:flex; flex-wrap:wrap; align-items:center; gap:5px 7px; } .cats h3 { margin:0 !important; } .links + .foot + .cats:not(:empty) { margin-top:6px; } .k-links h3 { font-size:13px; margin:0 0 5px; color:var(--sub); } .k-links select { max-width:45%; } .k-links .foot:empty { display:none; }
   body.free .k-links.open { height:auto !important; min-width:340px; max-height:72vh; z-index:6; box-shadow:0 8px 30px rgba(0,0,0,.28); } .k-links.open .bar { position:sticky; top:-12px; background:var(--card); z-index:1; padding:4px 0; }
@@ -90,7 +92,7 @@
   #upd { z-index:9 !important; } #upd > div { max-width:420px !important; margin-top:12vh !important; } #upd .row { margin-top:12px; justify-content:flex-end; } #upd ol { padding-left:20px; margin:8px 0; } #upd li { margin:4px 0; }
   body:not(.dash) #openUse span { display:none; }
   #use > div { max-width:640px !important; } #useBar { position:sticky; top:-12px; background:var(--card); padding:8px 0; } #use details { border-top:1px solid var(--line); } #use summary { padding:9px 2px; font-weight:700; cursor:pointer; } #use ul { margin:0 0 10px; padding-left:22px; } #use li { margin:5px 0; word-break:keep-all; }
-  #ros, #fnd, #upd, #use, #note { position:fixed; inset:0; background:rgba(15,22,33,.5); z-index:8; padding:12px; overflow:auto; } #ros > div, #fnd > div, #upd > div, #use > div, #note > div { background:var(--card); border-radius:14px; padding:14px; max-width:900px; margin:0 auto; }
+  #ros, #fnd, #upd, #use, #note { position:fixed; inset:0; background:rgba(15,22,33,.5); z-index:8; padding:12px; overflow:auto; } #ros > div, #fnd > div, #upd > div, #use > div, #note > div { background:var(--pop); border-radius:14px; padding:14px; max-width:900px; margin:0 auto; }
   .st { display:grid; grid-template-columns:repeat(auto-fill,minmax(92px,1fr)); gap:6px; } .st button { background:var(--card); color:var(--ink); position:relative; min-width:0; overflow-wrap:anywhere; border:1px solid var(--line); border-radius:8px; padding:7px 4px; text-align:center; font-weight:700; font-size:17px; } .st small { display:block; color:var(--sub); font-weight:400; font-size:12px; }
   .tabs { display:flex; flex-wrap:wrap; gap:5px; margin:0 0 8px; } .tabs button { padding:3px 10px; } .pm { display:flex; flex-wrap:wrap; gap:4px 16px; margin:6px 0; }
   .pr { display:flex; align-items:flex-start; gap:8px; border-top:1px solid var(--line); padding:7px 0; margin-top:6px; } .pr input[type=checkbox] { margin-top:9px; } .pr input:not([type]) { width:130px; flex:none; } .pr span { flex:1; min-width:0; padding-top:5px; overflow-wrap:anywhere; }
@@ -98,17 +100,27 @@
   #note { z-index:10 !important; } #note > div { max-width:460px !important; margin-top:8vh !important; } #note textarea { width:100%; min-height:150px; } .nl { border-top:1px solid var(--line); padding:7px 0; } .nl p { margin:3px 0 0; white-space:pre-wrap; overflow-wrap:anywhere; }
   .full { overflow:auto; } .full td,.full th { border:1px solid var(--line); padding:4px 8px; text-align:left; white-space:nowrap; }
   body.dropping::after { content:"여기에 명렬 파일을 놓으세요"; position:fixed; inset:14px; border:4px dashed var(--main); border-radius:18px; background:var(--soft); display:grid; place-items:center; font-size:22px; font-weight:700; z-index:20; }
+  /* 스킨마다 다른 꾸밈 (색과 그림은 skins.js) */
+  [data-k=neon] :is(header h1,.card h2,.day) { color:var(--main); text-shadow:0 0 10px var(--main); }
+  [data-k=raise] button:active { transform:translateY(2px); box-shadow:none; } [data-k=raise] .t tr.now td { border-radius:8px; }
+  [data-k=cute] #who::before, [data-k=cute] .card h2::before, .skins label[data-g=c] i::after, .av[data-k=cute] em { content:""; display:inline-block; background:var(--art) center/contain no-repeat; }
+  [data-k=cute] #who::before { width:30px; height:30px; margin:-6px 6px -8px 0; } [data-k=cute] .card h2::before { width:20px; height:20px; margin:-3px 5px -5px 0; }
+  [data-k=cute] .off::before { content:""; display:block; height:64px; margin-bottom:8px; background:var(--art) center/contain no-repeat; } [data-k=cute] button { border-radius:14px; } [data-k=cute] .cal button { border-radius:12px; }
+  .skins h3 { grid-column:1/-1; font-size:13px; margin:8px 0 0; color:var(--sub); } .skins label { background-image:var(--bgi) !important; } .skins label i { box-shadow:var(--sh); } .skins label[data-g=c] { background-size:120px !important; } .skins label[data-g=c] i { position:relative; } .skins label[data-g=c] i::after { position:absolute; right:2px; top:-9px; width:28px; height:28px; }
+  /* 설정의 알림 창 미리보기. 진짜 창은 프로그램(AlertForm)이 같은 모양으로 그림 */
+  .av { display:flex; background:var(--pop); color:var(--ink); border:1px solid var(--line); border-radius:10px; overflow:hidden; max-width:340px; margin:10px auto 0; font-size:13px; box-shadow:0 6px 16px #0003; } .av > div:first-child { width:52px; background:var(--soft); display:flex; justify-content:center; padding-top:10px; } .av em { width:34px; height:34px; } .av svg { width:32px; height:32px; } .av > div:last-child { flex:1; min-width:0; padding:9px 11px; } .av b { color:var(--main); font-size:14px; } .av p { margin:2px 0 8px; } .av s { display:flex; justify-content:flex-end; gap:5px; text-decoration:none; } .av u { text-decoration:none; border:1px solid var(--main); border-radius:7px; padding:2px 9px; } .av u:last-child { background:var(--main); color:var(--on); font-weight:700; }
+  .av[data-k=neon] { border-color:var(--main); box-shadow:0 0 14px var(--main),inset 0 0 10px var(--main); } .av[data-k=neon] > div:first-child { background:none; } .av[data-k=neon] b { text-shadow:0 0 8px var(--main); } .av[data-k=cute] { border:2px solid var(--main); border-radius:16px; } .av[data-k=cute] u { border-radius:13px; } .av[data-k=raise] u { box-shadow:0 3px 0 color-mix(in srgb,var(--main) 60%,#000); }
   .skins { display:grid; grid-template-columns:repeat(auto-fill,minmax(92px,1fr)); gap:6px; } .skins label { background:var(--bg); color:var(--ink); border:2px solid var(--line); border-radius:10px; padding:7px; cursor:pointer; font-size:13px; } .skins label i { display:block; height:16px; border-radius:var(--r,6px); background:var(--card); border:var(--bd,1px solid) var(--line); border-left:12px solid var(--main); margin-bottom:4px; } .skins label:has(:checked) { outline:3px solid var(--main); } .skins input { margin:0 3px 0 0; }
   #set .two { display:grid; grid-template-columns:1fr 1fr; gap:8px; } #set .two label { font-size:13px; } #set .two select, #set .two input { width:100%; }
   #set { position:fixed; inset:0; background:rgba(15,22,33,.45); padding:14px; overflow:auto; z-index:9; }
-  #set form { background:var(--card); border-radius:14px; padding:16px; max-width:560px; margin:0 auto; }
+  #set form { background:var(--pop); border-radius:14px; padding:16px; max-width:560px; margin:0 auto; }
   #set h2 { font-size:18px; margin:0 0 12px; } #set fieldset { border:0; padding:0; margin:0 0 14px; } #set legend { font-weight:700; margin-bottom:6px; padding:0; }
   .mode { display:grid; grid-template-columns:1fr 1fr; gap:8px; } .mode label { border:2px solid var(--line); border-radius:10px; padding:10px; cursor:pointer; } .mode label:has(:checked) { border-color:var(--main); background:var(--soft); } .mode small { display:block; color:var(--sub); }
 </style>
 </head>
 <body>
 <header id="hd"><div id="clk"></div><h1 id="who">시간표 알리미</h1><div class="hb"><button id="openUse" title="사용법" aria-label="사용법">❓<span> 사용법</span></button><button id="openRos" hidden>📋 명렬</button><button id="arr" hidden>✥ 배치 편집</button><button id="openSet">⚙ 설정</button></div></header>
-<div id="arrBar" hidden><span style="flex:1 1 200px">카드를 끌어 옮기고, 오른쪽 아래 모서리를 끌어 크기를 바꾸세요. 키보드는 화살표로 옮기고 Shift+화살표로 크기를 바꿔요.</span><button id="arrReset">처음 배치로</button><button id="arrOk" class="pri">끝내기</button></div>
+<div id="arrBar" hidden><span style="flex:1 1 200px">카드를 끌어 옮기고, 오른쪽 아래 모서리를 끌어 크기를 바꾸세요. 키보드는 화살표로 옮기고 Shift+화살표로 크기를 바꿔요.</span><button id="arrClk" hidden>🕐 시계를 카드로 꺼내 크기 조절</button><button id="arrReset">처음 배치로</button><button id="arrOk" class="pri">끝내기</button></div>
 <section id="news" hidden aria-live="polite"></section>
 <main id="main"><p class="none">시간표를 불러오는 중…</p></main>
 <div id="fnd" hidden role="dialog" aria-modal="true" aria-labelledby="fndT"><div id="fndBox"></div></div>
@@ -125,12 +137,15 @@
     <label><input type="radio" name="mode" value="dash"> 대시보드<small>필요한 기능을 골라 함께</small></label></div></fieldset>
   <fieldset id="wBox"><legend>대시보드에 넣을 기능</legend><div id="wList"></div></fieldset>
   <fieldset><legend>스킨</legend><div class="skins" id="skins"></div></fieldset>
-  <fieldset><legend>시계</legend><div class="two"><label>모양<select id="sClk"><option value="digital">숫자</option><option value="sec">숫자 + 초</option><option value="flip">전광판</option><option value="analog">바늘 시계</option></select></label><label>자리<select id="sClkPos"><option value="left">위 왼쪽</option><option value="center">위 가운데</option><option value="right">위 오른쪽</option><option value="card">카드로 (대시보드에서 자유 배치)</option><option value="none">보이지 않기</option></select></label></div><label><input type="checkbox" id="sDate"> 날짜도 함께 보기</label><div id="pv" aria-label="시계 미리보기"></div></fieldset>
+  <fieldset><legend>알림 창 미리보기</legend><div id="avBox"></div></fieldset>
+  <fieldset><legend>시계</legend><div class="clks" id="clks"></div><div class="two"><label>자리<select id="sClkPos"><option value="left">위 왼쪽</option><option value="center">위 가운데</option><option value="right">위 오른쪽</option><option value="card">카드로 (대시보드에서 자유 배치)</option><option value="none">보이지 않기</option></select></label></div><label><input type="checkbox" id="sDate"> 날짜도 함께 보기</label><div id="pv" aria-label="시계 미리보기"></div></fieldset>
   <fieldset><legend>담임반</legend><select id="sCls" style="width:100%"></select></fieldset>
   <fieldset><legend>알림</legend><button type="button" id="tryAl">🔔 알림 시험해 보기</button><p class="foot" id="tryMsg" role="status">내 시간표가 바뀌면 화면 오른쪽 아래에 떠요.</p></fieldset>
   <fieldset id="szBox"><legend>창 크기</legend><div class="bar"><button type="button" data-size="s">작게</button><button type="button" data-size="m">보통</button><button type="button" data-size="l">크게</button><button type="button" data-size="x">화면 가득</button></div><p class="foot">PC 프로그램에서만 바뀌어요. 창 가장자리를 끌어도 돼요.</p></fieldset>
   <div class="row" style="justify-content:flex-end"><button type="button" id="sCancel">취소</button><button class="pri">저장</button></div>
 </form></div>
+<script src="skins.js?v=1"></script>
+<script src="clocks.js?v=1"></script>
 <script src="core.js?v=6"></script>
 <script src="layout.js?v=4"></script>
 <script src="roster.js?v=6"></script>
@@ -140,7 +155,7 @@
   const API = 'https://script.google.com/macros/s/AKfycbxL8XPTzzn_rlcEIN659a7f_sIgxiDayNbju3PUh2B7ORXurkiJpduyRwzLKjHY9mMe/exec';
   const NEIS = 'https://open.neis.go.kr/hub/mealServiceDietInfo?Type=json&ATPT_OFCDC_SC_CODE=B10&SD_SCHUL_CODE=7010077&MLSV_YMD=';
   const POLL = 5 * 60000;   // 시간표 저장소를 읽는 간격. 여러 PC가 함께 읽으니 줄이지 말 것
-  const SKINS = { blue: '파랑', green: '초록', pink: '분홍', lavender: '라벤더', candy: '캔디', paper: '종이', board: '칠판', night: '어두운 색', mono: '흑백 또렷' };
+  const SKINS = SKIN.SKINS;   // skins.js
   const SIZE = { today: [4, 14], next: [4, 4], clock: [4, 6], week: [4, 12], cls: [4, 13], cal: [4, 14], meal: [4, 6], todo: [4, 6], memo: [4, 7], dday: [4, 6], links: [4, 6], ros: [4, 9], sros: [4, 11], search: [4, 4] };   // 처음 크기 [너비(12칸 중), 높이(눈금)]
   // 넓은 창(FULL 이상)에서의 처음 배치 {x, y, w, h}
   const FIRST = { next: { x: 0, y: 0, w: 4, h: 4 }, links: { x: 4, y: 0, w: 4, h: 4 }, search: { x: 8, y: 0, w: 4, h: 4 },
@@ -204,6 +219,17 @@
     host('notify|' + (ch.length > 3 ? '내 시간표 ' + ch.length + '곳이 바뀌었어요. 눌러서 확인해 주세요.' : ch.map(c => TT.changeText(news.find(x => x.d === c.d && x.p === c.p) || c)).join('\n')));
   }
 
+  /* ---------- 스킨 ---------- */
+  let worn = '';
+  function wear(id) {
+    if (!SKINS[id]) id = 'blue'; if (worn === id) return; worn = id;
+    const e = document.documentElement; e.dataset.theme = id; e.dataset.k = SKINS[id].k;
+    // PC 프로그램의 알림 창도 같은 색과 그림으로: "skin|모양;바탕;옅은색;선;글자;강조;강조 위 글자;그림(png)"
+    const c = getComputedStyle(e), v = k => c.getPropertyValue('--' + k).trim(), img = new Image();
+    img.onload = () => { if (worn !== id) return; const n = document.createElement('canvas'); n.width = n.height = 128; n.getContext('2d').drawImage(img, 0, 0, 128, 128); host('skin|' + [SKINS[id].k, v('pop'), v('soft'), v('line'), v('ink'), v('main'), v('on'), n.toDataURL('image/png').split(',')[1]].join(';')); };
+    img.src = 'data:image/svg+xml,' + encodeURIComponent(SKIN.icon(id, v('main')));
+  }
+  const alertView = () => { const k = SKINS[worn].k; return '<div class="av" data-k="' + k + '"><div>' + (k === 'cute' ? '<em></em>' : SKIN.icon(worn, 'var(--main)')) + '</div><div><b>바뀐 시간표</b><p>• 3/4(수) 2교시: 1-3 수업이 생겼어요</p><s><u>시간표 보기</u><u>확인했어요</u></s></div></div>'; };
   /* ---------- 그리기 ---------- */
   let alerted = null, trying = false;   // PC 프로그램에 마지막으로 보낸 알림 내용
   function renderNews() {
@@ -224,20 +250,20 @@
     return i.kind === 'next' ? ['수업까지 ' + hm(i.min), i.p + '교시 (' + b.times[i.p - 1] + ') ' + i.cls] : i.kind === 'now' ? ['수업 중 · ' + hm(i.min) + ' 남음', i.p + '교시 ' + i.cls] : i.kind === 'done' ? ['오늘 수업이 모두 끝났어요', ''] : ['오늘은 수업이 없어요', ''];
   }
   const conf = () => cfg;
+  // 지금 교시가 얼마나 지났는지 (교시 고리 시계)
+  const classRing = () => { const b = TT.bellOf(st, today()), p = nowP(); if (!p) return null; const go = nowM() - TT.mins(b.times[p - 1]); return { f: go / b.len, t: p + '교시 ' + (b.len - go) + '분' }; };
   function clock(cfg_) {
-    const cfg = cfg_ || conf();
-    const n = new Date(), p = x => String(x).padStart(2, '0'), t = p(n.getHours()) + ':' + p(n.getMinutes()), dt = cfg.date ? '<span>' + (n.getMonth() + 1) + '월 ' + n.getDate() + '일 ' + TT.dowOf(today()) + '요일</span>' : '';
-    if (cfg.clk !== 'analog') return '<div class="clk ' + cfg.clk + '"><b>' + t + (cfg.clk === 'sec' ? ':' + p(n.getSeconds()) : '') + '</b>' + dt + '</div>';
-    const hand = (a, l, w, c) => '<line x1="50" y1="50" x2="' + (50 + l * Math.sin(a)).toFixed(1) + '" y2="' + (50 - l * Math.cos(a)).toFixed(1) + '" stroke="' + c + '" stroke-width="' + w + '" stroke-linecap="round"/>', R = Math.PI * 2, m = n.getMinutes() + n.getSeconds() / 60;
-    let k = ''; for (let i = 0; i < 12; i++) k += '<circle cx="' + (50 + 40 * Math.sin(R * i / 12)).toFixed(1) + '" cy="' + (50 - 40 * Math.cos(R * i / 12)).toFixed(1) + '" r="' + (i % 3 ? 1.6 : 3) + '" fill="var(--sub)"/>';
-    return '<div class="clk"><svg viewBox="0 0 100 100" role="img" aria-label="' + t + '"><circle cx="50" cy="50" r="47" fill="var(--card)" stroke="var(--main)" stroke-width="4"/>' + k + hand(R * (n.getHours() % 12 + m / 60) / 12, 24, 6, 'var(--ink)') + hand(R * m / 60, 35, 4, 'var(--ink)') + hand(R * n.getSeconds() / 60, 37, 1.5, '#d1495b') + '</svg>' + dt + '</div>';
+    const cfg = cfg_ || conf(), n = new Date();
+    return CLOCK.draw(cfg.clk, n, cfg.date ? '<span>' + (n.getMonth() + 1) + '월 ' + n.getDate() + '일 ' + TT.dowOf(today()) + '요일</span>' : '', classRing());
   }
+  const clkNow = () => (document.querySelector('[name=clk]:checked') || {}).value || cfg.clk;
   // 설정 창의 시계 미리보기 (저장하기 전에 모양·자리·날짜·스킨을 그대로 보여 줌)
   function preview() {
     if ($('set').hidden) return;
-    const pos = $('sClkPos').value, dash = document.querySelector('[name=mode]:checked').value === 'dash', h = clock({ clk: $('sClk').value, date: $('sDate').checked });
+    const pos = $('sClkPos').value, dash = document.querySelector('[name=mode]:checked').value === 'dash', h = clock({ clk: clkNow(), date: $('sDate').checked });
     $('pv').innerHTML = pos === 'card' && dash ? '<div class="pvc">' + h + '</div>'
       : '<div class="pvh" data-clk="' + pos + '"><i>' + esc($('sName').value.trim() || '내 이름') + '</i>' + (pos === 'none' ? '' : '<div>' + h + '</div>') + '<s><u>⚙ 설정</u></s></div>';
+    $('avBox').innerHTML = alertView();
   }
   function tick() {
     preview();
@@ -273,7 +299,7 @@
       return '<div class="bar"><h2 style="margin:0;flex:1">급식 ' + TT.md(mealDay) + ' (' + TT.dowOf(mealDay) + ')</h2>' + nav('m') + '</div>' + (m === undefined || m === 'wait' ? '<p class="none">불러오는 중…</p>' : !m ? '<p class="none">급식 정보를 불러오지 못했어요.</p>' : m.length ? '<div class="notes">' + m.map(x => '<span>' + esc(x) + '</span>').join('') + '</div>' : '<p class="none">급식이 없는 날이에요.</p>');
     },
     next: () => '<h2>다음 수업</h2><div class="next" data-next="1"></div>',
-    clock: () => '<div id="clkCard" style="height:100%"></div>',
+    clock: () => '<div id="clkCard"></div>',
     cls() {
       const c = homeCls();
       if (!c) return '<h2>학급시간표</h2><p class="none">설정에서 담임반을 골라 주세요.</p>';
@@ -345,7 +371,7 @@
   const notes = a => a.length ? '<div class="notes">' + a.map(x => '<span>' + esc(x) + '</span>').join('') + '</div>' : '';
   const foot = () => { const f = $('foot'); if (f) f.innerHTML = (failed ? '⚠ 인터넷 연결을 확인해 주세요.' + (st ? ' 마지막으로 받은 시간표예요.' : '') : okAt ? '✔ ' + okAt.toTimeString().slice(0, 5) + ' 확인 · 바뀌면 알려 드려요' : '확인하는 중…') + ' <button data-now="1">지금 확인</button>'; };
   function render() {
-    document.documentElement.dataset.theme = cfg.theme;
+    wear(cfg.theme);
     document.body.classList.toggle('dash', cfg.mode === 'dash');
     $('openRos').hidden = !ros && !sros.list.length;
     $('who').textContent = cfg.name ? cfg.name + ' 선생님' : '시간표 알리미';
@@ -363,7 +389,7 @@
   function place(list) {
     const free = wide(); document.body.classList.toggle('free', free); $('arr').hidden = !free || arr;
     if (!free && arr) arr = false;
-    document.body.classList.toggle('arr', arr); $('arrBar').hidden = !arr;
+    document.body.classList.toggle('arr', arr); $('arrBar').hidden = !arr; $('arrClk').hidden = cfg.clkPos === 'card';
     if (!free) { $('main').style.height = ''; return; }
     const keep = {}; list.forEach(k => { if (cfg.lay[k]) keep[k] = cfg.lay[k]; });
     laid = list; lay = Object.keys(keep).length ? LAY.fill(keep, list, SIZE) : innerWidth >= FULL ? LAY.starter(FIRST, list, SIZE) : LAY.fill({}, list, SIZE);
@@ -384,6 +410,7 @@
   function commit(next) { lay = next; cfg.lay = { ...cfg.lay, ...next }; write('cfg', cfg); draw(next); }
   $('arr').onclick = () => { arr = true; editing = {}; render(); const c = document.querySelector('#main .card'); if (c) c.focus(); };
   $('arrOk').onclick = () => { arr = false; render(); $('arr').focus(); };
+  $('arrClk').onclick = () => { cfg.clkPos = 'card'; write('cfg', cfg); render(); const c = document.querySelector('.k-clock'); if (c) { c.scrollIntoView({ block: 'center' }); c.focus(); } };
   $('arrReset').onclick = () => { cfg.lay = {}; write('cfg', cfg); render(); };
   $('main').addEventListener('pointerdown', e => {
     const c = arr && e.button === 0 && e.target.closest('.card'); if (!c) return;
@@ -603,7 +630,7 @@
   $('use').addEventListener('click', e => { if (e.target === $('use')) closeUse(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeUse(); });
   /* ---------- 프로그램 업데이트 ---------- */
-  const NEWVER = '1.3.1';   // download/ 의 프로그램 버전. 프로그램을 새로 올릴 때 같이 바꿀 것
+  const NEWVER = '1.3.2';   // download/ 의 프로그램 버전. 프로그램을 새로 올릴 때 같이 바꿀 것
   const older = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] < y[i]; return false; };
   let myVer = '', updT = 0;
   // 1.3.0보다 예전 프로그램은 "ver"에 답하지 않으므로 답이 없으면 예전 버전으로 봄
@@ -660,8 +687,8 @@
   /* ---------- 설정 ---------- */
   function openSet() {
     $('tl').innerHTML = st ? TT.teachers(st).map(t => '<option value="' + esc(t) + '">').join('') : '';
-    $('sName').value = cfg.name; $('sErr').textContent = ''; $('skins').innerHTML = Object.entries(SKINS).map(([k, v]) => '<label data-theme="' + k + '"><i></i><input type="radio" name="skin" value="' + k + '"' + (k === cfg.theme ? ' checked' : '') + '>' + v + '</label>').join('');
-    $('sClk').value = cfg.clk; $('sClkPos').value = cfg.clkPos; $('sDate').checked = cfg.date;
+    $('sName').value = cfg.name; $('sErr').textContent = ''; $('skins').innerHTML = [...new Set(Object.values(SKINS).map(s => s.g))].map(g => '<h3>' + g + '</h3>' + Object.entries(SKINS).filter(([, s]) => s.g === g).map(([k, s]) => '<label data-theme="' + k + '"' + (s.a ? ' data-g="c"' : '') + '><i></i><input type="radio" name="skin" value="' + k + '"' + (k === cfg.theme ? ' checked' : '') + '>' + s.n + '</label>').join('')).join('');
+    $('clks').innerHTML = [...new Set(Object.values(CLOCK.LIST).map(c => c.g))].map(g => '<h3>' + g + '</h3>' + Object.entries(CLOCK.LIST).filter(([, c]) => c.g === g).map(([k, c]) => '<label>' + CLOCK.draw(k, new Date(), '', classRing()) + '<input type="radio" name="clk" value="' + k + '"' + (k === cfg.clk ? ' checked' : '') + '>' + c.n + '</label>').join('')).join(''); $('sClkPos').value = cfg.clkPos; $('sDate').checked = cfg.date;
     $('sCls').innerHTML = '<option value="">담임반 없음</option>' + (st ? TT.classes(st).map(c => '<option value="' + esc(c.col) + '">' + esc(c.label) + '</option>').join('') : ''); $('sCls').value = homeCls();
     document.querySelector('[name=mode][value=' + cfg.mode + ']').checked = true;
     const order = [...cfg.w, ...Object.keys(WIDGETS).filter(k => !cfg.w.includes(k))].filter(k => k !== 'today' && WIDGETS[k]);
@@ -670,10 +697,10 @@
   }
   const modeBox = () => { $('wBox').hidden = document.querySelector('[name=mode]:checked').value !== 'dash'; };
   $('openSet').onclick = openSet;
-  const closeSet = () => { $('set').hidden = true; document.documentElement.dataset.theme = cfg.theme; };
+  const closeSet = () => { $('set').hidden = true; wear(cfg.theme); };
   $('sCancel').onclick = closeSet;
   $('set').addEventListener('keydown', e => { if (e.key === 'Escape' && cfg.name) closeSet(); });
-  $('setF').addEventListener('change', e => { modeBox(); if (e.target.name === 'skin') document.documentElement.dataset.theme = e.target.value; preview(); });   // 고르면 바로 미리 보기
+  $('setF').addEventListener('change', e => { modeBox(); if (e.target.name === 'skin') wear(e.target.value); preview(); });   // 고르면 바로 미리 보기
   $('szBox').addEventListener('click', e => { const b = e.target.closest('[data-size]'); if (b) host('size|' + b.dataset.size); });
   $('wList').addEventListener('click', e => {
     const b = e.target.closest('button'), r = b && b.closest('[data-w]'); if (!r) return;
@@ -688,7 +715,7 @@
     if (!TT.teachers(st).includes(n)) { $('sErr').textContent = '시간표에 없는 이름이에요. 목록에서 골라 주세요.'; return; }
     const old = cfg.name && cfg.mode, was = cfg.name, pick = $('sCls').value, cls = pick === TT.homeOf(st, n) || (n !== was && pick === homeCls()) ? null : pick;
     if (n !== cfg.name) { news = []; write('news', news); }
-    cfg = { ...cfg, clk: $('sClk').value, clkPos: $('sClkPos').value, date: $('sDate').checked, cls, name: n, mode: document.querySelector('[name=mode]:checked').value, theme: document.querySelector('[name=skin]:checked').value, w: [...$('wList').children].filter(r => r.querySelector('input').checked).map(r => r.dataset.w) };
+    cfg = { ...cfg, clk: clkNow(), clkPos: $('sClkPos').value, date: $('sDate').checked, cls, name: n, mode: document.querySelector('[name=mode]:checked').value, theme: document.querySelector('[name=skin]:checked').value, w: [...$('wList').children].filter(r => r.querySelector('input').checked).map(r => r.dataset.w) };
     const grow = cfg.mode === 'dash' && old !== 'dash' && !cfg.big; if (grow) cfg.big = true;   // 대시보드를 처음 고르면 화면 가득
     write('cfg', cfg); $('set').hidden = true; host('mode|' + cfg.mode); if (grow) host('size|x'); check(); render();
   };

@@ -1,0 +1,59 @@
+// 시간표 알리미 스킨. 한 줄에 하나씩: n 이름, g 묶음, k 알림 창 모양(flat 평면 · raise 입체 · neon 빛남 · cute 그림), v 색, a 그림
+// 그림은 모두 여기서 직접 그린 것. 저작권이 있는 캐릭터를 넣지 말 것. 색을 고치면 `node test.js`로 글자가 잘 보이는지 확인
+(function (root) {
+  const eyes = (y, d, c) => '<g fill="' + (c || '#3b2b2b') + '"><circle cx="' + (32 - d) + '" cy="' + y + '" r="2.7"/><circle cx="' + (32 + d) + '" cy="' + y + '" r="2.7"/></g><g fill="#fff"><circle cx="' + (33 - d) + '" cy="' + (y - 1) + '" r=".9"/><circle cx="' + (33 + d) + '" cy="' + (y - 1) + '" r=".9"/></g>';
+  const cheek = (y, d, c) => '<g fill="' + (c || '#ff9bab') + '" opacity=".75"><ellipse cx="' + (32 - d) + '" cy="' + y + '" rx="3.6" ry="2.3"/><ellipse cx="' + (32 + d) + '" cy="' + y + '" rx="3.6" ry="2.3"/></g>';
+  const smile = (y, c) => '<path d="M28.5 ' + y + 'q1.7 2.6 3.5 0q1.8 2.6 3.5 0" fill="none" stroke="' + (c || '#3b2b2b') + '" stroke-width="1.6" stroke-linecap="round"/>';
+  const petal = '<path d="M32 31C23 24 23 11 28.500 7L32 10.500 35.500 7C41 11 41 24 32 31z" fill="#ffb7cf" stroke="#f08bae" stroke-width="1.4" stroke-linejoin="round"/>';
+  const ART = {
+    cat: '<path d="M11 31 13 9.500q.4-3 3-1.200L27 16h10L48 8.300q2.600-1.800 3 1.200L53 31z" fill="#f7b267"/><path d="M16.500 21 17 13.500l6 4.600zM47.500 21 47 13.500l-6 4.600z" fill="#ffd3c2"/><ellipse cx="32" cy="37" rx="22" ry="18.500" fill="#f7b267"/><path d="M32 19v7M26 20l1 5M38 20l-1 5" stroke="#d98a3a" stroke-width="2.600" stroke-linecap="round"/><ellipse cx="32" cy="43.500" rx="9" ry="6.500" fill="#fff3e3"/><path d="M30 40h4l-2 2.400z" fill="#e8637a"/>' + eyes(35, 10) + cheek(42, 15) + smile(43.5) + '<path d="M7 38l8 1M7 45l8-1.500M57 38l-8 1M57 45l-8-1.500" stroke="#c9803a" stroke-width="1.300" stroke-linecap="round"/>',
+    bunny: '<g fill="#fff" stroke="#eab6c6" stroke-width="1.600"><ellipse cx="22.500" cy="17" rx="6.500" ry="15" transform="rotate(-8 22.500 17)"/><ellipse cx="41.500" cy="17" rx="6.500" ry="15" transform="rotate(8 41.500 17)"/><ellipse cx="32" cy="42" rx="20" ry="17"/></g><g fill="#ffc9d6"><ellipse cx="22.500" cy="18" rx="3" ry="10" transform="rotate(-8 22.500 18)"/><ellipse cx="41.500" cy="18" rx="3" ry="10" transform="rotate(8 41.500 18)"/></g>' + eyes(40, 8.5) + cheek(46.5, 13) + '<ellipse cx="32" cy="44.500" rx="2" ry="1.500" fill="#f07f98"/>' + smile(46.5),
+    bear: '<g fill="#b98050"><circle cx="15" cy="18" r="8.500"/><circle cx="49" cy="18" r="8.500"/><ellipse cx="32" cy="36" rx="22.500" ry="20.500"/></g><g fill="#e9c49c"><circle cx="15" cy="18" r="4.500"/><circle cx="49" cy="18" r="4.500"/><ellipse cx="32" cy="43" rx="10" ry="8"/></g>' + eyes(33, 9.5) + cheek(40.5, 16) + '<ellipse cx="32" cy="39.500" rx="3" ry="2.200" fill="#4a2f22"/>' + smile(43.5, '#4a2f22'),
+    chick: '<path d="M32 15q-5-4-3-9 3 2 3 5 1-4 5-5 0 6-5 9z" fill="#ffc933"/><g fill="#ffc933"><ellipse cx="10.500" cy="40" rx="5" ry="8" transform="rotate(24 10.500 40)"/><ellipse cx="53.500" cy="40" rx="5" ry="8" transform="rotate(-24 53.500 40)"/></g><ellipse cx="32" cy="36" rx="22" ry="21.500" fill="#ffdd57"/>' + eyes(33, 9.5) + cheek(40, 15, '#ffa06b') + '<path d="M27.500 38.500q4.500-3.500 9 0-4.500 6-9 0z" fill="#ff9233"/><path d="M25 58v3M39 58v3" stroke="#ff9233" stroke-width="3" stroke-linecap="round"/>',
+    berry: '<path d="M32 60C18 54 9 38 11 27c2-9 13-11 21-7 8-4 19-2 21 7 2 11-7 27-21 33z" fill="#f4506a"/><g fill="#ffe08a"><ellipse cx="19" cy="30" rx="1.300" ry="2"/><ellipse cx="45" cy="30" rx="1.300" ry="2"/><ellipse cx="32" cy="28" rx="1.300" ry="2"/><ellipse cx="25" cy="50" rx="1.300" ry="2"/><ellipse cx="39" cy="50" rx="1.300" ry="2"/><ellipse cx="32" cy="55" rx="1.300" ry="2"/></g><path d="M32 22c-5 5-11 4-16 1 3-1 5-3 6-6-3 0-5-1-7-3 7-2 12-1 15 3l1-10h3l0 10c3-4 8-5 15-3-2 2-4 3-7 3 1 3 3 5 6 6-5 3-11 4-16-1z" fill="#57b368"/>' + eyes(38, 8, '#5a1226') + cheek(43, 13, '#ffb3bd') + smile(42, '#5a1226'),
+    sakura: [0, 72, 144, 216, 288].map(d => '<g transform="rotate(' + d + ' 32 33)">' + petal + '</g>').join('') + '<circle cx="32" cy="33" r="5" fill="#ffd76a"/><g fill="#f08bae">' + [0, 72, 144, 216, 288].map(d => '<circle cx="32" cy="24.500" r="1.200" transform="rotate(' + (d + 36) + ' 32 33)"/>').join('') + '</g>',
+    whale: '<path d="M27 14c-1-5-6-6-8-3M27 14c1-5 6-6 8-3M27 14v7" fill="none" stroke="#6cc7ee" stroke-width="2.800" stroke-linecap="round"/><path d="M5 40c0-12 10-19 23-19 14 0 20 9 25 9 2 0 2-4-1-9 4 0 6 2 7 5 1-3 3-4 4-4 1 13-6 20-11 24-5 5-13 9-24 9C14 55 5 50 5 40z" fill="#4a9bdc"/><path d="M6 44c6 5 27 6 38 2-4 6-10 9-17 9-11 0-19-4-21-11z" fill="#e4f4ff"/><circle cx="17" cy="38" r="2.700" fill="#16324f"/><circle cx="17.900" cy="37" r=".9" fill="#fff"/><ellipse cx="12.500" cy="42.500" rx="3" ry="1.900" fill="#ff9bab" opacity=".8"/><path d="M20 43q3 2.500 6 0" fill="none" stroke="#16324f" stroke-width="1.600" stroke-linecap="round"/><path d="M31 42c1 6 6 8 10 7 0-5-4-8-10-7z" fill="#3a86c6"/>',
+    space: '<path d="M10 12l1.500 3.500L15 17l-3.500 1.500L10 22l-1.500-3.500L5 17l3.500-1.500zM54 44l1.200 2.800L58 48l-2.800 1.200L54 52l-1.200-2.800L50 48l2.800-1.200z" fill="#ffe27a"/><circle cx="50" cy="12" r="2" fill="#fff"/><circle cx="12" cy="52" r="1.600" fill="#fff"/><circle cx="32" cy="33" r="17" fill="#a98bf0"/><path d="M17 26c8 3 20 2 28-3M16 38c10 4 24 3 32-1" stroke="#c4adfa" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M16 36C5 43 4 48 12 47c10-1 36-14 43-22 4-5-1-6-9-2" fill="none" stroke="#ffc46b" stroke-width="3.600" stroke-linecap="round"/>' + eyes(31, 6.5, '#2a1a55') + cheek(36, 10.5) + smile(35.5, '#2a1a55'),
+  };
+  const bell = c => '<path d="M32 8c-2.500 0-4 1.800-4 4-8 2-12 9-12 17 0 10-3 13-6 17h44c-3-4-6-7-6-17 0-8-4-15-12-17 0-2.200-1.500-4-4-4z" fill="' + c + '"/><path d="M25 50a7 7 0 0 0 14 0z" fill="' + c + '"/>';
+  const svg = (x, s) => '<svg xmlns="http://www.w3.org/2000/svg" width="' + (s || 64) + '" height="' + (s || 64) + '" viewBox="0 0 64 64">' + x + '</svg>', url = s => 'url("data:image/svg+xml,' + encodeURIComponent(s) + '")';
+  const tile = (a, o) => url('<svg xmlns="http://www.w3.org/2000/svg" width="260" height="260"><g opacity="' + o + '"><g transform="translate(22 26) rotate(-12 24 24) scale(.75)">' + a + '</g><g transform="translate(158 150) rotate(14 20 20) scale(.62)">' + a + '</g><g fill="#fff" stroke="#0002"><circle cx="176" cy="54" r="5"/><circle cx="60" cy="186" r="4"/><circle cx="118" cy="118" r="3"/></g></g></svg>');
+
+  const B = '기본', S = '심플', C = '귀여운 그림';
+  const up = 'inset 0 1px 0 #ffffffb0,0 2px 0 ';
+  const SKINS = {
+    blue: { n: '파랑', g: B }, green: { n: '초록', g: B }, pink: { n: '분홍', g: B }, lavender: { n: '라벤더', g: B }, candy: { n: '캔디', g: B }, paper: { n: '종이', g: B }, board: { n: '칠판', g: B }, night: { n: '어두운 색', g: B }, mono: { n: '흑백 또렷', g: B },
+    soft: { n: '말랑 입체', g: S, k: 'raise', v: { bg: '#e6ebf3', card: '#e6ebf3', ink: '#26324a', sub: '#55617a', line: '#d3dae6', main: '#3a5fb0', soft: '#d9e1ee', chg: '#fbe6c4', chgInk: '#7d4300', r: '18px', bd: '0 solid', sh: '7px 7px 15px #c0c9d8,-7px -7px 15px #ffffff', bsh: '3px 3px 7px #c0c9d8,-3px -3px 7px #ffffff' } },
+    block: { n: '블록 입체', g: S, k: 'raise', v: { bg: '#dff3ee', card: '#ffffff', ink: '#17352f', sub: '#4b665f', line: '#b9ddd3', main: '#0c6d59', soft: '#d9f2eb', r: '16px', bd: '2px solid', sh: '0 6px 0 #a5d3c6', bsh: '0 3px 0 #a5d3c6' } },
+    keycap: { n: '키보드', g: S, k: 'raise', v: { bg: '#d9d5cf', card: '#f6f3ee', ink: '#2e2a26', sub: '#5e564d', line: '#c9c2b8', main: '#b3401f', soft: '#ebe5dc', r: '10px', bd: '1px solid', sh: up + '#aca397,0 5px 9px #00000026', bsh: up + '#b5ac9f' } },
+    neon: { n: '네온 블루', g: S, k: 'neon', v: { bg: '#090c1b', card: '#10142b', ink: '#eaf4ff', sub: '#a6b3d6', line: '#3a3f8f', main: '#35e6ff', soft: '#1b2350', chg: '#4a1b52', chgInk: '#ffc2f4', r: '14px', bd: '1px solid', sh: '0 0 0 1px #35e6ff66,0 0 16px #35e6ff40', bsh: '0 0 8px #35e6ff30' } },
+    neonpink: { n: '네온 핑크', g: S, k: 'neon', v: { bg: '#140818', card: '#1e0d26', ink: '#fff0fa', sub: '#d3abc9', line: '#7a2a78', main: '#ff7ad1', soft: '#3a1545', chg: '#123f4d', chgInk: '#9ff3ff', r: '14px', bd: '1px solid', sh: '0 0 0 1px #ff5fc866,0 0 16px #ff5fc840', bsh: '0 0 8px #ff5fc830' } },
+    glass: { n: '유리', g: S, v: { bg: '#cfe0fb', bgi: 'linear-gradient(135deg,#c3dcff 0%,#e3d5fb 50%,#ffdbe6 100%)', card: '#ffffffb3', pop: '#f8faff', on: '#ffffff', ink: '#22304a', sub: '#4d5a74', line: '#ffffff', main: '#4456b8', soft: '#ffffff99', r: '20px', bd: '1px solid', sh: '0 8px 24px #5a6eb52e' } },
+    sunset: { n: '노을', g: S, v: { bg: '#ffd9c2', bgi: 'linear-gradient(160deg,#ffe2b8 0%,#ffc3b0 45%,#d9b3e6 100%)', card: '#fffaf6', ink: '#43263a', sub: '#765466', line: '#f5d8cd', main: '#b5394f', soft: '#ffe6da', r: '16px', bd: '1px solid', sh: '0 6px 18px #a4405a26' } },
+    mini: { n: '미니멀', g: S, v: { bg: '#ffffff', card: '#ffffff', ink: '#1a1a1a', sub: '#666666', line: '#ececec', main: '#bb3a0b', soft: '#f5f5f4', r: '2px', bd: '0 solid', sh: '0 1px 0 #1a1a1a' } },
+    gold: { n: '남색 금빛', g: S, v: { bg: '#101a30', card: '#18243f', ink: '#f3eedf', sub: '#b6bccd', line: '#4b4a45', main: '#e7c36a', soft: '#26345a', chg: '#5a4414', chgInk: '#ffe6a8', r: '8px', bd: '1px solid', sh: '0 0 0 1px #e7c36a40' } },
+    cat: { n: '고양이', g: C, v: { bg: '#fff1e0', card: '#fffdfa', ink: '#4a3220', sub: '#7a5f49', line: '#f6dcbd', main: '#9a4e0d', soft: '#ffe9cf' } },
+    bunny: { n: '토끼', g: C, v: { bg: '#ffe8ef', card: '#fffdfe', ink: '#4d2a38', sub: '#80596a', line: '#f8d0dd', main: '#b43262', soft: '#ffe3ec' } },
+    bear: { n: '곰돌이', g: C, v: { bg: '#efe2d3', card: '#fffaf4', ink: '#432c1d', sub: '#735947', line: '#e2cdb6', main: '#875029', soft: '#f3e4d3' } },
+    chick: { n: '병아리', g: C, v: { bg: '#fff5c9', card: '#fffef7', ink: '#473a12', sub: '#73642f', line: '#f3e2a0', main: '#946000', soft: '#fff0b8', chg: '#ffe0cf', chgInk: '#94390a' } },
+    berry: { n: '딸기', g: C, v: { bg: '#ffe2e4', card: '#fffcfb', ink: '#4c1f28', sub: '#7f525a', line: '#f9ccd1', main: '#c4263f', soft: '#ffe5e4', chg: '#dff2dc', chgInk: '#24602f' } },
+    sakura: { n: '벚꽃', g: C, v: { bg: '#fdeaf2', bgi2: 'linear-gradient(180deg,#e9f2ff 0%,#fdeaf2 60%)', card: '#ffffff', ink: '#47304a', sub: '#765d78', line: '#f3d6e4', main: '#a8407c', soft: '#fbe6f0' } },
+    whale: { n: '고래', g: C, v: { bg: '#d8effb', bgi2: 'linear-gradient(180deg,#e8f8ff 0%,#c4e4f7 100%)', card: '#fbfeff', ink: '#17344f', sub: '#4a6780', line: '#c2dff0', main: '#1c69a8', soft: '#dcf0fb' } },
+    space: { n: '우주', g: C, o: .3, v: { bg: '#1a1640', bgi2: 'linear-gradient(180deg,#120f30 0%,#2b2160 100%)', card: '#262052', ink: '#f4f0ff', sub: '#beb5e6', line: '#4a4088', main: '#ffd37a', soft: '#372e70', chg: '#5a2a5e', chgInk: '#ffd0ee' } },
+  };
+  // 그림 스킨은 아이콘 모양을 정한 뒤 엶 (true로 바꾸면 설정에 나옴)
+  const PICTURES = false;
+  if (!PICTURES) Object.keys(SKINS).forEach(k => { if (SKINS[k].g === C) delete SKINS[k]; });
+  // 비어 있는 값 채우기: 그림 스킨은 둥근 카드와 무늬 바탕
+  Object.entries(SKINS).forEach(([id, s]) => {
+    s.k = s.k || (s.g === C ? 'cute' : 'flat'); if (s.g !== C) return;
+    s.a = ART[id]; const t = tile(s.a, s.o || .22);
+    s.v = { r: '20px', bd: '2px solid', sh: '0 4px 0 ' + s.v.line, art: url(svg(s.a)), ...s.v, bgi: t + (s.v.bgi2 ? ',' + s.v.bgi2 : '') }; delete s.v.bgi2;
+  });
+  const css = () => Object.entries(SKINS).filter(([, s]) => s.v).map(([id, s]) => '[data-theme=' + id + ']{' + Object.entries(s.v).map(([k, v]) => '--' + k + ':' + v).join(';') + '}').join('\n');
+  // 알림 창에 넣을 그림 (그림 스킨이 아니면 종 모양)
+  const icon = (id, color) => svg((SKINS[id] || {}).a || bell(color), 128);
+  root.SKIN = { SKINS, css, icon };
+  if (typeof document !== 'undefined') { const e = document.createElement('style'); e.textContent = css(); document.head.append(e); }
+  if (typeof module !== 'undefined') module.exports = root.SKIN;
+})(typeof window !== 'undefined' ? window : globalThis);
