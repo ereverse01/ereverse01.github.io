@@ -4,10 +4,12 @@
 // POST {a:'setpw',pw}      → 담당자 암호가 없을 때만 처음 정하기
 // POST {a:'check',pw}      → 담당자 암호 확인
 // POST {a:'save',pw,set}   → set의 키들(data) 저장 (담당자만)
+// POST {a:'roster',pw}     → 담임·부담임 명단 (담당자만)
 // POST {a:'chpw',pw,newPw} → 암호 바꾸기
 // POST {a:'chg',pw,ops,add,remove} → 수업 교체를 서버에 있는 최신 내역 위에 합치기 (다른 창·기기에서 한 교체를 덮어쓰지 않음)
 //   ops: [{d,k,v}] (v=null 이면 원래대로), add: 교체 내역 1건, remove: 지울 내역의 id
 var KEYS = ['data', 'g12', 'cal', 'chg', 'bell'];
+var ADMIN_KEYS = ['roster']; // 담임·부담임 명단: load로는 내주지 않고 담당자에게만
 var CHUNK = 2500; // 속성 하나당 9KB 제한 → 한글 3바이트 고려해 2500자씩 나눠 저장
 
 function props() { return PropertiesService.getScriptProperties(); }
@@ -65,6 +67,7 @@ function doPost(e) {
   }
   if (!pw || hash(b.pw || '') !== pw) return json({ ok: false, msg: '담당자 암호가 틀려요.' });
   if (b.a === 'check') return json({ ok: true });
+  if (b.a === 'roster') return json({ ok: true, roster: readKey('roster') });
   if (b.a === 'chpw') {
     if (!b.newPw || String(b.newPw).length < 4) return json({ ok: false, msg: '암호는 4자 이상으로 해 주세요.' });
     p.setProperty('pw', hash(b.newPw));
@@ -93,7 +96,7 @@ function doPost(e) {
     var lock = LockService.getScriptLock();
     lock.waitLock(20000);
     try {
-      Object.keys(b.set || {}).forEach(function (k) { if (KEYS.indexOf(k) >= 0) writeKey(k, b.set[k]); });
+      Object.keys(b.set || {}).forEach(function (k) { if (KEYS.concat(ADMIN_KEYS).indexOf(k) >= 0) writeKey(k, b.set[k]); });
       var now = new Date().toISOString();
       p.setProperty('updated', now);
       return json({ ok: true, updated: now });

@@ -6,6 +6,7 @@
 <title>개인시간표</title>
 <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
 <script src="parser.js"></script>
+<script src="upload.js"></script>
 <style>
   :root {
     --bg: #f5f6f8; --card: #fff; --ink: #1d2330; --muted: #6b7280; --line: #dde1e7;
@@ -113,7 +114,7 @@
   .full td.dup { background: #ffb4b4; }
   .full td.vac { background: #dcc8ff; }
   .full td.vac .t { color: #5b21b6; font-weight: 600; }
-  .full td.bo { background: #c8efe3; }
+  .full td.bo { background: #b5ecdf; }
   .combo-day { margin: 14px 0 6px; font-weight: 700; font-size: 15px; }
   .combo { display: flex; gap: 10px; align-items: center; justify-content: space-between; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; margin: 6px 0; font-size: 14px; }
   .combo .arrow { color: var(--muted); }
@@ -126,7 +127,11 @@
   table.bo-list { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 8px; }
   .bo-list td, .bo-list th { border-bottom: 1px solid var(--line); padding: 6px; text-align: left; }
   .tools { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
-  .cell.chg { box-shadow: inset 0 0 0 2px #f59e0b; }
+  .cell.chg { background: #ffe1b8; color: #8a3f00; box-shadow: inset 0 0 0 2px #f59e0b; }   /* 교체 = 주황 */
+  .cell.bo { background: #b5ecdf; color: #0b5a50; box-shadow: inset 0 0 0 2px #0d9488; }    /* 보강 = 청록 */
+  .cell small.m-chg, .cell small.m-bo { border-radius: 5px; margin: 2px 2px 0; padding: 1px 3px; opacity: 1; font-weight: 700; }
+  .cell small.m-chg { background: #ffe1b8; color: #8a3f00; }
+  .cell small.m-bo { background: #b5ecdf; color: #0b5a50; }
   .cell.dup { box-shadow: inset 0 0 0 2px #dc2626; }
   .cell.sel { background: #2f6fde; color: #fff; }
 
@@ -213,16 +218,37 @@
   <details class="card no-print" id="loader" hidden>
     <summary><b>📂 시간표 파일 올리기</b> <span class="meta" id="fileShort"></span></summary>
     <div class="drop" id="drop">
-      <p><b>엑셀 파일</b>을 여기에 끌어다 놓거나</p>
+      <p><b>파일</b>을 여기에 끌어다 놓거나</p>
       <button class="primary" id="pickBtn">📂 파일 선택</button>
-      <p style="font-size:13px;margin-top:12px">두 종류 모두 여기서 올려요. 어떤 파일인지 앱이 알아서 구분해요.<br>
+      <p style="font-size:13px;margin-top:12px">모두 여기서 올려요. 어떤 파일인지 앱이 알아서 구분해요.<br>
         ① <b>3학년 날짜별 시간표</b> (예: 10.12 이후 3학년 시간표) — 3학년은 이 파일로 적용<br>
-        ② <b>요일별 전체시간표</b> (1·2·3학년이 다 들어간 파일) — 여기서 <b>1·2학년만</b> 뽑아 써요</p>
+        ② <b>요일별 전체시간표</b> (1·2·3학년이 다 들어간 파일) — 여기서 <b>1·2학년만</b> 뽑아 써요<br>
+        ③ <b>담임·부담임 명단</b> (엑셀) — 아래 ‘담임·부담임 배정하는 날’에 쓰여요<br>
+        ④ <b>일과시간표·단축시간표</b> (PDF·한글·엑셀) — 올린 뒤 적용할 기간을 정해요</p>
     </div>
     <div class="files" id="fileState"></div>
     <p id="adminStatus" style="margin:12px 2px 0;font-size:14px"></p>
 
   </details>
+
+  <section class="card no-print" id="bellCard" hidden>
+    <h3 style="margin:0 0 4px;font-size:16px">🔔 교시 시각 (시간표 알리미)</h3>
+    <p style="margin:0;font-size:13px;color:var(--muted)">선생님들 알리미의 시작 시각과 ‘수업까지 남은 시간’에 쓰여요. 위에서 일과시간표 파일을 올리거나, 아래 표에서 직접 고쳐도 돼요. 단축 수업처럼 다른 때는 기간을 정해 따로 넣으세요. 저장하면 5분쯤 안에 모든 알리미에 반영돼요.</p>
+    <div id="bellUp" hidden></div>
+    <div style="overflow-x:auto"><table class="cal" id="bellTable"></table></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center;font-size:13px">
+      <label>쉬는 시간 <input type="number" id="bellBreak" value="10" min="0" max="60" style="width:60px">분</label>
+      <label>점심 <input type="number" id="bellLunch" value="50" min="0" max="120" style="width:60px">분</label>
+      <label>점심은 <input type="number" id="bellLunchAt" value="4" min="1" max="7" style="width:50px">교시 뒤</label>
+      <span style="color:var(--muted)">→ 줄마다 있는 [채우기]를 누르면 1교시 시작과 수업 길이로 나머지를 계산해요.</span>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center">
+      <input type="date" id="bellDate" style="width:auto" aria-label="따로 정할 첫날"> ~ <input type="date" id="bellDateTo" style="width:auto" aria-label="따로 정할 마지막 날 (하루면 비워 두기)">
+      <button id="bellAdd">+ 기간 추가</button>
+      <button class="primary" id="bellSave">💾 교시 시각 저장</button>
+      <span id="bellStatus" role="status" style="font-size:13px;color:var(--muted)"></span>
+    </div>
+  </section>
 
   <div class="tabs no-print" id="tabs" hidden>
     <button data-v="me" class="on">👤 개인시간표</button>
@@ -272,24 +298,6 @@
     </div>
   </section>
 
-  <section class="card no-print" id="bellCard" hidden>
-    <h3 style="margin:0 0 4px;font-size:16px">🔔 교시 시각 (시간표 알리미)</h3>
-    <p style="margin:0;font-size:13px;color:var(--muted)">선생님들 알리미의 시작 시각과 ‘수업까지 남은 시간’에 쓰여요. 단축 수업처럼 다른 날은 날짜를 추가해 따로 정하세요. 저장하면 5분쯤 안에 모든 알리미에 반영돼요.</p>
-    <div style="overflow-x:auto"><table class="cal" id="bellTable"></table></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center;font-size:13px">
-      <label>쉬는 시간 <input type="number" id="bellBreak" value="10" min="0" max="60" style="width:60px">분</label>
-      <label>점심 <input type="number" id="bellLunch" value="50" min="0" max="120" style="width:60px">분</label>
-      <label>점심은 <input type="number" id="bellLunchAt" value="4" min="1" max="7" style="width:50px">교시 뒤</label>
-      <span style="color:var(--muted)">→ 줄마다 있는 [채우기]를 누르면 1교시 시작과 수업 길이로 나머지를 계산해요.</span>
-    </div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center">
-      <input type="date" id="bellDate" style="width:auto" aria-label="따로 정할 날짜">
-      <button id="bellAdd">+ 날짜 추가</button>
-      <button class="primary" id="bellSave">💾 교시 시각 저장</button>
-      <span id="bellStatus" role="status" style="font-size:13px;color:var(--muted)"></span>
-    </div>
-  </section>
-
   <section class="card no-print" id="homeCard" hidden>
     <h3 style="margin:0 0 4px;font-size:16px">🏫 담임·부담임 배정하는 날</h3>
     <p style="margin:0;font-size:13px;color:var(--muted)">그날 수업을 모두 빼고, 적은 교시에 각 반 담임·부담임 선생님을 넣어요. 적지 않은 교시는 없어져요. 전체시간표 아래 교체 내역에서 한 번에 되돌릴 수 있어요.</p>
@@ -297,7 +305,7 @@
       <label>날짜 <input type="date" id="homeDate" style="width:auto"></label>
       <label>담임 교시 <input type="text" id="homeP1" value="1,4" style="width:80px"></label>
       <label>부담임 교시 <input type="text" id="homeP2" value="2,3" style="width:80px"></label>
-      <label>명단 파일 (학반·담임·부담임 엑셀) <input type="file" id="homeFile" accept=".xlsx,.xlsm"></label>
+      <span id="homeRoster" style="color:var(--muted)"></span>
       <button class="primary" id="homeApply">배정하기</button>
     </div>
     <p id="homeStatus" style="margin:8px 0 0;font-size:13px;color:var(--muted)"></p>
@@ -307,7 +315,7 @@
     <span id="footNote"></span>
     <button id="adminBtn">🔐 담당자</button>
   </footer>
-  <input type="file" id="file" accept=".xlsx,.xlsm" hidden>
+  <input type="file" id="file" accept=".xlsx,.xlsm,.xls,.pdf,.hwp,.hwpx" hidden>
 </div>
 <div class="modal no-print" id="modal" hidden><div class="mbox" id="swapBox"></div></div>
 <div class="modal no-print" id="pwModal" hidden style="z-index:70"><form class="mbox" id="pwForm" style="max-width:360px">
@@ -426,6 +434,15 @@
   // 교시 시각 {base: {times: ['08:20', …], len: 50}, days: {날짜: {times, len, label}}} — 시간표 알리미도 읽음
   const TIMES = ['08:20', '09:20', '10:20', '11:20', '13:00', '14:00', '15:00', '16:00'];
   let BELL = null, bellEdit = null;
+  // 담임·부담임 명단 {map: {'1-1': [담임, 부담임]}, fileName}: 담당자 암호가 있어야 서버가 내준다
+  let ROSTER = null, rosterAsked = false;
+  async function loadRoster() {
+    rosterAsked = true;
+    try {
+      const r = await api({ a: 'roster', pw: adminPw });
+      if (r.ok && adminPw && !ROSTER) { ROSTER = r.roster ? await unpack(r.roster) : null; showAdmin(); }
+    } catch (e) { rosterAsked = false; }
+  }
   const bellOf = d => (BELL && ((d && BELL.days && BELL.days[d]) || BELL.base)) || { times: TIMES, len: 50 };
   let server = { hasPw: true, updated: '' };
   let adminPw = null;
@@ -443,12 +460,17 @@
   function showAdmin() {
     $('loader').hidden = $('calCard').hidden = $('bellCard').hidden = $('homeCard').hidden = !adminPw;
     renderBell();
+    if (!adminPw) { ROSTER = null; rosterAsked = false; $('bellUp').hidden = true; } else if (!rosterAsked) loadRoster();
+    const rosterText = ROSTER ? Object.keys(ROSTER.map).length + '개 반 · ' + ROSTER.fileName : '';
+    $('homeRoster').textContent = ROSTER ? '명단: ' + rosterText : '명단: 아직 없음 (위 ‘시간표 파일 올리기’에서 올려 주세요)';
     document.body.classList.toggle('admin', !!adminPw);
     $('fileShort').textContent = '· ' + [D ? '3학년 ✔' : '3학년 없음', W ? '1·2학년 ✔' : '1·2학년 없음'].join(' · ') + (server.updated ? ' · 마지막 저장 ' + fmtTime(server.updated) : '') + ' (눌러서 펼치기)';
     $('adminBtn').textContent = adminPw ? '🔓 담당자 모드 끝내기' : '🔐 담당자';
     $('fileState').innerHTML =
       '<div><b>① 3학년 날짜별 시간표</b>' + (D ? esc(D.fileName || D.title) + '<br>' + md(D.from) + ' ~ ' + md(D.to) + ' · 선생님 ' + D.teachers.length + '명' : '아직 없음') + '</div>'
-      + '<div><b>② 1·2학년 (요일별 전체시간표)</b>' + (W ? esc(W.fileName || W.title) + '<br>' + W.cols.length + '칸 · 선생님 ' + W.teachers.length + '명' : '아직 없음') + '</div>';
+      + '<div><b>② 1·2학년 (요일별 전체시간표)</b>' + (W ? esc(W.fileName || W.title) + '<br>' + W.cols.length + '칸 · 선생님 ' + W.teachers.length + '명' : '아직 없음') + '</div>'
+      + '<div><b>③ 담임·부담임 명단</b>' + esc(rosterText || '아직 없음') + '</div>'
+      + '<div><b>④ 일과·단축시간표</b>' + (BELL ? '평소 ' + esc(BELL.base.times[0] || '') + ' 시작 · ' + esc(BELL.base.len) + '분 수업' + (bellGroups(BELL.days).length ? '<br>따로 정한 기간 ' + bellGroups(BELL.days).length + '개' : '') : '아직 없음 (기본 시각 사용)') + '</div>';
     if (!$('adminStatus').dataset.keep)
       $('adminStatus').textContent = server.updated ? '마지막으로 저장한 때: ' + fmtTime(server.updated) : '';
   }
@@ -515,14 +537,33 @@
     st.dataset.keep = 1;
     st.textContent = '파일 읽는 중…';
     try {
-      const buf = await file.arrayBuffer();
+      const buf = await file.arrayBuffer(), X = window.XLSX, xl = /\.xls[xm]?$/i.test(file.name);
+      if (!xl && !/\.(pdf|hwpx?)$/i.test(file.name)) throw new Error('엑셀·PDF·한글 파일만 올릴 수 있어요.');
       let kind, data;
+      const ros = xl && TTUpload.readRoster(X, buf);
+      if (ros) {
+        await save({ roster: { map: ros.roster, fileName: file.name } });
+        ROSTER = { map: ros.roster, fileName: file.name };
+        showAdmin();
+        const miss = classList().filter(c => !(ros.roster[c.label] || [])[0]).map(c => c.label), noSub = Object.keys(ros.roster).filter(k => !ros.roster[k][1]);
+        st.textContent = '✅ 담임·부담임 명단을 올렸어요. (‘' + ros.sheet + '’ 시트 · ' + Object.keys(ros.roster).length + '개 반)'
+          + (miss.length ? ' ⚠️ 명단에 없는 반: ' + miss.join(', ') : '') + (noSub.length ? ' ⚠️ 부담임이 비어 있는 반: ' + noSub.join(', ') : '');
+        return;
+      }
+      const bellFile = async () => {
+        const bs = await TTUpload.readBells(X, buf, file.name, today);
+        if (!bs.length) throw new Error('이 파일에서 ‘08:20 ~ 09:10’ 같은 교시 시각을 찾지 못했어요. 그림으로 된 PDF라면 아래 교시 시각 표에 직접 적어 주세요.');
+        openBellUp(bs, 0, file.name);
+        st.textContent = '일과시간표를 읽었어요. 바로 아래 ‘교시 시각’에서 적용할 기간을 정하고 저장해 주세요.';
+      };
+      if (!xl) return await bellFile();
       try {
         data = TTParser.parse(buf);
         if (data.dates.length && data.teachers.length) kind = 'data';
       } catch (e) {}
       if (!kind) {
-        data = TTParser.parseWeekly(buf, { grades: [1, 2] });
+        try { data = TTParser.parseWeekly(buf, { grades: [1, 2] }); }
+        catch (e) { try { return await bellFile(); } catch (e2) { throw e; } }
         kind = 'g12';
         data.slot3 = slot3Of(buf);
       }
@@ -575,15 +616,27 @@
   }
 
   // ---------- 교시 시각 ----------
+  const nextSchool = d => { let x = addDays(parseIso(d), 1); while (x.getDay() % 6 === 0) x = addDays(x, 1); return iso(x); };
+  // 시각이 같은 날이 이어지면 한 묶음: [[날짜, …], …]
+  function bellGroups(days) {
+    const out = [];
+    Object.keys(days || {}).sort().forEach(d => {
+      const g = out[out.length - 1], l = g && g[g.length - 1];
+      if (l && nextSchool(l) === d && ['times', 'len', 'label'].every(k => JSON.stringify(days[l][k]) === JSON.stringify(days[d][k]))) g.push(d); else out.push([d]);
+    });
+    return out;
+  }
+  const weekdays = (a, b) => { const out = []; for (let x = parseIso(a); iso(x) <= b && out.length < 400; x = addDays(x, 1)) if (x.getDay() % 6) out.push(iso(x)); return out; };
   function renderBell(force) {
     if (!adminPw) { bellEdit = null; return; }
     if (bellEdit && !force) return;   // 고치는 중이면 다른 곳의 변경으로 지우지 않음
     if (!bellEdit) bellEdit = JSON.parse(JSON.stringify({ base: bellOf(), days: (BELL && BELL.days) || {} }));
-    const row = (k, v) => '<tr data-b="' + k + '"><td>' + (k ? '<b>' + md(k) + ' (' + dowOf(k) + ')</b><br><input type="text" data-l placeholder="이름 (예: 단축수업)" value="' + esc(v.label || '') + '" style="width:130px">' : '<b>평소</b>') + '</td>'
+    const when = g => md(g[0]) + ' (' + dowOf(g[0]) + ')' + (g.length > 1 ? ' ~ ' + md(g[g.length - 1]) + ' (' + dowOf(g[g.length - 1]) + ')' : '');
+    const row = (k, v, g) => '<tr data-b="' + k + '" data-ds="' + (g || []).join(',') + '"><td>' + (k ? '<b style="white-space:nowrap">' + when(g) + '</b><br><input type="text" data-l placeholder="이름 (예: 단축수업)" value="' + esc(v.label || '') + '" style="width:130px">' : '<b>평소</b>') + '</td>'
       + '<td><input type="number" data-n min="10" max="100" value="' + esc(v.len) + '" style="width:58px" aria-label="수업 길이(분)"></td><td><button data-fill style="white-space:nowrap">채우기</button></td>'
       + Array.from({ length: 8 }, (_, i) => '<td><input type="text" inputmode="numeric" maxlength="5" placeholder="–" data-t="' + i + '" value="' + esc(v.times[i] || '') + '" aria-label="' + (i + 1) + '교시 시작 시각" style="width:58px;padding:5px 4px;text-align:center"></td>').join('')
       + '<td>' + (k ? '<button data-x aria-label="' + md(k) + ' 지우기">×</button>' : '') + '</td></tr>';
-    $('bellTable').innerHTML = '<tr><th>날짜</th><th>수업(분)</th><th></th>' + [1, 2, 3, 4, 5, 6, 7, 8].map(p => '<th>' + p + '교시</th>').join('') + '<th></th></tr>' + row('', bellEdit.base) + Object.keys(bellEdit.days).sort().map(d => row(d, bellEdit.days[d])).join('');
+    $('bellTable').innerHTML = '<tr><th>날짜</th><th>수업(분)</th><th></th>' + [1, 2, 3, 4, 5, 6, 7, 8].map(p => '<th>' + p + '교시</th>').join('') + '<th></th></tr>' + row('', bellEdit.base) + bellGroups(bellEdit.days).map(g => row(g[0], bellEdit.days[g[0]], g)).join('');
   }
   const bellMin = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
   function readBell() {   // 화면 → bellEdit
@@ -592,7 +645,7 @@
       while (times.length && !times[times.length - 1]) times.pop();
       const v = { times, len: +tr.querySelector('[data-n]').value }, l = tr.querySelector('[data-l]');
       if (l && l.value.trim()) v.label = l.value.trim().slice(0, 20);
-      if (k) bellEdit.days[k] = v; else bellEdit.base = v;
+      if (k) tr.dataset.ds.split(',').forEach(d => { bellEdit.days[d] = { ...v, times: [...times] }; }); else bellEdit.base = v;
     });
   }
   function bellError(v, name) {
@@ -606,7 +659,7 @@
   $('bellTable').addEventListener('input', () => bellSay('아직 저장하지 않았어요.'));
   $('bellTable').addEventListener('click', e => {
     const tr = e.target.closest('tr[data-b]'); if (!tr) return;
-    if (e.target.closest('[data-x]')) { readBell(); delete bellEdit.days[tr.dataset.b]; renderBell(true); bellSay('아직 저장하지 않았어요.'); }
+    if (e.target.closest('[data-x]')) { readBell(); tr.dataset.ds.split(',').forEach(d => { delete bellEdit.days[d]; }); renderBell(true); bellSay('아직 저장하지 않았어요.'); }
     if (e.target.closest('[data-fill]')) {
       const t = [...tr.querySelectorAll('[data-t]')], len = +tr.querySelector('[data-n]').value;
       readBell(); const first = (tr.dataset.b ? bellEdit.days[tr.dataset.b] : bellEdit.base).times[0] || '';
@@ -617,21 +670,66 @@
     }
   });
   $('bellAdd').onclick = () => {
-    const d = $('bellDate').value; if (!d) return bellSay('날짜를 먼저 골라 주세요.');
-    readBell(); if (!bellEdit.days[d]) bellEdit.days[d] = { times: [...bellEdit.base.times], len: bellEdit.base.len, label: '단축수업' };
+    const d = $('bellDate').value, to = $('bellDateTo').value || d; if (!d) return bellSay('날짜를 먼저 골라 주세요.');
+    const ds = weekdays(d, to); if (!ds.length) return bellSay(to < d ? '마지막 날이 첫날보다 빨라요.' : '고른 기간에 평일이 없어요.');
+    readBell(); ds.forEach(d => { if (!bellEdit.days[d]) bellEdit.days[d] = { times: [...bellEdit.base.times], len: bellEdit.base.len, label: '단축수업' }; });
     renderBell(true); bellSay('시각을 고친 뒤 저장해 주세요.');
   };
-  $('bellSave').onclick = async () => {
+  // 올린 일과시간표: 읽은 시각을 보여 주고 어디에 적용할지 고른다
+  function openBellUp(bs, at, fileName) {
+    const b = bs[at], box = $('bellUp'), v = { times: b.times, len: b.len };
+    const mixed = new Set(b.lens).size > 1;
+    box.innerHTML = '<div style="border:2px solid var(--accent);border-radius:12px;padding:12px 14px;margin:12px 0;font-size:14px"><b>📄 ' + esc(fileName) + '</b>'
+      + (bs.length > 1 ? '<p style="margin:6px 0">표가 ' + bs.length + '개 있어요. 하나씩 골라 저장해 주세요. <select id="bellWhich" style="width:auto;max-width:100%;font-size:14px;padding:6px 8px">' + bs.map((x, i) => '<option value="' + i + '"' + (i === at ? ' selected' : '') + '>' + (x.done ? '✅ ' : '') + esc(x.title) + '</option>').join('') + '</select></p>' : '')
+      + '<p style="margin:6px 0">' + b.times.map((t, i) => '<span style="white-space:nowrap"><b>' + (i + 1) + '교시</b> ' + t + ' (' + b.lens[i] + '분)</span>').join(' · ') + '</p>'
+      + (mixed ? '<p style="margin:6px 0;color:var(--warn)">교시마다 수업 길이가 달라요. 시작 시각은 그대로 쓰고, 수업 길이는 짧은 쪽(' + b.len + '분)으로 저장돼요.</p>' : '')
+      + '<div style="display:flex;gap:8px 14px;flex-wrap:wrap;align-items:center">'
+      + '<label><input type="radio" name="bellTo" value="days"' + (b.short || b.from ? ' checked' : '') + '> 기간 정하기</label>'
+      + '<span id="bellRange"><input type="date" id="bellFrom" value="' + b.from + '" style="width:auto" aria-label="첫날"> ~ <input type="date" id="bellUntil" value="' + b.to + '" style="width:auto" aria-label="마지막 날"> <input type="text" id="bellLabel" maxlength="20" value="' + esc(b.label) + '" style="width:130px" aria-label="이름"></span>'
+      + '<label><input type="radio" name="bellTo" value="base"' + (b.short || b.from ? '' : ' checked') + '> 평소 시각으로</label></div>'
+      + '<label style="display:block;margin-top:8px"><input type="checkbox" id="bellOver"' + (b.short ? ' checked' : '') + '> 기간 안에 이미 따로 정해 둔 날이 있으면 이 시각으로 바꾸기</label>'
+      + '<div style="display:flex;gap:8px;margin-top:10px;align-items:center;flex-wrap:wrap"><button class="primary" id="bellPut">💾 적용하고 저장</button><button id="bellDrop">취소</button><span id="bellUpSay" role="status" style="color:var(--warn)"></span></div></div>';
+    box.hidden = false;
+    const isBase = () => box.querySelector('[name=bellTo]:checked').value === 'base';
+    const sync = () => { $('bellRange').hidden = isBase(); $('bellOver').parentNode.hidden = isBase(); };
+    box.querySelectorAll('[name=bellTo]').forEach(x => { x.onchange = sync; }); sync();
+    if (bs.length > 1) $('bellWhich').onchange = e => openBellUp(bs, +e.target.value, fileName);
+    $('bellDrop').onclick = () => { box.hidden = true; };
+    $('bellPut').onclick = async () => {
+      const say = t => { $('bellUpSay').textContent = t; };
+      const from = $('bellFrom').value, to = $('bellUntil').value || from;
+      if (!isBase() && !from) return say('적용할 첫날을 골라 주세요.');
+      const ds = isBase() ? [] : weekdays(from, to);
+      if (!isBase() && !ds.length) return say(to < from ? '마지막 날이 첫날보다 빨라요.' : '고른 기간에 평일이 없어요.');
+      if (!isBase() && to < today) return say('이미 지난 기간이에요. 날짜를 확인해 주세요.');
+      readBell();
+      const before = JSON.stringify(bellEdit), kept = ds.filter(d => bellEdit.days[d] && !$('bellOver').checked);
+      if (isBase()) bellEdit.base = { ...v, times: [...v.times] };
+      ds.filter(d => !kept.includes(d)).forEach(d => { bellEdit.days[d] = { ...v, times: [...v.times], label: $('bellLabel').value.trim() || b.label }; });
+      renderBell(true);
+      $('bellPut').disabled = true;
+      if (await saveBell()) {
+        b.done = true;
+        const rest = bs.findIndex(x => !x.done);
+        if (rest < 0) box.hidden = true; else openBellUp(bs, rest, fileName);
+        $('adminStatus').textContent = '✅ ' + (isBase() ? '평소 교시 시각으로' : md(ds[0]) + '~' + md(ds[ds.length - 1]) + ' 교시 시각으로') + ' 저장했어요.' + (kept.length ? ' (이미 따로 정해 둔 ' + kept.length + '일은 그대로 두었어요)' : '');
+      } else { bellEdit = JSON.parse(before); renderBell(true); $('bellPut').disabled = false; say($('bellStatus').textContent); }
+    };
+    $('bellCard').scrollIntoView({ block: 'start' });
+  }
+  $('bellSave').onclick = () => saveBell();
+  async function saveBell() {
     readBell(); renderBell(true);
     const err = bellError(bellEdit.base, '평소') || Object.keys(bellEdit.days).sort().map(d => bellError(bellEdit.days[d], md(d))).find(Boolean);
-    if (err) return bellSay('⚠ ' + err);
+    if (err) { bellSay('⚠ ' + err); return false; }
     const old = iso(addDays(parseIso(today), -30)); Object.keys(bellEdit.days).forEach(d => { if (d < old) delete bellEdit.days[d]; });   // 한 달 지난 날은 정리
     $('bellSave').disabled = true; bellSay('저장하는 중…');
-    const before = BELL;
-    try { BELL = JSON.parse(JSON.stringify(bellEdit)); await save({ bell: BELL }); bellEdit = null; renderBell(); bellSay('저장했어요. 알리미에는 5분쯤 안에 반영돼요.'); }
+    const before = BELL; let ok = false;
+    try { BELL = JSON.parse(JSON.stringify(bellEdit)); await save({ bell: BELL }); bellEdit = null; showAdmin(); ok = true; bellSay('저장했어요. 알리미에는 5분쯤 안에 반영돼요.'); }
     catch (e) { BELL = before; bellSay('⚠ 저장하지 못했어요. ' + e.message); }
     $('bellSave').disabled = false;
-  };
+    return ok;
+  }
 
   async function init() {
     const s = store.get(KEY);
@@ -845,7 +943,7 @@
             const small = [c.g < 3 ? c.s : c.s ? '3학년 ' + c.s : ''];
             if (c.changed) small.push(c.bo ? '보강' : '교체');
             if (c.dup) small.push('⚠ 겹침');
-            ls.push({ k: k + (c.changed ? ' chg' : '') + (c.dup ? ' dup' : '') + (sel === d + '|' + c.p + '|' + c.col ? ' sel' : ''), big: study ? '도서관 자습감독' : colLabel(c.col), small: small.filter(Boolean).join(' · '), key: d + '|' + c.p + '|' + c.col });
+            ls.push({ k: k + (c.changed ? c.bo ? ' bo' : ' chg' : '') + (c.dup ? ' dup' : '') + (sel === d + '|' + c.p + '|' + c.col ? ' sel' : ''), big: study ? '도서관 자습감독' : colLabel(c.col), small: small.filter(Boolean).join(' · '), key: d + '|' + c.p + '|' + c.col });
           });
           // 원래 내 수업이었는데 교체로 빠진 칸
           Object.values(dcs[d].cells).filter(c => c.p === p && c.changed && c.base && names(c.base.t).includes(name) && !names(c.t).includes(name))
@@ -897,6 +995,7 @@
       + '<span class="actions no-print"><button id="printBtn">🖨️ 인쇄</button></span></div>'
       + (weeks.length ? html : '<p class="msg">선택한 기간에 평일이 없어요.</p>')
       + '<div class="legend">'
+      + '<span><i style="background:#ffe1b8;border:2px solid #f59e0b"></i>교체</span><span><i style="background:#b5ecdf;border:2px solid #0d9488"></i>보강</span>'
       + (W ? '<span><i style="background:var(--g12)"></i>1·2학년 수업 (반 · 과목)</span>' : '')
       + '<span><i style="background:var(--lesson)"></i>3학년 수업</span>'
       + '<span><i style="background:var(--study)"></i>도서관 자습감독</span>'
@@ -928,8 +1027,8 @@
   // 한 칸 내용: {html, n(수업 1 또는 0)}
   function classCell(d, p, col, dc) {
     const c = dc.cells[p + '|' + col];
-    const box = (k, big, small, key) => '<div class="cell ' + k + '"' + (key ? ' data-ck="' + esc(key) + '"' : '') + '>' + esc(big) + small.filter(Boolean).map(x => '<small>' + esc(x) + '</small>').join('') + '</div>';
-    const marks = x => (x.changed ? ' chg' : '') + (x.dup ? ' dup' : '');
+    const box = (k, big, small, key) => '<div class="cell ' + k + '"' + (key ? ' data-ck="' + esc(key) + '"' : '') + '>' + esc(big) + small.filter(Boolean).map(x => '<small' + (x.k ? ' class="' + x.k + '"' : '') + '>' + esc(x.x || x) + '</small>').join('') + '</div>';
+    const marks = x => (x.changed ? x.bo ? ' bo' : ' chg' : '') + (x.dup ? ' dup' : '');
     const word = x => x.changed ? (x.bo ? '보강' : '교체') : '';
     if (col.startsWith('a:')) {
       if (!c || (!c.s && !c.t && !c.changed)) return { html: '', n: 0 };
@@ -943,7 +1042,7 @@
     const home = c && c.t ? c : null;
     if (el.length && (k ? k !== 'C' : !home)) {
       const all = (home ? [home] : []).concat(el);
-      return { html: box('l' + (all.some(x => x.changed) ? ' chg' : ''), '선택과목' + (k && k !== 'C' ? ' ' + k : ''), all.map(x => colLabel(x.col) + ' ' + x.t + (word(x) ? ' (' + word(x) + ')' : ''))), n: 1 };
+      return { html: box('l', '선택과목' + (k && k !== 'C' ? ' ' + k : ''), all.map(x => ({ x: colLabel(x.col) + ' ' + x.t + (word(x) ? ' (' + word(x) + ')' : ''), k: x.changed ? x.bo ? 'm-bo' : 'm-chg' : '' }))), n: 1 };
     }
     if (home) return { html: box('l' + marks(home), home.t, [home.s, word(home)], d + '|' + p + '|' + col), n: 1 };
     if (c && c.vacated) return { html: box('del', c.base.t, ['빈 수업'], d + '|' + p + '|' + col), n: 0 };
@@ -1003,7 +1102,7 @@
       + (weeks.length ? html : '<p class="msg">선택한 기간에 평일이 없어요.</p>')
       + '<div class="legend no-print"><span>수업을 누르면 그 선생님 시간표가 나와요.</span>'
       + '<span><i style="background:' + (g3 ? 'var(--lesson)' : 'var(--g12)') + '"></i>' + (g3 ? '수업 (선생님)' : '수업 (과목 · 선생님)') + '</span>'
-      + '<span><i style="border:2px solid #f59e0b"></i>교체·보강</span><span><i style="background:var(--event)"></i>학교 행사</span></div></div>';
+      + '<span><i style="background:#ffe1b8;border:2px solid #f59e0b"></i>교체</span><span><i style="background:#b5ecdf;border:2px solid #0d9488"></i>보강</span><span><i style="background:var(--event)"></i>학교 행사</span></div></div>';
     $('printBtn').onclick = () => window.print();
   }
 
@@ -1116,7 +1215,7 @@
       + '<div class="legend" style="margin-top:6px"><span>이름을 누르면 그 선생님 시간표가 나와요. '
       + (adminPw ? '칸을 끌어다 다른 칸에 놓으면 맞바꿔요 (터치는 꾹 눌렀다 끌기) · 끄는 동안 <b style="color:#16a34a">초록 테두리</b>=교체 가능, <b style="color:#ea580c">주황</b>=겹침.' : '수업 바꾸기는 담당자 모드에서 할 수 있어요.') + '</span>'
       + '<span><i style="background:#ffe1b8"></i>교체한 수업</span><span><i style="background:#ffb4b4"></i>같은 시간 두 수업 (겹침)</span>'
-      + '<span><i style="background:#dcc8ff"></i>빈 수업 (아무도 없음)</span><span><i style="background:#c8efe3"></i>보강</span></div>'
+      + '<span><i style="background:#dcc8ff"></i>빈 수업 (아무도 없음)</span><span><i style="background:#b5ecdf"></i>보강</span></div>'
       + (weeks.length ? html : '<p class="msg">선택한 기간에 평일이 없어요.</p>')
       + logHTML(rg) + boHTML(rg) + '</div>';
     $('xlsxBtn').onclick = () => exportXlsx(weeks, rg);
@@ -1873,25 +1972,12 @@
   }
 
   // ---------- 담임·부담임 배정하는 날 ----------
-  // 명단 엑셀: '학반 | 담임 | 부담임' 머리글이 있는 시트 → { '1-1': [담임, 부담임] }
-  function parseRoster(buf) {
-    const X = window.XLSX, wb = X.read(buf, { type: 'array' });
-    for (const n of wb.SheetNames) {
-      const rows = X.utils.sheet_to_json(wb.Sheets[n], { header: 1, defval: '' }).map(r => r.map(v => String(v).replace(/\s/g, '')));
-      const hi = rows.findIndex(r => r.includes('학반') && r.includes('담임') && r.includes('부담임'));
-      if (hi < 0) continue;
-      const [a, b, c] = ['학반', '담임', '부담임'].map(x => rows[hi].indexOf(x)), out = {};
-      rows.slice(hi + 1).forEach(r => { if (/^\d+-\d+$/.test(r[a] || '')) out[r[a]] = [r[b] || '', r[c] || '']; });
-      return out;
-    }
-    throw new Error('명단 파일에 학반·담임·부담임 머리글이 있어야 해요.');
-  }
   function homeOps(d, roster, pHome, pSub) {
     const dc = dayCells(d), ops = [], keep = new Set(), info = D && D.dayInfo[d];
     const can = (p, col) => dc.valid(p, col) || (col.startsWith('c:') && !!info && p >= 1 && p <= info.maxP);   // 3학년 행사 시간에도 배정 가능
     classList().forEach(c => {
       const who = roster[c.label];
-      if (!who || !who[0] || !who[1]) throw new Error(c.label + '반 담임·부담임이 명단에 없어요.');
+      if (!who || (pHome.length && !who[0]) || (pSub.length && !who[1])) throw new Error(c.label + '반 담임·부담임이 명단에 없어요.');
       [[pHome, '담임', who[0]], [pSub, '부담임', who[1]]].forEach(([ps, s, t]) => ps.forEach(p => {
         if (!can(p, c.col)) throw new Error(c.label + '반은 이 날 ' + p + '교시에 넣을 수 없어요. (행사가 있거나 수업이 없는 날)');
         keep.add(p + '|' + c.col);
@@ -1905,15 +1991,15 @@
     return ops;
   }
   $('homeApply').onclick = async () => {
-    const st = $('homeStatus'), d = $('homeDate').value, f = $('homeFile').files[0];
+    const st = $('homeStatus'), d = $('homeDate').value;
     const ps = id => [...new Set(($(id).value.match(/\d+/g) || []).map(Number))].sort((a, b) => a - b);
     const p1 = ps('homeP1'), p2 = ps('homeP2');
     try {
       if (!d) throw new Error('날짜를 골라 주세요.');
-      if (!f) throw new Error('명단 파일을 골라 주세요.');
+      if (!ROSTER) throw new Error('담임·부담임 명단을 먼저 올려 주세요. (위 ‘시간표 파일 올리기’)');
       if (!p1.length && !p2.length) throw new Error('교시를 적어 주세요.');
       if (p1.some(p => p2.includes(p))) throw new Error('담임 교시와 부담임 교시가 겹쳐요.');
-      const ops = homeOps(d, parseRoster(await f.arrayBuffer()), p1, p2);
+      const ops = homeOps(d, ROSTER.map, p1, p2);
       const ev = ((D && D.dayInfo[d] && D.dayInfo[d].events) || []).map(e => e.text);
       const what = [p1.length ? p1.join(',') + '교시 담임' : '', p2.length ? p2.join(',') + '교시 부담임' : ''].filter(Boolean).join(' · ');
       if (!confirm((ev.length ? '이 날 3학년은 ‘' + ev.join(', ') + '’ 행사가 있어요. 행사 이름은 날짜 밑에 남아요.\n\n' : '') + md(d) + ' (' + dowOf(d) + ') 수업을 모두 빼고 ' + what + ' 선생님으로 배정할까요?')) return;
@@ -2049,7 +2135,7 @@
     catch (e) { $('calStatus').textContent = '⚠️ ' + e.message; }
   };
 
-  if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.__tt = { slot3Of, kindOf, setW: f => f(W), state: () => ({ D, W, CHG, LOG }), parseRoster, homeOps, undo, findCombos, dayCells, unitAt, unitNames, busyOut, gradeCols, cellOf, openTeacher, openCombos };  // 로컬 점검용
+  if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.__tt = { slot3Of, kindOf, setW: f => f(W), state: () => ({ D, W, CHG, LOG }), homeOps, undo, findCombos, dayCells, unitAt, unitNames, busyOut, gradeCols, cellOf, openTeacher, openCombos };  // 로컬 점검용
   // ---------- 보강 신청 앱과 이어 주기 ----------
   if (EMBED) {
     document.body.classList.add('embed');

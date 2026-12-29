@@ -22,7 +22,7 @@
 | eReverse, 이레버스, 시민 도시, 땅 | `class/ereverse-city/` | index.html, core.js(규칙·아이템 목록), house.js(집 바깥), interior.js(집 안), avatar.js(아바타), wardrobe.js(꾸미기 화면), hub.js(본도), apps-script.gs(`node build.js`로 만듦). 시험은 주소 끝에 `?sim=1` |
 | 진도표, 수업 진도표 | `work/class-progress/` | index.html, google-apps-script.gs |
 | 모두의 진도표, 배포용 진도표 | `work/jindo-share/` | index.html, app.js(화면), core.js(계산), excel.js(엑셀 읽기), google-apps-script.gs. 여러 선생님이 쓰는 앱이라 개인 시간표·주소를 코드에 넣지 말 것. core.js를 고치면 `node test.js`로 시험. PC 프로그램은 desktop/(소스, `build.cmd`로 빌드. lib/의 WebView2 DLL은 download/JindoShare.zip 안에 있음)이고, 고치면 download/JindoShare.zip도 새로 묶을 것. 안내는 guide.html 하나(#pc 설치, #web 웹앱)이고 pc.html은 그리로 넘겨 주는 주소라 지우지 말 것. 위의 `class-progress`는 개인용으로 따로임 |
-| 개인시간표, 시간표, 학급시간표 | `work/personal-timetable/` | index.html, parser.js, gas/ |
+| 개인시간표, 시간표, 학급시간표 | `work/personal-timetable/` | index.html, parser.js(시간표 엑셀 읽기), upload.js(담임 명단·일과시간표 PDF·한글·엑셀 읽기. 고치면 `node test-upload.js`), gas/. `?embed=1`은 `bogang` 저장소의 면목 일과(보강 신청) 앱 안에 띄우는 화면. 담임·부담임 명단은 담당자에게만 내주는 자료이니 load 응답에 넣지 말 것 |
 | 시간표 알리미, 알리미, 선생님용 대시보드 | `work/timetable-alimi/` | index.html(화면: 심플·대시보드), layout.js(카드 배치), roster.js(명렬 엑셀 읽기. 학생 이름이니 밖으로 보내는 코드를 넣지 말 것), core.js(계산. 개인시간표의 dayCells·classCell과 같은 규칙이라 그쪽을 바꾸면 여기도 고칠 것. 고치면 `node test.js`), guide.html(설치 안내). 데이터는 `personal-timetable` 저장소를 읽기만 함. 여러 선생님이 쓰니 선생님 이름·캐릭터 그림을 코드에 넣지 말 것. PC 프로그램은 desktop/(`build.cmd`로 빌드)이고, 고치면 download/TimetableAlimi.zip도 새로 묶을 것. 그때 cs의 AssemblyVersion과 index.html의 NEWVER를 같은 값으로 올려야 선생님들 PC에 업데이트 팝업이 뜸 |
 | 학력평가 시간표, 시간표 교체, 감독 교체 | `work/teacher-slot/` | index.html, gas/ |
 | 시험지, 시험문제 편집, 시험지 편집기 | `work/exam-maker/` | index.html, hwpx.js, template.js |
@@ -61,7 +61,7 @@
 | 우리 가족 달력, 가족 달력 | `ereverse01/family-calendar` | https://ereverse01.github.io/family-calendar/ |
 | 오늘은 내가 선생님 | `ereverse01/today-teacher` | https://ereverse01.github.io/today-teacher/ |
 | 내 안의 조각상, 조각상 | `ereverse01/inner-statue` | https://ereverse01.github.io/inner-statue/ |
-| 보강 신청, 보강 | `ereverse01/bogang` (비공개) | Google Apps Script |
+| 면목 일과, 보강 신청, 보강 | `ereverse01/bogang` (비공개) | Google Apps Script |
 | 설교노트, 설교 요약 | `ereverse01/sermon-notes` (비공개) | https://sermon-notes-three.vercel.app (Vercel) |
 
 **주의 — 같은 앱이 두 군데 있음:** 시험지 편집기는 이 저장소(`work/exam-maker/`)와
