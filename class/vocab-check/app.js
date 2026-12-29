@@ -357,6 +357,15 @@ function header(h) {
   if (lo) lo.onclick = (e) => { e.preventDefault(); pw.set(''); if (location.hash.length > 1) location.hash = ''; else route(); };
 }
 
+// 같은 기기에서 이레버스에 선생님으로 들어가 있으면 만들어 둔 보상 목록을 읽어 온다. 아니면 null
+async function cityRewards() {
+  try {
+    const c = JSON.parse(localStorage.getItem('ereverse-city-cred')); if (!c || c.role !== 'teacher' || !c.tpw) return null;
+    const j = await (await fetch(CITY_API, { method: 'POST', body: JSON.stringify({ action: 'state', tpw: c.tpw }) })).json();
+    const N = { wall: '벽', roof: '지붕', door: '대문', fence: '마당 펜스', yard: '마당 조경', room: '방 구조', paper: '벽지', appl: '가전', furn: '가구', kitchen: '부엌', bath: '화장실', extra: '방 늘리기', costume: '아바타 꾸미기' };
+    return j.ok ? j.rewards.filter((r) => r.open).map((r) => ({ key: r.key, title: r.title, what: (r.picks || []).map((p) => N[p.step] || '').filter(Boolean).join(' + ') })) : null;
+  } catch { return null; }
+}
 async function teacher(tk) {
   const d = store.get('draft', null) || { id: '', title: '', text: '', words: [], rounds: 3, limit: 20 };
   const keep = () => store.set('draft', d);
@@ -382,12 +391,19 @@ async function teacher(tk) {
       <div class="scroll"><table class="words"><tbody>${d.words.map((x, i) => `<tr data-i="${i}"><td><input type="checkbox" ${x.on ? 'checked' : ''} aria-label="${esc(x.w)} 출제"></td><td><input type="text" data-k="w" value="${esc(x.w)}" aria-label="영어"></td><td style="width:60%"><input type="text" data-k="k" value="${esc(x.k)}" class="${x.k ? '' : 'blank'}" placeholder="뜻을 적어 주세요" aria-label="뜻"></td></tr>`).join('')}</tbody></table></div>
       <div class="row"><button id="add">단어 추가</button></div>
       <label for="rd">단어마다 동형문제 횟수 (1단계)</label><select id="rd">${[2, 3, 4].map((n) => `<option value="${n}" ${n === d.rounds ? 'selected' : ''}>${n}번 모두 맞혀야 아는 단어</option>`).join('')}</select>
-      ${API_URL ? `<label for="rk">이레버스 보상 열쇠 <span class="mut">(선택)</span></label><input type="text" id="rk" autocomplete="off" value="${esc(d.rkey || '')}" placeholder="${d.reward ? '연결되어 있어요. 바꿀 때만 새 열쇠를 붙여넣으세요' : '이레버스 집 짓기 탭에서 복사한 열쇠'}">
-      <p class="mut">붙여넣으면 이 지문의 단어장 시트를 만든 학생이 이레버스 보상 코드를 받아요.${d.reward ? ' <button id="rx">연결 끊기</button>' : ''}</p>` : ''}
+      ${API_URL ? `<div id="rsb" hidden><label for="rs">이레버스 보상 <span class="mut">(선택)</span></label><select id="rs"></select></div><label for="rk">이레버스 보상 열쇠 <span class="mut">(선택)</span></label><input type="text" id="rk" autocomplete="off" value="${esc(d.rkey || '')}" placeholder="${d.reward ? '연결되어 있어요. 바꿀 때만 새 열쇠를 붙여넣으세요' : '이레버스 집 짓기 탭에서 복사한 열쇠'}">
+      <p class="mut">연결하면 이 지문의 단어장 시트를 만든 학생이 이레버스 보상 코드를 받아요.${d.reward ? ' <button id="rx">연결 끊기</button>' : ''}</p>` : ''}
       <div class="row"><button class="pri" id="sv">${d.id ? '고친 내용 저장' : '저장하기'}</button><button id="lk">링크에 담아 나눠 주기</button><button id="nw">새 지문 쓰기</button></div><div id="lkb"></div>`;
     count();
     $('#rd') && ($('#rd').onchange = (e) => { d.rounds = +e.target.value; keep(); });
     on('#add', () => { d.words.push({ w: '', k: '', f: '', s: '', on: true }); words(); $('#wl tr:last-child input[type=text]').focus(); });
+    if ($('#rk')) cityRewards().then((l) => { // 목록을 읽을 수 있으면 열쇠 칸 대신 고르는 칸을 보여 준다
+      const s = $('#rs'); if (!s || !l || !l.length) return;
+      const clean = (k) => String(k || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+      s.innerHTML = `<option value="">${d.reward ? '연결되어 있어요 (그대로 두기)' : '보상 없음'}</option>` + l.map((r) => `<option value="${esc(r.key)}"${clean(d.rkey) === r.key ? ' selected' : ''}>${esc(r.title)}${r.what ? ' · ' + esc(r.what) : ''}</option>`).join('');
+      s.onchange = () => { d.rkey = s.value; keep(); };
+      $('#rsb').hidden = false; $('#rk').hidden = true; app.querySelector('label[for="rk"]').style.display = 'none';
+    });
     if ($('#rk')) $('#rk').oninput = (e) => { d.rkey = e.target.value.trim(); keep(); };
     on('#rx', () => { d.rkey = ''; d.reward = false; d.unlink = true; keep(); words(); msg('저장하면 보상 연결이 끊겨요.'); });
     on('#sv', save); on('#lk', share);

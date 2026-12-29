@@ -42,6 +42,20 @@ var EreverseCore = (function () {
     { id: "lemon", n: "레몬색", g: "색칠", p: "paint", c: "#fbe577", c2: "#ddc651" },
     { id: "hanok", n: "한옥 흙벽", g: "특색", p: "hanok", c: "#e8dcc0", c2: "#6b4426" },
     { id: "glass", n: "통유리", g: "특색", p: "glass", c: "#8fd3ee", c2: "#3f5a70" },
+    { id: "brickP", n: "분홍 벽돌", g: "벽돌", p: "brick", c: "#eba0ad", c2: "#fff1ee" },
+    { id: "brickT", n: "청록 벽돌", g: "벽돌", p: "brick", c: "#3f9c9a", c2: "#d8f0ea" },
+    { id: "plankN", n: "남색 판자", g: "나무", p: "plank", c: "#4b6596", c2: "#2f4570" },
+    { id: "ivy", n: "담쟁이 벽", g: "자연", p: "ivy", c: "#d8a182", c2: "#4f9440" },
+    { id: "stripeB", n: "파란 줄무늬", g: "무늬", p: "stripe", c: "#f7fbff", c2: "#7db4e6" },
+    { id: "stripeR", n: "빨간 줄무늬", g: "무늬", p: "stripe", c: "#fff6f0", c2: "#e4695f" },
+    { id: "checkG", n: "연두 체크", g: "무늬", p: "check", c: "#f3fae6", c2: "#a5d16b" },
+    { id: "dotY", n: "노랑 물방울", g: "무늬", p: "dot", c: "#ffd968", c2: "#ffffff" },
+    { id: "floral", n: "꽃무늬 벽", g: "무늬", p: "floral", c: "#e6dcfa", c2: "#f08ab4" },
+    { id: "zigzag", n: "지그재그 벽", g: "무늬", p: "zigzag", c: "#fff3df", c2: "#f0934f" },
+    { id: "honey", n: "벌집 벽", g: "무늬", p: "hex", c: "#f7c548", c2: "#a8701c" },
+    { id: "scale", n: "인어 비늘 벽", g: "타일", p: "scale", c: "#62c4c0", c2: "#d9fbf3" },
+    { id: "mosaic", n: "모자이크 타일", g: "타일", p: "mosaic", c: "#f4f0e6", c2: "#4aa3c7" },
+    { id: "cookie", n: "과자 집 벽", g: "특색", p: "cookie", c: "#c98647", c2: "#fffaf0" },
     { id: "gold", n: "황금 벽", g: "선생님 특별", p: "brick", c: "#f2c43d", c2: "#fff3b0", special: true },
     { id: "rainbow", n: "무지개 벽", g: "선생님 특별", p: "rainbow", c: "#f28aa0", c2: "#ffffff", special: true },
     { id: "starry", n: "별밤 벽", g: "선생님 특별", p: "starry", c: "#22306b", c2: "#ffe58a", special: true }
@@ -59,10 +73,10 @@ var EreverseCore = (function () {
   var EXTRA = [{ id: "extra", n: "방 늘리기", e: "✨", where: "in", multi: true, extra: true }, { id: "costume", n: "아바타 코스튬", e: "🎭", where: "av", multi: true, extra: true }];
   /* [id, 이름, 모양, 색1, 색2, 특별(선생님만)] */
   var CAT = {
-    roof: [["rfRed", "빨간 박공지붕", "gable", "#d2533c", "#8f3325"], ["rfBlue", "파란 박공지붕", "gable", "#3f78b8", "#28517f"], ["rfGreen", "초록 모임지붕", "hip", "#4d9a5c", "#2f6b3d"], ["rfThatch", "초가지붕", "thatch", "#d9b662", "#a8843a"], ["rfHanok", "한옥 기와지붕", "hanok", "#4a525e", "#2c323b"], ["rfGarden", "옥상 정원", "flat", "#7cc46a", "#e6eaef"], ["rfGlass", "유리 온실지붕", "glass", "#a8e2f2", "#ffffff"], ["rfDome", "하얀 돔지붕", "dome", "#f3f5f8", "#b9c4d0"], ["rfTall", "뾰족 보라지붕", "tall", "#8a63c4", "#5d3f91"], ["rfSolar", "태양광 지붕", "shed", "#2b4a86", "#dfe6ee"], ["rfGold", "황금 돔", "dome", "#f2c43d", "#fff3b0", 1], ["rfCastle", "성 지붕", "castle", "#5b7fb8", "#e6dcc6", 1], ["rfMush", "버섯 지붕", "mushroom", "#e0443a", "#ffffff", 1]],
-    door: [["drWood", "나무 대문", "plain", "#9a6237", "#5e3a1e"], ["drRed", "빨간 대문", "plain", "#cf3f36", "#8d251f"], ["drMint", "민트 대문", "plain", "#5fbfa5", "#33806b"], ["drArch", "노란 아치문", "arch", "#f0bd3c", "#b1831b"], ["drRound", "초록 둥근 문", "round", "#4a9a55", "#2c6334"], ["drHanok", "한옥 대문", "double", "#7a4b2a", "#c9a24a"], ["drGlass", "유리 미닫이문", "glass", "#9fdcf5", "#ffffff"], ["drBlue", "파란 양문", "double", "#3f6fb5", "#e9eef6"], ["drGold", "황금 대문", "double", "#f2c43d", "#a87a10", 1], ["drMagic", "마법의 문", "portal", "#b56bff", "#ffe08a", 1]],
-    fence: [["fnWhite", "하얀 울타리", "picket", "#ffffff", "#d9dee4"], ["fnLog", "통나무 울타리", "rail", "#a9713f", "#6f4522"], ["fnBrick", "벽돌 담장", "low", "#bf5540", "#ead9c6"], ["fnStone", "돌담", "low", "#9aa0a6", "#6d747b"], ["fnHedge", "나무 울타리", "hedge", "#4f9440", "#7fc062"], ["fnIron", "철제 펜스", "iron", "#2f3744", "#59636f"], ["fnBamboo", "대나무 울타리", "bamboo", "#a5b84a", "#6d7d28"], ["fnGlass", "유리 펜스", "glass", "#a8e2f2", "#ffffff"], ["fnFlower", "꽃덩굴 울타리", "flower", "#5cab4c", "#ff7aa8", 1], ["fnCrystal", "수정 울타리", "crystal", "#9fe8ff", "#c79bff", 1]],
-    yard: [["ydApple", "사과나무", "apple", "#4f9a3c", "#e0483c"], ["ydCherry", "벚꽃나무", "cherry", "#f7a8c4", "#8a5a32"], ["ydPine", "소나무", "pine", "#35805a", "#8a5a32"], ["ydFlower", "꽃밭", "flowers", "#ff7aa8", "#ffd33d"], ["ydVeg", "텃밭", "veg", "#9a6b42", "#5cab4c"], ["ydPond", "작은 연못", "pond", "#5fc4e8", "#9aa0a6"], ["ydFount", "분수대", "fountain", "#cfd6de", "#6fc8ee"], ["ydSwing", "그네", "swing", "#b07d4c", "#e0483c"], ["ydBench", "벤치", "bench", "#b07d4c", "#3b4254"], ["ydTable", "파라솔 테이블", "parasol", "#e8564a", "#ffffff"], ["ydDog", "강아지집", "doghouse", "#d2533c", "#f1e2c0"], ["ydMail", "우체통", "mailbox", "#d3302a", "#ffffff"], ["ydLamp", "정원등", "lamp", "#3b4254", "#ffe08a"], ["ydSnow", "눈사람", "snowman", "#ffffff", "#f08a2c"], ["ydTramp", "트램펄린", "trampoline", "#2b6fd0", "#2f3744", 1], ["ydUni", "유니콘 동상", "unicorn", "#f7f4ff", "#ffd33d", 1], ["ydXmas", "크리스마스트리", "xmas", "#2f7a48", "#ffd33d", 1]],
+    roof: [["rfRed", "빨간 박공지붕", "gable", "#d2533c", "#8f3325"], ["rfBlue", "파란 박공지붕", "gable", "#3f78b8", "#28517f"], ["rfGreen", "초록 모임지붕", "hip", "#4d9a5c", "#2f6b3d"], ["rfThatch", "초가지붕", "thatch", "#d9b662", "#a8843a"], ["rfHanok", "한옥 기와지붕", "hanok", "#4a525e", "#2c323b"], ["rfGarden", "옥상 정원", "flat", "#7cc46a", "#e6eaef"], ["rfGlass", "유리 온실지붕", "glass", "#a8e2f2", "#ffffff"], ["rfDome", "하얀 돔지붕", "dome", "#f3f5f8", "#b9c4d0"], ["rfTall", "뾰족 보라지붕", "tall", "#8a63c4", "#5d3f91"], ["rfSolar", "태양광 지붕", "shed", "#2b4a86", "#dfe6ee"], ["rfYellow", "노란 박공지붕", "gable", "#f3c14b", "#b9862a"], ["rfPink", "분홍 모임지붕", "hip", "#f29bb7", "#c4688a"], ["rfBarn", "빨간 헛간지붕", "barn", "#b8443a", "#f4ede0"], ["rfBarnG", "초록 헛간지붕", "barn", "#5a9a6a", "#eef4e4"], ["rfTier", "2층 탑지붕", "tier", "#3f7f78", "#d9a94a"], ["rfTierR", "붉은 탑지붕", "tier", "#c2503f", "#f0c96a"], ["rfBlueTile", "청기와지붕", "hanok", "#2f7fa8", "#1f5877"], ["rfSky", "하늘색 돔지붕", "dome", "#8ccbf0", "#ffffff"], ["rfWitch", "주황 뾰족지붕", "tall", "#ef8a3c", "#a9551c"], ["rfGrass", "풀잎 지붕", "thatch", "#83b84c", "#527d2b"], ["rfGold", "황금 돔", "dome", "#f2c43d", "#fff3b0", 1], ["rfCastle", "성 지붕", "castle", "#5b7fb8", "#e6dcc6", 1], ["rfMush", "버섯 지붕", "mushroom", "#e0443a", "#ffffff", 1]],
+    door: [["drWood", "나무 대문", "plain", "#9a6237", "#5e3a1e"], ["drRed", "빨간 대문", "plain", "#cf3f36", "#8d251f"], ["drMint", "민트 대문", "plain", "#5fbfa5", "#33806b"], ["drArch", "노란 아치문", "arch", "#f0bd3c", "#b1831b"], ["drRound", "초록 둥근 문", "round", "#4a9a55", "#2c6334"], ["drHanok", "한옥 대문", "double", "#7a4b2a", "#c9a24a"], ["drGlass", "유리 미닫이문", "glass", "#9fdcf5", "#ffffff"], ["drBlue", "파란 양문", "double", "#3f6fb5", "#e9eef6"], ["drSky", "하늘색 대문", "plain", "#6fb6e8", "#3c7fb3"], ["drPurple", "보라 대문", "plain", "#9a78d0", "#654a9a"], ["drPink", "분홍 아치문", "arch", "#f39ab8", "#c46286"], ["drHobbit", "파란 둥근 문", "round", "#3f7fc4", "#e2b04a"], ["drBarn", "빨간 헛간문", "barn", "#b8443a", "#f7f1e6"], ["drBarnW", "나무 헛간문", "barn", "#b98650", "#6b4426"], ["drHeart", "하트 창문 문", "heart", "#fff3ea", "#ee6f8f"], ["drStar", "별 창문 문", "star", "#3a4f8f", "#ffd95e"], ["drGold", "황금 대문", "double", "#f2c43d", "#a87a10", 1], ["drMagic", "마법의 문", "portal", "#b56bff", "#ffe08a", 1]],
+    fence: [["fnWhite", "하얀 울타리", "picket", "#ffffff", "#d9dee4"], ["fnLog", "통나무 울타리", "rail", "#a9713f", "#6f4522"], ["fnBrick", "벽돌 담장", "low", "#bf5540", "#ead9c6"], ["fnStone", "돌담", "low", "#9aa0a6", "#6d747b"], ["fnHedge", "나무 울타리", "hedge", "#4f9440", "#7fc062"], ["fnIron", "철제 펜스", "iron", "#2f3744", "#59636f"], ["fnBamboo", "대나무 울타리", "bamboo", "#a5b84a", "#6d7d28"], ["fnGlass", "유리 펜스", "glass", "#a8e2f2", "#ffffff"], ["fnPink", "분홍 울타리", "picket", "#f7b3c8", "#ffffff"], ["fnSky", "하늘색 울타리", "picket", "#9fd3f5", "#ffffff"], ["fnPencil", "색연필 울타리", "pencil", "#f0c14b", "#e0483c"], ["fnBunt", "깃발 울타리", "bunting", "#b98650", "#ff7aa8"], ["fnWhiteB", "흰 벽돌 담장", "low", "#efece4", "#b9b4a8"], ["fnRose", "장미 산울타리", "rosehedge", "#4f9440", "#e8567a"], ["fnFlower", "꽃덩굴 울타리", "flower", "#5cab4c", "#ff7aa8", 1], ["fnCrystal", "수정 울타리", "crystal", "#9fe8ff", "#c79bff", 1]],
+    yard: [["ydApple", "사과나무", "apple", "#4f9a3c", "#e0483c"], ["ydCherry", "벚꽃나무", "cherry", "#f7a8c4", "#8a5a32"], ["ydPine", "소나무", "pine", "#35805a", "#8a5a32"], ["ydFlower", "꽃밭", "flowers", "#ff7aa8", "#ffd33d"], ["ydVeg", "텃밭", "veg", "#9a6b42", "#5cab4c"], ["ydPond", "작은 연못", "pond", "#5fc4e8", "#9aa0a6"], ["ydFount", "분수대", "fountain", "#cfd6de", "#6fc8ee"], ["ydSwing", "그네", "swing", "#b07d4c", "#e0483c"], ["ydBench", "벤치", "bench", "#b07d4c", "#3b4254"], ["ydTable", "파라솔 테이블", "parasol", "#e8564a", "#ffffff"], ["ydDog", "강아지집", "doghouse", "#d2533c", "#f1e2c0"], ["ydMail", "우체통", "mailbox", "#d3302a", "#ffffff"], ["ydLamp", "정원등", "lamp", "#3b4254", "#ffe08a"], ["ydSnow", "눈사람", "snowman", "#ffffff", "#f08a2c"], ["ydPalm", "야자수", "palm", "#4fae5a", "#b98650"], ["ydMaple", "단풍나무", "cherry", "#e8743c", "#7a4a2c"], ["ydSun", "해바라기밭", "sunflower", "#ffcf3a", "#6b4426"], ["ydSand", "모래놀이터", "sandbox", "#f3dca0", "#e0584a"], ["ydSlide", "미끄럼틀", "slide", "#f0b63c", "#3f8fe0"], ["ydBird", "새집", "birdhouse", "#6fb6e8", "#e0584a"], ["ydTent", "캠핑 텐트", "tent", "#f28a3c", "#fff3df"], ["ydTramp", "트램펄린", "trampoline", "#2b6fd0", "#2f3744", 1], ["ydUni", "유니콘 동상", "unicorn", "#f7f4ff", "#ffd33d", 1], ["ydXmas", "크리스마스트리", "xmas", "#2f7a48", "#ffd33d", 1]],
     room: [["rmOne", "아늑한 원룸", "one"], ["rmTwo", "거실과 방 하나", "two"], ["rmThree", "거실과 방 둘", "three"], ["rmLong", "긴 복도 집", "long"], ["rmWide", "넓은 거실 집", "wide"], ["rmL", "ㄱ자 집", "ell"], ["rmPalace", "궁전 홀", "palace", "", "", 1]],
     paper: [["ppWhite", "깨끗한 흰색", "plain", "#f6f3ec", "#e6e0d3"], ["ppStripe", "크림 줄무늬", "stripe", "#fbf0d9", "#ecd6a8"], ["ppDot", "분홍 물방울", "dot", "#fbdbe5", "#f29ab8"], ["ppCloud", "하늘 구름", "cloud", "#a9dbf7", "#ffffff"], ["ppCheck", "민트 체크", "check", "#d3f0e4", "#8fd1ba"], ["ppFlower", "꽃무늬", "flower", "#fdf3e4", "#ef8f7a"], ["ppWood", "나무 벽", "wood", "#c99a66", "#9a6d3f"], ["ppBrick", "벽돌 벽", "brick", "#c97a60", "#efdfce"], ["ppDia", "연보라 마름모", "dia", "#e4d9f7", "#b79be6"], ["ppNavy", "남색 별밤", "star", "#2b3a72", "#ffe58a"], ["ppLeaf", "초록 잎사귀", "leaf", "#eaf5dc", "#6fae5a"], ["ppGold", "황금 무늬", "dia", "#f6e2a0", "#d9a520", 1], ["ppSpace", "우주", "space", "#1b1740", "#c79bff", 1]],
     appl: [["apTv", "텔레비전", "tv", "#2a2f3a", "#5fc4f0"], ["apAir", "에어컨", "aircon", "#ffffff", "#9fd0f5"], ["apPc", "컴퓨터", "pc", "#3b4254", "#7ce0c0"], ["apWash", "세탁기", "washer", "#f3f5f8", "#7fb4de"], ["apPure", "공기청정기", "purifier", "#f3f5f8", "#7cd6a0"], ["apLamp", "스탠드 조명", "floorlamp", "#3b4254", "#ffe08a"], ["apRobot", "로봇청소기", "vacuum", "#3b4254", "#5fc4f0"], ["apAudio", "스피커", "speaker", "#4a3a30", "#c9a24a"], ["apFan", "선풍기", "fan", "#f3f5f8", "#5fbfe0"], ["apGame", "게임기", "arcade", "#7b4fd0", "#ffd33d"], ["apHolo", "홀로그램 TV", "holo", "#22c4e4", "#c79bff", 1], ["apBot", "반려 로봇", "bot", "#f3f5f8", "#22c4e4", 1]],
@@ -188,6 +202,14 @@ var EreverseCore = (function () {
   function rnd(n) { var s = ""; for (var i = 0; i < n; i++) s += CODE_ABC[Math.floor(Math.random() * CODE_ABC.length)]; return s; }
   function enc(str, n) { return sha256(str).slice(0, n).map(function (b) { return CODE_ABC[b % CODE_ABC.length]; }).join(""); }
   function couponOk(secret, code) { return enc(secret + "|m|" + code.slice(3, 8), 4) === code.slice(8); }
+  /* 보상에 담긴 선택권: items 칸에 "?단계*개수:내놓을 아이템|…" 으로 적는다. 코드를 넣은 학생에게 그 학생만의 선택판이 열린다 */
+  function rewardBoards(r) {
+    return S(r.items).split(",").map(function (t) {
+      var m = /^\?(\w+)\*(\d)(?::(.*))?$/.exec(t), s = m && stepOf(m[1]);
+      return s ? { id: "~" + S(r.id) + ":" + s.id, title: S(r.title) + " · " + s.n + " 고르기", limit: 0, postId: "", open: S(r.open), at: r.at, step: s.id, per: s.multi ? Number(m[2]) || 1 : 1, items: (m[3] || "").replace(/\|/g, ",") } : null;
+    }).filter(Boolean);
+  }
+  function boardOut(b) { return { id: S(b.id), title: S(b.title), limit: N(b.limit), postId: S(b.postId), open: S(b.open) === "1", at: N(b.at), step: S(b.step) || "wall", per: Math.max(1, N(b.per)), items: boardItems(b).map(function (o) { return o.id; }) }; }
   function rewardItems(r) { return S(r.items).split(",").map(itemOf).filter(Boolean); }
   var PLACES = { command: 1, school: 1, library: 1, plaza: 1, gym: 1, post: 1 }; // 본도의 건물
   var LOTS = 36; // 반마다 있는 섬 마을의 집터 수
@@ -261,7 +283,9 @@ var EreverseCore = (function () {
     out.subs = st.rows("subs").filter(function (s) { return w.role === "teacher" || (mine && S(s.no) === mine); }).map(function (s) {
       return { postId: S(s.postId), no: idOf[S(s.no)] || "", text: S(s.text), at: N(s.at), updatedAt: N(s.updatedAt) };
     });
-    out.boards = st.rows("boards").map(function (b) { return { id: S(b.id), title: S(b.title), limit: N(b.limit), postId: S(b.postId), open: S(b.open) === "1", at: N(b.at), step: S(b.step) || "wall", per: Math.max(1, N(b.per)), items: boardItems(b).map(function (o) { return o.id; }) }; }).sort(function (a, b) { return b.at - a.at; });
+    var claims = st.rows("claims"), rewards = st.rows("rewards"), prize = [];
+    if (mine) rewards.forEach(function (r) { if (claims.some(function (c) { return S(c.no) === mine && S(c.rewardId) === S(r.id); })) prize = prize.concat(rewardBoards(r)); });
+    out.boards = st.rows("boards").concat(prize).map(boardOut).sort(function (a, b) { return b.at - a.at; });
     out.picks = st.rows("picks").filter(function (p) { return idOf[S(p.no)]; }).map(function (p) { return { boardId: S(p.boardId), no: idOf[S(p.no)], item: S(p.item), at: N(p.at) }; });
     out.gifts = st.rows("gifts").filter(function (g) { return w.role === "teacher" || (mine && S(g.no) === mine); }).map(function (g) { return { no: idOf[S(g.no)] || "", item: S(g.item), note: S(g.note), at: N(g.at) }; });
     /* 본도 문명 단계를 정하는 건물별 누적 제출 수 (모든 반 합산) */
@@ -274,9 +298,8 @@ var EreverseCore = (function () {
     out.houses = {};
     st.rows("houses").forEach(function (h) { if (!idOf[S(h.no)]) return; var p = parseParts(h.parts); out.houses[idOf[S(h.no)]] = { wall: wallOf(S(h.wall)) ? S(h.wall) : "", u: p.u, m: p.m.filter(itemOf), p: p.p }; });
     /* 보상: 열쇠는 선생님에게만. 학생에게는 받은 것만 */
-    var claims = st.rows("claims"), rewards = st.rows("rewards");
-    out.coupon = 1;
-    out.rewards = w.role !== "teacher" ? [] : rewards.map(function (r) { return { id: S(r.id), key: S(r.id) + S(r.secret), title: S(r.title), mats: { wood: N(r.wood), brick: N(r.brick), glass: N(r.glass), stone: N(r.stone) }, items: rewardItems(r).map(function (o) { return o.id; }), open: S(r.open) === "1", at: N(r.at) }; }).sort(function (a, b) { return b.at - a.at; });
+    out.coupon = 2; // 2: 보상에 선택권을 담을 수 있는 서버
+    out.rewards = w.role !== "teacher" ? [] : rewards.map(function (r) { return { id: S(r.id), key: S(r.id) + S(r.secret), title: S(r.title), mats: { wood: N(r.wood), brick: N(r.brick), glass: N(r.glass), stone: N(r.stone) }, items: rewardItems(r).map(function (o) { return o.id; }), picks: rewardBoards(r).map(boardOut), open: S(r.open) === "1", at: N(r.at) }; }).sort(function (a, b) { return b.at - a.at; });
     out.claims = claims.filter(function (c) { return w.role === "teacher" || (mine && S(c.no) === mine); }).map(function (c) { return { rewardId: S(c.rewardId), title: S(c.title), no: idOf[S(c.no)] || "", at: N(c.at) }; });
     out.avatars = {}; out.steps = 1; // steps: 집 짓기 전체판을 아는 서버라는 표시
     st.rows("avatars").forEach(function (a) { if (idOf[S(a.no)]) out.avatars[idOf[S(a.no)]] = parseTiles(a.look); });
@@ -356,6 +379,9 @@ var EreverseCore = (function () {
     } else if (a === "pick") {
       if (w.role !== "student") return fail("needstudent");
       var bd = st.rows("boards").filter(function (b) { return S(b.id) === S(req.boardId); })[0];
+      if (/^~/.test(S(req.boardId))) st.rows("rewards").forEach(function (r) { // 보상 코드로 받은 선택권
+        if (st.rows("claims").some(function (c) { return S(c.no) === w.stu.no && S(c.rewardId) === S(r.id); })) rewardBoards(r).forEach(function (b) { if (b.id === S(req.boardId)) bd = b; });
+      });
       if (!bd || S(bd.open) !== "1") return fail("closed");
       var it0 = itemOf(S(req.item)), step = stepOf(S(bd.step) || "wall"), per = step.multi ? Math.max(1, N(bd.per)) : 1;
       if (!it0 || boardItems(bd).indexOf(it0) < 0) return fail("baditem");
@@ -422,6 +448,11 @@ var EreverseCore = (function () {
       });
     } else if (a === "addReward") {
       var rt = S(req.title).trim().slice(0, LIM.title), rm = items(req.mats), rl = (Array.isArray(req.items) ? req.items : []).filter(function (id, i, l) { return itemOf(S(id)) && l.indexOf(id) === i; }).slice(0, 20);
+      (Array.isArray(req.picks) ? req.picks : []).slice(0, 5).forEach(function (p) {
+        var ps = p && stepOf(S(p.step)); if (!ps) return;
+        var only = (Array.isArray(p.items) ? p.items : []).map(S).filter(function (id) { var o = itemOf(id); return o && o.step === ps.id; });
+        rl.push("?" + ps.id + "*" + (ps.multi ? Math.max(1, Math.min(5, Math.floor(N(p.per)) || 1)) : 1) + (only.length ? ":" + only.join("|") : ""));
+      });
       if (!rt || (!rm.any && !rl.length)) return fail("empty");
       var rid; do { rid = rnd(3); } while (st.rows("rewards").some(function (r) { return S(r.id) === rid; }));
       st.add("rewards", { id: rid, secret: rnd(13), title: rt, wood: rm.o.wood, brick: rm.o.brick, glass: rm.o.glass, stone: rm.o.stone, items: rl.join(","), open: "1", at: now });
@@ -450,7 +481,7 @@ var EreverseCore = (function () {
         st.add("gifts", { id: st.uid(), no: w.stu.no, nick: w.stu.nick, item: o.id, note: why, at: now });
         equip(st, w.stu, o, true, now);
       });
-      st.bump(); var rs = stateFor(st, w); rs.got = { title: S(rw.title), mats: gm.o, items: gi.map(function (o) { return o.id; }) }; return rs;
+      st.bump(); var rs = stateFor(st, w); rs.got = { title: S(rw.title), mats: gm.o, items: gi.map(function (o) { return o.id; }), picks: rewardBoards(rw).map(function (b) { return b.step; }) }; return rs;
     } else if (a === "addPost") {
       var board = S(req.board) === "homework" ? "homework" : "activity", title = S(req.title).trim().slice(0, LIM.title);
       if (!title) return fail("empty");
