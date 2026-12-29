@@ -600,6 +600,7 @@ function houseView(){
   if(S.teacher)h+=classChips()+stepMap()+boardForm()+rewardCard();
   else if(no){
     const own=ownedItems(no).filter(o=>o.step!=='costume'), hs=houseOf(no), open=S.boards.filter(b=>b.open), picked=b=>S.picks.filter(p=>p.boardId===b.id&&p.no===no).length>=(b.per||1), todo=open.filter(b=>!picked(b)), done=open.filter(picked);
+    if(!S.oldLots&&!S.lots[no]&&hs.wall)h+='<div class="banner row"><span class="grow"><b>🏡 내 집을 섬에 세워 보세요!</b> 우리 섬에서 집터를 고르면 친구들도 볼 수 있어요.</span><button class="btn primary sm" data-act="tab" data-tab="village">집터 고르러 가기</button></div>';
     h+=couponCard()+(todo.length?'<div id="newpick"></div>'+todo.map(boardCard).join(''):'')+roomCard()+S.gifts.filter(g=>g.no===no).slice(0,3).map(g=>'<div class="banner"><b>🎁 선생님 선물: '+esc(itName(g.item))+'</b>'+(g.note?' · '+esc(g.note):'')+'</div>').join('');
     if(done.length)h+='<details class="card"'+(S.draft.doneOpen?' open':'')+'><summary data-act="done-open">고른 것 바꾸기 ('+done.length+')</summary>'+done.map(boardCard).join('')+'</details>';
     h+=stepMap()+'<div class="card"><h3>내 아이템</h3>'+(own.length?'<div class="mygrps">'+ALLSTEPS.map(st=>{const l=own.filter(o=>o.step===st.id);return l.length?'<div class="mygrp"><b class="small">'+st.e+' '+st.n+'</b><div class="mylist">'+l.map(o=>{const on=usingItem(hs,o);return '<button class="wcard'+(on?' on':'')+'" data-act="use-item" data-item="'+o.id+'" data-on="'+(on?'':'1')+'"'+(on&&o.step==='wall'?' disabled':'')+'>'+sw(o.id)+'<b>'+o.n+'</b><span class="muted small">'+(on?(o.step==='wall'?'사용 중':'사용 중 (떼기)'):st.multi?'집에 두기':'바꾸기')+'</span></button>';}).join('')+'</div></div>':'';}).join('')+'</div>':'<p class="muted">아직 받은 아이템이 없어요. 선택판이 열리면 골라 보세요.</p>')+'</div>';
@@ -678,7 +679,7 @@ function villageView(){
   if(S.oldLots)return '<div class="card muted">아직 구글 시트 쪽이 예전 버전이에요. 선생님이 새 Apps Script를 배포하면 열려요.</div>';
   const no=me(), cls=viewCls(), st=no&&S.students[no], own=st&&st.cls===cls;
   const msg=own?(S.lots[no]?'내 집터는 '+S.lots[no]+'번이에요. 친구 집을 누르면 놀러 갈 수 있고, 빈 집터를 누르면 이사할 수 있어요.':'화살표가 있는 빈 집터를 눌러 내 집터를 골라요.'):st?'다른 반 마을을 구경 중이에요. 집을 누르면 놀러 갈 수 있어요.':'끌어서 움직이고, 두 손가락이나 휠로 확대해요.';
-  return '<div class="row" style="justify-content:space-between"><h2>🏝 '+cls+'반 섬 마을</h2><span class="muted small">'+msg+'</span></div>'+classChips()+registerCard()+
+  return '<div class="row" style="justify-content:space-between"><h2>🏝 '+cls+'반 섬 마을</h2><span class="muted small">'+msg+'</span></div>'+(own&&!S.lots[no]?'<div class="banner"><b>🏡 아직 내 집터가 없어요!</b> 노란 화살표가 있는 빈 집터를 누르면 내 집이 섬에 세워져요.</div>':'')+classChips()+registerCard()+
     '<div class="vslot" id="vslot">'+(S.village==='fail'?'<div class="center">이 기기에서는 3D 마을을 열 수 없어요.</div>':S.village==='ready'?'':'<div class="center">마을을 불러오는 중…</div>')+'</div>';
 }
 let villageHost=null;
