@@ -46,12 +46,12 @@ let cityFor = ''; // 지금 들어온 학생을 찾는 데 쓴 접속 코드
 let auto = true; // [다른 학생으로 바꾸기]를 누르면 자동으로 들어가지 않는다
 // 이레버스에서 받은 닉네임으로 들어간다. 접속 코드를 적어도 그 학생의 닉네임을 찾아 준다
 async function enter(v) {
-  const code = normCode(v), nick = String(v || '').replace(/\s/g, '').toLowerCase();
+  const code = normCode(v), nick = String(v || '').normalize('NFC').replace(/\s/g, '').toLowerCase();
   let j;
   try { j = await (await fetch(CITY_API, { method: 'POST', body: JSON.stringify(code ? { action: 'state', code } : { action: 'state' }) })).json(); }
   catch { throw new Error('닉네임을 확인하지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요.'); }
   const u = (j.students || []).find((x) => code ? x.id === j.me : x.nick.toLowerCase() === nick);
-  if (!u) throw new Error('이레버스에 없는 닉네임이에요. 영어 철자를 다시 확인해 주세요.');
+  if (!u) throw new Error('이레버스에 없는 닉네임이에요. 다시 확인해 주세요.');
   me = { sid: u.nick, name: NAME }; store.set('me', me); cityFor = code;
 }
 const recKey = (u) => `rec.${u.sid}|${u.name}`;
@@ -89,8 +89,8 @@ async function login(then) {
     app.innerHTML = '<p class="mut">이레버스 닉네임으로 들어가는 중…</p>';
     try { await enter(cc); if (tk === token) then(); return; } catch { if (tk !== token) return; }
   }
-  app.innerHTML = `<form class="card quiz"><h1>내 닉네임을 적어 주세요</h1><p class="mut">이레버스에서 받은 영어 닉네임이에요. 학번과 이름은 쓰지 않아요.</p>
-    <label for="cd">닉네임</label><input type="text" id="cd" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false" required placeholder="예: MightyGecko">
+  app.innerHTML = `<form class="card quiz"><h1>내 닉네임을 적어 주세요</h1><p class="mut">이레버스에서 받은 닉네임이에요. 학번과 이름은 쓰지 않아요.</p>
+    <label for="cd">닉네임</label><input type="text" id="cd" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false" required placeholder="예: 씩씩한수달">
     <p class="err" id="ce" role="alert"></p><div class="row"><button class="pri grow">시작하기</button></div></form>`;
   on('form', async (e) => {
     e.preventDefault();

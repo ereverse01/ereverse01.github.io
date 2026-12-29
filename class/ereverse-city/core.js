@@ -104,8 +104,8 @@ var EreverseCore = (function () {
     return o;
   }
   function wallOf(id) { for (var i = 0; i < WALLS.length; i++) if (WALLS[i].id === id) return WALLS[i]; return null; }
-  var ADJ = ["Brave", "Swift", "Calm", "Bright", "Clever", "Gentle", "Happy", "Lucky", "Mighty", "Quiet", "Rapid", "Sunny", "Witty", "Zesty", "Bold", "Cosmic", "Dapper", "Eager", "Fuzzy", "Jolly", "Keen", "Lively", "Merry", "Noble", "Plucky"];
-  var ANI = ["Otter", "Fox", "Panda", "Falcon", "Koala", "Lynx", "Heron", "Badger", "Dolphin", "Gecko", "Hawk", "Ibis", "Jaguar", "Kiwi", "Lemur", "Marten", "Newt", "Owl", "Pika", "Quokka", "Raven", "Seal", "Tapir", "Urchin", "Wren"];
+  var ADJ = ["용감한", "씩씩한", "반짝이는", "행복한", "똑똑한", "다정한", "신나는", "빛나는", "든든한", "상냥한", "활기찬", "재빠른", "멋진", "즐거운", "명랑한", "슬기로운", "부지런한", "당당한", "친절한", "포근한", "따뜻한", "유쾌한", "차분한", "푸른", "꿈꾸는"];
+  var ANI = ["수달", "여우", "파랑새", "사슴", "코알라", "돌고래", "토끼", "다람쥐", "펭귄", "부엉이", "호랑이", "고양이", "강아지", "햄스터", "참새", "제비", "백조", "사자", "치타", "표범", "두루미", "독수리", "알파카", "얼룩말", "나비"];
   /* 표(시트)마다 열 순서와 시트에 보이는 한글 제목 */
   var TABLES = {
     students: { name: "학생", cols: ["no", "nick", "seed", "plot", "pin", "claimedAt"], labels: ["접속 코드", "닉네임", "아바타 씨앗", "땅 번호", "(사용 안 함)", "처음 접속 시각"] },
@@ -271,7 +271,7 @@ var EreverseCore = (function () {
       var n = ADJ[Math.floor(Math.random() * ADJ.length)] + ANI[Math.floor(Math.random() * ANI.length)];
       if (!taken[n]) return n;
     }
-    return "Citizen" + Math.floor(Math.random() * 9000 + 1000);
+    return "시민" + Math.floor(Math.random() * 9000 + 1000);
   }
   function validTiles(t) {
     if (!t || typeof t !== "object") return false;

@@ -362,14 +362,14 @@ const ghostSVG='<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="
 const lookOf=no=>S.avatars[no]||(window.EreverseAvatar&&window.THREE&&S.students[no]?EreverseAvatar.fromSeed(S.students[no].seed||S.students[no].nick):null);
 const avOf=(no,px)=>{const s=S.students[no]||{};if(S.kit!=='ready'||!lookOf(no))return av(s.seed||s.nick,px);return '<span class="av" style="width:'+px+'px;height:'+px+'px"><img alt="" src="'+EreverseRoom.face(lookOf(no))+'"></span>';};
 const av=(seed,px,ghost)=>'<span class="av" style="width:'+px+'px;height:'+px+'px">'+(ghost?ghostSVG:avatarSVG(seed))+'</span>';
-const ADJ=['Brave','Swift','Calm','Bright','Clever','Gentle','Happy','Lucky','Mighty','Quiet','Rapid','Sunny','Witty','Zesty','Bold','Cosmic','Dapper','Eager','Fuzzy','Jolly','Keen','Lively','Merry','Noble','Plucky'];
-const ANI=['Otter','Fox','Panda','Falcon','Koala','Lynx','Heron','Badger','Dolphin','Gecko','Hawk','Ibis','Jaguar','Kiwi','Lemur','Marten','Newt','Owl','Pika','Quokka','Raven','Seal','Tapir','Urchin','Wren'];
+const ADJ=['용감한','씩씩한','반짝이는','행복한','똑똑한','다정한','신나는','빛나는','든든한','상냥한','활기찬','재빠른','멋진','즐거운','명랑한','슬기로운','부지런한','당당한','친절한','포근한','따뜻한','유쾌한','차분한','푸른','꿈꾸는'];
+const ANI=['수달','여우','파랑새','사슴','코알라','돌고래','토끼','다람쥐','펭귄','부엉이','호랑이','고양이','강아지','햄스터','참새','제비','백조','사자','치타','표범','두루미','독수리','알파카','얼룩말','나비'];
 function newNick(taken){
   for(let i=0;i<2000;i++){
     const n=ADJ[Math.floor(Math.random()*ADJ.length)]+ANI[Math.floor(Math.random()*ANI.length)];
     if(!taken.has(n))return n;
   }
-  return 'Citizen'+Math.floor(Math.random()*9000+1000);
+  return '시민'+Math.floor(Math.random()*9000+1000);
 }
 
 /* ---------- 상태 ---------- */
@@ -893,7 +893,7 @@ function cityView(){
   const list=roster();
   if(!list.length){
     return '<div class="head"><div><h2>eReverse 도시</h2><p>아직 시민이 없어요.</p></div></div><div class="card">'+
-      (S.teacher?'<p>먼저 접속 코드를 만들면 학생마다 영어 닉네임이 생기고 땅 번호가 정해져요.</p><div><button class="btn primary" data-act="tab" data-tab="roster">시민 명단 등록하기</button></div>':'<p>선생님이 시민 명단을 등록하면 이곳에 도시가 나타나요.</p>')+'</div>';
+      (S.teacher?'<p>먼저 접속 코드를 만들면 학생마다 닉네임이 생기고 땅 번호가 정해져요.</p><div><button class="btn primary" data-act="tab" data-tab="roster">시민 명단 등록하기</button></div>':'<p>선생님이 시민 명단을 등록하면 이곳에 도시가 나타나요.</p>')+'</div>';
   }
   let opened=0,blds=0;
   for(const s of list){const l=landOf(s.no);if(l){opened++;blds+=count(l.tiles);}}
@@ -1345,7 +1345,7 @@ async function ensureWorld(){
   render(true);
 }
 function demoCitizens(){
-  const names=['BraveFox','SunnyOtter','MightyGecko','CosmicPanda','LuckyHeron','WittyLynx','GentleSeal','JollyKiwi','NobleRaven','ZestyOwl','KeenFalcon','MerryKoala','BoldBadger','CalmDolphin','EagerHawk','FuzzyNewt','PluckyWren','QuietIbis','RapidLemur','SwiftTapir','BrightPika','CleverMarten','HappyJaguar','DapperQuokka'];
+  const names=['용감한수달','씩씩한여우','반짝이는파랑새','행복한사슴','똑똑한코알라','다정한돌고래','신나는토끼','빛나는다람쥐','든든한펭귄','상냥한부엉이','활기찬호랑이','재빠른고양이','멋진강아지','즐거운햄스터','명랑한참새','슬기로운제비','부지런한백조','당당한사자','친절한치타','포근한표범','따뜻한두루미','유쾌한독수리','차분한알파카','푸른얼룩말'];
   const TY=['house','house','house','cabin','garden','garden','shop','school','fountain','tower'];
   return names.map((nick,i)=>{
     let a=(i+1)*2654435761>>>0;const rnd=()=>((a=Math.imul(a^a>>>15,2246822519)>>>0)/4294967296);
