@@ -67,6 +67,14 @@ A.throws(() => R.pick([S('1학년 5반 명렬', [['번호', '이름'], ['1', '�
 A.equal(R.pick([S('2023-12-1', [['2026학년도 1학기 명렬 (2026-1학기)'], ['번호', '이름', '성별', '보호자 성명'], ['1', '가나다', '남', '나나나'], ['2', '나다라', '여', '다다다']])], '1-3').cls, '');
 A.equal(nm(R.pick([S('Sheet1', [['번호', '이름'], ['1', '가나다']])], '1-1')), '가나다');
 A.deepEqual(R.changes(R.pick(Q, '1-1'), R.pick(Q, '1-2')), { add: ['다라마'], out: ['가나다'] });
+// 담당교과 명렬 (반별 / 한 덩어리)
+let grp = R.groups(B); A.deepEqual(grp.classes.map(x => x.cls), ['1-1', '1-2', '1-12', '2-1']); A.ok(grp.multi && grp.small); A.equal(grp.wholes.length, 1); A.equal(grp.wholes[0].rows.length, 5); A.equal(grp.wholes[0].rows[0][grp.wholes[0].head.indexOf('학급')], '1-1');
+grp = R.groups(Q); A.deepEqual(grp.classes.map(x => x.cls), ['1-1', '1-2']); A.ok(!grp.multi);
+grp = R.groups([S('영어A', [['연번', '학번', '이름'], ['1', '10301', '가나다'], ['2', '10402', '나다라']])]); A.ok(grp.small); A.equal(nm(grp.wholes[0]), '가나다,나다라'); A.ok(grp.wholes[0].head.includes('학번')); A.equal(grp.wholes[0].title, '영어A');
+grp = R.groups([S('물리', [['반', '번호', '이름'], ['1', '3', '가나다'], ['2', '3', '나다라']])]); A.equal(grp.classes.length, 1); A.ok(grp.wholes[0].mix); A.equal(grp.wholes[0].rows.length, 2);   // 학년을 몰라도 한 명렬로는 읽음
+grp = R.groups([S('Sheet1', [['번호', '이름'], ['1', '가나다'], ['2', '나다라']])]); A.equal(grp.classes.length, 1); A.equal(grp.classes[0].cls, '');
+A.throws(() => R.groups([S('빈 시트', [['글']])]));
+A.equal(R.pick([S('1-1', [['연번', '번호', '이름'], ['1', '2', '가나다'], ['2', '1', '나다라']])], '1-1').rows[0][2], '나다라');   // 연번보다 번호
 // 담당자가 정한 교시 시각
 const bs = { ...st, bell: { base: { times: ['08:30'], len: 45 }, days: { '2027-01-07': { times: ['09:00'], len: 40, label: '단축수업' } } } };
 A.equal(T.bellOf(st, '2027-01-07').len, 50); A.equal(T.bellOf(bs, '2027-01-06').times[0], '08:30'); A.equal(T.bellOf(bs, '2027-01-07').label, '단축수업'); A.equal(T.bellOf(null, 'x').times.length, 8);

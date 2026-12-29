@@ -92,6 +92,8 @@
   #use > div { max-width:640px !important; } #useBar { position:sticky; top:-12px; background:var(--card); padding:8px 0; } #use details { border-top:1px solid var(--line); } #use summary { padding:9px 2px; font-weight:700; cursor:pointer; } #use ul { margin:0 0 10px; padding-left:22px; } #use li { margin:5px 0; word-break:keep-all; }
   #ros, #fnd, #upd, #use { position:fixed; inset:0; background:rgba(15,22,33,.5); z-index:8; padding:12px; overflow:auto; } #ros > div, #fnd > div, #upd > div, #use > div { background:var(--card); border-radius:14px; padding:14px; max-width:900px; margin:0 auto; }
   .st { display:grid; grid-template-columns:repeat(auto-fill,minmax(92px,1fr)); gap:6px; } .st div { border:1px solid var(--line); border-radius:8px; padding:7px 4px; text-align:center; font-weight:700; font-size:17px; } .st small { display:block; color:var(--sub); font-weight:400; font-size:12px; }
+  .tabs { display:flex; flex-wrap:wrap; gap:5px; margin:0 0 8px; } .tabs button { padding:3px 10px; } .pm { display:flex; flex-wrap:wrap; gap:4px 16px; margin:6px 0; }
+  .pr { display:flex; align-items:flex-start; gap:8px; border-top:1px solid var(--line); padding:7px 0; margin-top:6px; } .pr input[type=checkbox] { margin-top:9px; } .pr input:not([type]) { width:130px; flex:none; } .pr span { flex:1; min-width:0; padding-top:5px; overflow-wrap:anywhere; }
   .full { overflow:auto; } .full td,.full th { border:1px solid var(--line); padding:4px 8px; text-align:left; white-space:nowrap; }
   body.dropping::after { content:"여기에 명렬 파일을 놓으세요"; position:fixed; inset:14px; border:4px dashed var(--main); border-radius:18px; background:var(--soft); display:grid; place-items:center; font-size:22px; font-weight:700; z-index:20; }
   .skins { display:grid; grid-template-columns:repeat(auto-fill,minmax(92px,1fr)); gap:6px; } .skins label { background:var(--bg); color:var(--ink); border:2px solid var(--line); border-radius:10px; padding:7px; cursor:pointer; font-size:13px; } .skins label i { display:block; height:16px; border-radius:var(--r,6px); background:var(--card); border:var(--bd,1px solid) var(--line); border-left:12px solid var(--main); margin-bottom:4px; } .skins label:has(:checked) { outline:3px solid var(--main); } .skins input { margin:0 3px 0 0; }
@@ -125,9 +127,9 @@
   <fieldset id="szBox"><legend>창 크기</legend><div class="bar"><button type="button" data-size="s">작게</button><button type="button" data-size="m">보통</button><button type="button" data-size="l">크게</button><button type="button" data-size="x">화면 가득</button></div><p class="foot">PC 프로그램에서만 바뀌어요. 창 가장자리를 끌어도 돼요.</p></fieldset>
   <div class="row" style="justify-content:flex-end"><button type="button" id="sCancel">취소</button><button class="pri">저장</button></div>
 </form></div>
-<script src="core.js?v=4"></script>
+<script src="core.js?v=5"></script>
 <script src="layout.js?v=4"></script>
-<script src="roster.js?v=4"></script>
+<script src="roster.js?v=5"></script>
 <script>
 (function () {
   'use strict';
@@ -135,21 +137,23 @@
   const NEIS = 'https://open.neis.go.kr/hub/mealServiceDietInfo?Type=json&ATPT_OFCDC_SC_CODE=B10&SD_SCHUL_CODE=7010077&MLSV_YMD=';
   const POLL = 5 * 60000;   // 시간표 저장소를 읽는 간격. 여러 PC가 함께 읽으니 줄이지 말 것
   const SKINS = { blue: '파랑', green: '초록', pink: '분홍', lavender: '라벤더', candy: '캔디', paper: '종이', board: '칠판', night: '어두운 색', mono: '흑백 또렷' };
-  const SIZE = { today: [4, 14], next: [4, 4], clock: [4, 6], week: [4, 12], cls: [4, 13], cal: [4, 14], meal: [4, 6], todo: [4, 6], memo: [4, 7], dday: [4, 6], links: [4, 6], ros: [4, 9], search: [4, 4] };   // 처음 크기 [너비(12칸 중), 높이(눈금)]
+  const SIZE = { today: [4, 14], next: [4, 4], clock: [4, 6], week: [4, 12], cls: [4, 13], cal: [4, 14], meal: [4, 6], todo: [4, 6], memo: [4, 7], dday: [4, 6], links: [4, 6], ros: [4, 9], sros: [4, 11], search: [4, 4] };   // 처음 크기 [너비(12칸 중), 높이(눈금)]
   // 넓은 창(FULL 이상)에서의 처음 배치 {x, y, w, h}
   const FIRST = { next: { x: 0, y: 0, w: 4, h: 4 }, links: { x: 4, y: 0, w: 4, h: 4 }, search: { x: 8, y: 0, w: 4, h: 4 },
     today: { x: 0, y: 4, w: 2, h: 15 }, week: { x: 2, y: 4, w: 4, h: 15 }, cal: { x: 6, y: 4, w: 4, h: 15 }, meal: { x: 10, y: 4, w: 2, h: 6 }, memo: { x: 10, y: 10, w: 2, h: 9 },
-    cls: { x: 0, y: 19, w: 4, h: 13 }, ros: { x: 4, y: 19, w: 4, h: 13 }, todo: { x: 8, y: 19, w: 4, h: 6 }, dday: { x: 8, y: 25, w: 4, h: 7 } };
+    cls: { x: 0, y: 19, w: 4, h: 13 }, ros: { x: 4, y: 19, w: 4, h: 13 }, todo: { x: 8, y: 19, w: 4, h: 6 }, dday: { x: 8, y: 25, w: 4, h: 7 }, sros: { x: 0, y: 32, w: 12, h: 9 } };
   const ROW = 32, GAP = 10, FULL = 1300;
   let lay = {}, laid = [];   // 지금 화면의 배치. 직접 옮겼을 때만 cfg.lay에 저장
-  const WIDGETS = { today: '오늘 시간표', next: '수업까지 남은 시간', week: '이번 주 시간표', cls: '담임반 학급시간표', ros: '담임반 명렬', cal: '달력', meal: '급식', links: '바로가기', search: '검색 (구글·내 컴퓨터 파일)', todo: '할 일', memo: '메모', dday: 'D-day' };
+  const WIDGETS = { today: '오늘 시간표', next: '수업까지 남은 시간', week: '이번 주 시간표', cls: '담임반 학급시간표', ros: '담임반 명렬', sros: '담당교과 명렬', cal: '달력', meal: '급식', links: '바로가기', search: '검색 (구글·내 컴퓨터 파일)', todo: '할 일', memo: '메모', dday: 'D-day' };
   const $ = id => document.getElementById(id);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const host = m => { try { window.chrome.webview.postMessage(m); } catch (e) {} };   // PC 프로그램에 알림 (브라우저에서는 아무 일 없음)
   const read = (k, d) => { try { return JSON.parse(localStorage.getItem('alimi.' + k)) ?? d; } catch (e) { return d; } };
   const write = (k, v) => { try { localStorage.setItem('alimi.' + k, JSON.stringify(v)); } catch (e) {} };
 
-  let cfg = { name: '', mode: 'simple', theme: 'blue', w: ['next', 'links', 'search', 'week', 'cal', 'meal', 'memo', 'cls', 'ros', 'todo'], clk: 'digital', clkPos: 'left', date: true, cls: null, lay: {}, ...read('cfg', {}) };
+  let cfg = { name: '', mode: 'simple', theme: 'blue', w: ['next', 'links', 'search', 'week', 'cal', 'meal', 'memo', 'cls', 'ros', 'todo', 'sros'], clk: 'digital', clkPos: 'left', date: true, cls: null, lay: {}, ...read('cfg', {}) };
+  if (!cfg.sr) { cfg.sr = 1; if (!cfg.w.includes('sros')) cfg.w.push('sros'); if (cfg.name) write('cfg', cfg); }   // 나중에 생긴 카드라 쓰던 분 화면에도 한 번만 넣어 줌
+  let sros = read('sros', null) || { list: [], cur: '' };   // 담당교과 명렬 {list: [{id, label, src, r: 명렬}], cur: 보고 있는 id}. 이 컴퓨터에만 저장
   let ros = read('ros', null), arr = false, drag = null, rosAll = false, calM = '';
   let st = null, updated = '', okAt = null, failed = false;
   let news = read('news', []), mine = { todo: [], memo: '', dday: [], ev: {}, cool: true, cats: [], links: [['나이스', 'https://neis.go.kr'], ['K-에듀파인', 'https://klef.sen.go.kr'], ['개인시간표', 'https://ereverse01.github.io/work/personal-timetable/']], ...read('mine', {}) };
@@ -272,7 +276,12 @@
       return h + '</table>';
     },
     ros: () => !ros ? '<h2>담임반 명렬</h2><p class="none">가지고 있는 명렬 파일(엑셀·한글 hwpx)을 올리거나 이 창에 끌어다 놓으세요. 전체 반 파일이면 담임반만 골라 넣어요. 이 컴퓨터에만 저장돼요.</p><button data-ros="pick">파일 올리기</button>'
-      : '<div class="bar"><h2 style="margin:0;flex:1">' + (ros.cls ? esc(ros.cls) + ' ' : '') + '명렬 <small class="none">' + ros.rows.length + '명</small></h2><button data-ros="open">크게 보기</button></div>' + students(ros.rows),
+      : '<div class="bar"><h2 style="margin:0;flex:1">' + (ros.cls ? esc(ros.cls) + ' ' : '') + '명렬 <small class="none">' + ros.rows.length + '명</small></h2><button data-ros="open">크게 보기</button></div>' + students(ros),
+    sros() {
+      const x = sros.list.find(x => x.id === sros.cur) || sros.list[0];
+      if (!x) return '<h2>담당교과 명렬</h2><p class="none">수업하는 반의 명렬 파일(엑셀·한글 hwpx)을 올리세요. 여러 파일을 한 번에 골라도 되고, 전체 반 파일이면 수업하는 반만 골라 넣어요. 이 컴퓨터에만 저장돼요.</p><button data-ros="spick">파일 올리기</button>';
+      return '<div class="bar"><h2 style="margin:0;flex:1">담당교과 명렬 <small class="none">' + esc(x.label) + ' · ' + x.r.rows.length + '명</small></h2><button data-ros="spick">추가</button><button data-ros="sopen">크게 보기</button></div><div class="tabs">' + tabs('sc', x.id) + '</div>' + students(x.r);
+    },
     cal() {
       const m = calM || day.slice(0, 7), first = m + '-01', s0 = TT.addDays(first, -TT.parseIso(first).getDay()), sel = day;
       let h = '<div class="bar"><h2 style="margin:0;flex:1">' + m.slice(0, 4) + '년 ' + +m.slice(5) + '월</h2><button data-cal="-1" aria-label="이전 달">◀</button><button data-cal="0">이번 달</button><button data-cal="1" aria-label="다음 달">▶</button></div><table class="cal"><tr>' + ['일', '월', '화', '수', '목', '금', '토'].map(x => '<th>' + x + '</th>').join('') + '</tr>';
@@ -312,13 +321,21 @@
   const url = v => { v = v.trim(); if (!/^[a-z][a-z\d+.-]*:/i.test(v) || /^[\w.-]+:\d/.test(v)) v = 'https://' + v; try { const u = new URL(v); return /^https?:$/.test(u.protocol) ? u.href : ''; } catch (e) { return ''; } };
   const schoolEv = d => { const i = st.data && st.data.dayInfo[d]; return i ? [...new Set([i.note, ...i.events.map(e => e.text)].filter(Boolean))] : []; };
   const dayEv = d => [...schoolEv(d), ...(mine.ev[d] || []), ...mine.dday.filter(x => x[1] === d).map(x => x[0])];
-  const students = rows => '<div class="st">' + rows.map(r => '<div>' + (ros.no >= 0 ? '<small>' + esc(r[ros.no]) + '</small>' : '') + esc(r[ros.name]) + '</div>').join('') + '</div>';
+  // 이름 위의 작은 글씨: 번호, 여러 반이 섞인 명렬이면 '1-3 5' 또는 학번
+  const tag = (r, x) => {
+    const col = re => r.head.findIndex(h => re.test(h.replace(/ /g, ''))), id = col(/^학번$/), no = r.no >= 0 ? x[r.no] : '';
+    if (id >= 0 && x[id] && (r.mix || !no)) return x[id];
+    if (!r.mix || /^\d{4,}$/.test(no)) return no;
+    const c = x[col(/^학급$/)] || (v => v && (/^\d+$/.test(v) ? v + '반' : v))(x[col(/^반$/)]) || ''; return (c + ' ' + no).trim();
+  };
+  const students = (r, rows) => '<div class="st">' + (rows || r.rows).map(x => { const t = tag(r, x); return '<div>' + (t ? '<small>' + esc(t) + '</small>' : '') + esc(x[r.name]) + '</div>'; }).join('') + '</div>';
+  const tabs = (k, id) => sros.list.map(x => '<button data-' + k + '="' + x.id + '"' + (x.id === id ? ' class="pri" aria-pressed="true"' : '') + '>' + esc(x.label) + '</button>').join('');
   const notes = a => a.length ? '<div class="notes">' + a.map(x => '<span>' + esc(x) + '</span>').join('') + '</div>' : '';
   const foot = () => { const f = $('foot'); if (f) f.textContent = failed ? '⚠ 인터넷 연결을 확인해 주세요.' + (st ? ' 마지막으로 받은 시간표예요.' : '') : okAt ? '✔ ' + okAt.toTimeString().slice(0, 5) + ' 확인 · 바뀌면 알려 드려요' : '확인하는 중…'; };
   function render() {
     document.documentElement.dataset.theme = cfg.theme;
     document.body.classList.toggle('dash', cfg.mode === 'dash');
-    $('openRos').hidden = !ros;
+    $('openRos').hidden = !ros && !sros.list.length;
     $('who').textContent = cfg.name ? cfg.name + ' 선생님' : '시간표 알리미';
     renderNews();
     if (!st) { $('main').innerHTML = '<p class="none">' + (failed ? '시간표를 불러오지 못했어요. 인터넷이 연결되면 다시 불러와요.' : '시간표를 불러오는 중…') + '</p>'; return; }
@@ -379,36 +396,94 @@
   });
   window.addEventListener('resize', () => { if (!st || !cfg.name || drag) return; if (document.body.classList.contains('free') !== wide()) { if (!typing()) render(); } else if (wide()) place(laid); });
   /* ---------- 명렬 ---------- */
-  function openRos() {
-    if (!ros) return;
-    $('rosBox').innerHTML = '<div class="bar"><h2 id="rosT" style="margin:0;flex:1 0 auto">' + esc(ros.cls || clsName(homeCls()) || '담임반') + ' 명렬 · ' + ros.rows.length + '명</h2><input id="rosQ" placeholder="이름 찾기" aria-label="이름 찾기" style="width:120px"><button data-ros="all">' + (rosAll ? '이름만' : '모든 칸') + '</button><button data-ros="pick">새 파일로 바꾸기</button><button data-ros="del">지우기</button><button data-ros="close" class="pri">닫기</button></div><div id="rosL"></div><p class="foot" style="margin-top:8px">이 컴퓨터에만 저장돼요. 화면을 학생들에게 보여 줄 때는 닫아 주세요.</p>';
+  // 명렬 창: rosSel = 'home'(담임반) 또는 담당교과 명렬의 id
+  let rosSel = 'home', rosFor = 'home', pend = null;
+  const subOf = id => sros.list.find(x => x.id === id), rosNow = () => rosSel === 'home' ? ros : (subOf(rosSel) || {}).r;
+  const homeName = () => (ros && ros.cls) || clsName(homeCls()) || '';
+  const srSave = next => { const was = localStorage.getItem('alimi.sros'); write('sros', next); if (localStorage.getItem('alimi.sros') !== JSON.stringify(next)) { try { if (was) localStorage.setItem('alimi.sros', was); } catch (e) {} alert('저장할 자리가 모자라요. 안 쓰는 명렬을 지우고 다시 해 주세요.'); return false; } sros = next; return true; };
+  function openRos(sel) {
+    if (sel) rosSel = sel;
+    if (!rosNow()) rosSel = ros ? 'home' : (sros.list[0] || {}).id;
+    const r = rosNow(); pend = null; if (!r) { $('ros').hidden = true; return; }
+    const home = rosSel === 'home', name = home ? (homeName() || '담임반') : subOf(rosSel).label;
+    $('rosBox').innerHTML = (sros.list.length ? '<div class="tabs">' + (ros ? '<button data-rt="home"' + (home ? ' class="pri" aria-pressed="true"' : '') + '>담임반</button>' : '') + tabs('rt', rosSel) + '</div>' : '')
+      + '<div class="bar"><h2 id="rosT" style="margin:0;flex:1 0 auto">' + esc(name) + ' 명렬 · ' + r.rows.length + '명</h2><input id="rosQ" placeholder="이름 찾기" aria-label="이름 찾기" style="width:120px"><button data-ros="all">' + (rosAll ? '이름만' : '모든 칸') + '</button>' + (home ? '<button data-ros="pick">새 파일로 바꾸기</button>' : '<button data-ros="name">이름 바꾸기</button><button data-ros="spick">파일 추가</button>') + '<button data-ros="del">지우기</button><button data-ros="close" class="pri">닫기</button></div><div id="rosL"></div><p class="foot" style="margin-top:8px">이 컴퓨터에만 저장돼요. 화면을 학생들에게 보여 줄 때는 닫아 주세요.</p>';
     rosList(''); $('ros').hidden = false; $('rosQ').focus();
   }
   function rosList(q) {
-    const rows = ros.rows.filter(r => !q || r.some(x => x.replace(/ /g, '').includes(q)));
-    $('rosL').innerHTML = !rows.length ? '<p class="none">찾는 학생이 없어요.</p>' : rosAll ? '<div class="full"><table><tr>' + ros.head.map(x => '<th>' + esc(x) + '</th>').join('') + '</tr>' + rows.map(r => '<tr>' + r.map(x => '<td>' + esc(x) + '</td>').join('') + '</tr>').join('') + '</table></div>' : students(rows);
+    const ros = rosNow(), rows = ros.rows.filter(r => !q || r.some(x => x.replace(/ /g, '').includes(q)));
+    $('rosL').innerHTML = !rows.length ? '<p class="none">찾는 학생이 없어요.</p>' : rosAll ? '<div class="full"><table><tr>' + ros.head.map(x => '<th>' + esc(x) + '</th>').join('') + '</tr>' + rows.map(r => '<tr>' + r.map(x => '<td>' + esc(x) + '</td>').join('') + '</tr>').join('') + '</table></div>' : students(ros, rows);
   }
+  const edges = r => { const who = x => (tag(r, x) ? tag(r, x) + (/^\d{1,3}$/.test(tag(r, x)) ? '번' : '') + ' ' : '') + x[r.name], n = r.rows.length; return n > 1 ? who(r.rows[0]) + ' ~ ' + who(r.rows[n - 1]) : who(r.rows[0]); };
+  const moved = (a, b) => { const d = ROSTER.changes(a, b), l = (t, a) => a.length ? '\n' + t + ' ' + a.length + '명: ' + a.slice(0, 10).join(', ') + (a.length > 10 ? ' 등' : '') : ''; return l('들어온 학생', d.add) + l('빠진 학생', d.out); };
   async function loadRos(f) {
     if (!f) return;
     try { const r = await ROSTER.read(f, clsName(homeCls()));
-      const who = i => (r.no >= 0 && r.rows[i][r.no] ? r.rows[i][r.no] + '번 ' : '') + r.rows[i][r.name], n = r.rows.length;
-      const found = (r.cls ? r.cls + '반 ' : '') + n + '명을 찾았어요.\n' + (n > 1 ? who(0) + ' ~ ' + who(n - 1) : who(0)) + '\n';
+      const found = (r.cls ? r.cls + '반 ' : '') + r.rows.length + '명을 찾았어요.\n' + edges(r) + '\n';
       if (!ros && !confirm(found + (r.cls ? '' : '\n파일에 몇 반인지 적혀 있지 않아요. 우리 반이 맞는지 꼭 확인해 주세요.') + '\n이대로 넣을까요?')) return;
-      if (ros) {
-        const d = ROSTER.changes(ros, r), l = (t, a) => a.length ? '\n' + t + ' ' + a.length + '명: ' + a.slice(0, 10).join(', ') + (a.length > 10 ? ' 등' : '') : '';
-        if (!confirm(found + '\n지금 명렬(' + ros.rows.length + '명)을 새 파일(' + r.rows.length + '명)로 바꿀까요?\n' + (l('들어온 학생', d.add) + l('빠진 학생', d.out) || '\n이름은 그대로예요.'))) return;
-      } ros = r; write('ros', ros); rosAll = false; render(); openRos(); }
+      if (ros && !confirm(found + '\n지금 명렬(' + ros.rows.length + '명)을 새 파일(' + r.rows.length + '명)로 바꿀까요?\n' + (moved(ros, r) || '\n이름은 그대로예요.'))) return;
+      ros = r; write('ros', ros); rosAll = false; render(); openRos('home'); }
     catch (e) { alert('명렬을 읽지 못했어요.\n' + e.message); }
   }
-  $('openRos').onclick = openRos;
-  $('rosFile').onchange = e => { loadRos(e.target.files[0]); e.target.value = ''; };
+  /* 담당교과 명렬: 파일을 읽어 넣을 반을 고르게 한 뒤, 고른 것만 저장 */
+  async function loadSub(files) {
+    const cls = [], all = [], bad = []; let multi = false, small = false;
+    for (const f of files) try {
+      const g = await ROSTER.readAll(f), base = f.name.replace(/\.[^.]+$/, ''), t = r => !r.title || /^(sheet|시트)\s*\d*$/i.test(r.title) ? base + (g.wholes.length > 1 && r.title ? ' ' + r.title : '') : r.title;
+      const item = c => r => { const src = c && r.cls && !r.mix ? r.cls : t(r), was = sros.list.find(x => x.src === src); return { r, src, label: was ? was.label : src.slice(0, 20), on: true }; };
+      cls.push(...g.classes.map(item(true))); all.push(...g.wholes.map(item(false))); multi = multi || g.multi; small = small || g.small;
+    } catch (e) { bad.push(f.name + ': ' + e.message); }
+    if (bad.length) alert('읽지 못한 파일이 있어요.\n' + bad.join('\n'));
+    if (!cls.length) return;
+    [cls, all].forEach(a => a.forEach((x, i) => { const b = x.label; for (let n = 2; a.slice(0, i).some(y => y.label === x.label); n++) x.label = b.slice(0, 16) + ' (' + n + ')'; }));
+    const mine = st ? TT.teach(st, cfg.name) : [], hit = cls.some(x => mine.includes(x.src));
+    if (hit) cls.forEach(x => { x.on = mine.includes(x.src) || !x.r.cls; }); else if (cls.length > 10) cls.forEach(x => { x.on = false; });
+    pend = { cls, all, multi, hit, mode: multi && small ? 'all' : 'cls' }; subBox(); $('ros').hidden = false; $('rosBox').querySelector('.pri').focus();
+  }
+  function subBox() {
+    const a = pend[pend.mode];
+    $('rosBox').innerHTML = '<h2 id="rosT" style="margin:0 0 6px">담당교과 명렬 넣기</h2>'
+      + (pend.multi ? '<div class="pm"><label><input type="radio" name="pm" value="cls"' + (pend.mode === 'cls' ? ' checked' : '') + '> 반별로 나누기</label><label><input type="radio" name="pm" value="all"' + (pend.mode === 'all' ? ' checked' : '') + '> 나누지 않고 한 명렬로 (선택과목·이동수업)</label></div>' : '')
+      + '<p class="none" style="margin:4px 0">' + (pend.mode === 'cls' && pend.hit ? '시간표를 보고 수업하는 반을 미리 골랐어요. ' : '') + '체크한 것만 저장해요. 이름은 고칠 수 있어요.</p>' + (a.length > 3 ? '<button data-ros="every">모두 고르기 / 풀기</button>' : '')
+      + a.map((x, i) => { const was = subOf2(x.label), m = was && moved(was.r, x.r); return '<div class="pr"><input type="checkbox" data-po="' + i + '"' + (x.on ? ' checked' : '') + ' aria-label="' + esc(x.label) + ' 넣기"><input data-pl="' + i + '" value="' + esc(x.label) + '" maxlength="20" aria-label="명렬 이름"><span>' + x.r.rows.length + '명 · ' + esc(edges(x.r)) + (x.r.unsure ? '<br><b>몇 반인지 표시가 없는 학생이 있어 한 명렬로 묶었어요.</b>' : '') + (was ? '<br><b>있던 명렬(' + was.r.rows.length + '명)을 바꿔요.</b> ' + esc(m.trim() || '이름은 그대로예요.') : '') + '</span></div>'; }).join('')
+      + '<p id="pErr" role="alert" style="color:#c0392b;margin:6px 0 0"></p><div class="row" style="justify-content:flex-end;margin-top:10px"><button data-ros="close">취소</button><button data-ros="put" class="pri">넣기</button></div>';
+  }
+  const subOf2 = label => sros.list.find(x => x.label === label);
+  function putSub() {
+    const a = pend[pend.mode].filter(x => x.on), say = t => { $('pErr').textContent = t; };
+    if (!a.length) return say('넣을 명렬을 하나 이상 골라 주세요.');
+    if (a.some(x => !x.label)) return say('명렬 이름을 적어 주세요.');
+    if (new Set(a.map(x => x.label)).size < a.length) return say('이름이 같은 명렬이 있어요. 이름을 다르게 적어 주세요.');
+    const list = [...sros.list]; let first = '';
+    a.forEach((x, i) => { const at = list.findIndex(y => y.label === x.label), id = at >= 0 ? list[at].id : 's' + Date.now().toString(36) + i, v = { id, label: x.label, src: x.src, r: x.r }; if (at >= 0) list[at] = v; else list.push(v); first = first || id; });
+    if (!srSave({ list, cur: first })) return;
+    rosAll = false; render(); openRos(first);
+  }
+  $('openRos').onclick = () => openRos(ros ? 'home' : sros.cur);
+  $('rosFile').onchange = e => { const f = [...e.target.files]; if (!f.length) return; if (rosFor === 'home') loadRos(f[0]); else loadSub(f); e.target.value = ''; };
+  const pickFile = k => { rosFor = k; $('rosFile').multiple = k !== 'home'; $('rosFile').click(); };
   $('ros').addEventListener('input', e => { if (e.target.id === 'rosQ') rosList(e.target.value.replace(/ /g, '')); });
-  $('ros').addEventListener('click', e => { if (e.target === $('ros')) $('ros').hidden = true; });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('ros').hidden) $('ros').hidden = true; });
+  $('ros').addEventListener('change', e => {
+    const t = e.target, a = pend && pend[pend.mode]; if (!a) return;
+    if (t.name === 'pm') { pend.mode = t.value; subBox(); $('rosBox').querySelector('[name=pm]:checked').focus(); }
+    if (t.dataset.po) a[+t.dataset.po].on = t.checked;
+    if (t.dataset.pl) { const i = +t.dataset.pl, was = a[i].label; a[i].label = t.value.trim(); if (subOf2(was) || subOf2(a[i].label)) subBox(); }
+  });
+  $('ros').addEventListener('click', e => { if (e.target === $('ros') && !pend) $('ros').hidden = true; });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('ros').hidden) { $('ros').hidden = true; pend = null; } });
+  // 끌어다 놓은 파일: 두 명렬 칸이 다 있으면 어디에 넣을지 물어봄
+  let dropped = null;
+  function dropFiles(files) {
+    const dash = cfg.mode === 'dash', s = dash && cfg.w.includes('sros'), h = !dash || cfg.w.includes('ros');
+    if (!s) return loadRos(files[0]); if (!h) return loadSub(files);
+    dropped = files; pend = null;
+    $('rosBox').innerHTML = '<h2 id="rosT" style="margin:0 0 10px">어디에 넣을까요?</h2><div class="row" style="flex-wrap:wrap"><button data-ros="dh">담임반 명렬</button><button data-ros="ds">담당교과 명렬</button><button data-ros="close">취소</button></div>';
+    $('ros').hidden = false; $('rosBox').querySelector('button').focus();
+  }
   const isFile = e => e.dataTransfer && [...e.dataTransfer.types].includes('Files');
   document.addEventListener('dragover', e => { if (isFile(e)) { e.preventDefault(); document.body.classList.add('dropping'); } });
   document.addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('dropping'); });
-  document.addEventListener('drop', e => { document.body.classList.remove('dropping'); if (isFile(e)) { e.preventDefault(); loadRos(e.dataTransfer.files[0]); } });
+  document.addEventListener('drop', e => { document.body.classList.remove('dropping'); if (isFile(e)) { e.preventDefault(); dropFiles([...e.dataTransfer.files]); } });
   /* ---------- 이름으로 찾기 · 검색 ---------- */
   document.addEventListener('submit', e => {
     const f = e.target, d = f.dataset; if (!d.look && !d.goo && !d.fnd) return;
@@ -568,11 +643,24 @@
     if (b.dataset.day) { day = b.dataset.day; calM = day.slice(0, 7); render(); const x = document.querySelector('[data-day="' + day + '"]'); if (x) x.focus(); }
     if (b.dataset.cal) { const m = TT.parseIso((calM || day.slice(0, 7)) + '-01'); m.setMonth(m.getMonth() + +b.dataset.cal); calM = b.dataset.cal === '0' ? today().slice(0, 7) : TT.iso(m).slice(0, 7); const k = b.dataset.cal; render(); document.querySelector('[data-cal="' + k + '"]').focus(); }
     const r = b.dataset.ros;
-    if (r === 'pick') $('rosFile').click();
-    if (r === 'open') openRos();
-    if (r === 'close') $('ros').hidden = true;
+    if (r === 'pick') pickFile('home');
+    if (r === 'spick') pickFile('sub');
+    if (r === 'open') openRos('home');
+    if (r === 'sopen') openRos(sros.cur);
+    if (r === 'close') { $('ros').hidden = true; pend = null; }
     if (r === 'all') { rosAll = !rosAll; openRos(); }
-    if (r === 'del' && confirm('이 컴퓨터에 저장된 명렬을 지울까요?')) { ros = null; try { localStorage.removeItem('alimi.ros'); } catch (x) {} $('ros').hidden = true; render(); }
+    if (r === 'every') { const a = pend[pend.mode], on = !a.every(x => x.on); a.forEach(x => { x.on = on; }); subBox(); $('rosBox').querySelector('[data-ros=every]').focus(); }
+    if (r === 'put') putSub();
+    if (r === 'dh') { $('ros').hidden = true; loadRos(dropped[0]); }
+    if (r === 'ds') { $('ros').hidden = true; loadSub(dropped); }
+    if (r === 'name') {
+      const x = subOf(rosSel), v = (prompt('명렬 이름', x.label) || '').trim().slice(0, 20);
+      if (v && v !== x.label) { if (subOf2(v)) alert('같은 이름의 명렬이 있어요.'); else if (srSave({ ...sros, list: sros.list.map(y => y === x ? { ...x, label: v } : y) })) { render(); openRos(); } }
+    }
+    if (r === 'del' && rosSel === 'home' && confirm('이 컴퓨터에 저장된 담임반 명렬을 지울까요?')) { ros = null; try { localStorage.removeItem('alimi.ros'); } catch (x) {} $('ros').hidden = true; render(); }
+    else if (r === 'del' && rosSel !== 'home' && confirm('‘' + subOf(rosSel).label + '’ 명렬을 이 컴퓨터에서 지울까요?')) { const list = sros.list.filter(x => x.id !== rosSel); srSave({ list, cur: (list[0] || {}).id || '' }); render(); if (list.length) openRos(sros.cur); else $('ros').hidden = true; }
+    if (b.dataset.rt) { if (b.dataset.rt !== 'home') { srSave({ ...sros, cur: b.dataset.rt }); render(); } openRos(b.dataset.rt); $('rosBox').querySelector('[data-rt="' + rosSel + '"]').focus(); }
+    if (b.dataset.sc) { srSave({ ...sros, cur: b.dataset.sc }); render(); const x = document.querySelector('[data-sc="' + sros.cur + '"]'); if (x) x.focus(); }
     if (b.dataset.edit) { editing[b.dataset.edit] = !editing[b.dataset.edit]; render(); }
   });
   document.addEventListener('submit', e => {

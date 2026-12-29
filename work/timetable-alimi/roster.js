@@ -155,7 +155,7 @@
   function build(head, rows, name) {
     const w = Math.max(head.length, ...rows.map(r => r.length)), use = [];
     for (let c = 0; c < w; c++) if (rows.some(r => r[c])) use.push(c);
-    let no = use.findIndex(c => isNo(head[c] || ''));
+    let no = use.findIndex(c => /^(번호|출석번호)$/.test(flat(head[c] || ''))); if (no < 0) no = use.findIndex(c => isNo(head[c] || ''));   // '연번'과 '번호'가 다 있으면 번호
     if (no < 0) no = use.findIndex(c => c !== name && rows.every(r => /^\d{1,3}$/.test(r[c] || '')));
     return { head: use.map((c, i) => head[c] || (c === name ? '이름' : i === no ? '번호' : '')), rows: rows.map(r => use.map(c => r[c] || '')), name: use.indexOf(name), no };
   }
@@ -231,6 +231,7 @@
     blocks(sheet).forEach(r => {
       const col = re => r.head.findIndex(h => re.test(flat(h))), g = col(/^학년$/), c = col(/^(반|학급|학년반)$/), five = i => r.rows.every(x => /^[1-3][0-3]\d[0-6]\d$/.test(x[i])), part = {};
       let id = col(/^학번$/); if (id < 0) id = r.head.findIndex((h, i) => (!h || isNo(h)) && five(i));
+      if (id >= 0 && !r.head[id]) r.head[id] = '학번';
       let lg = '', lc = '';   // 합친 칸은 첫 줄에만 값이 있으므로 이어서 씀
       r.rows.forEach(x => {
         let k = r.cls;
@@ -260,12 +261,34 @@
     if (!mine.length) throw new Error('이 파일에는 ' + want + '반이 없어요. (들어 있는 반: ' + known.slice(0, 8).join(', ') + (known.length > 8 ? ' 등' : '') + ')\n담임반이 다르면 ⚙ 설정에서 바꿔 주세요.' + (errs.length ? '\n읽지 못한 시트도 있어요: ' + errs[0].message : ''));
     return most(mine);
   }
+  // 담당교과용: 시트마다 반별로도, 한 덩어리로도 돌려준다 → {classes: [명렬…], wholes: [명렬…], multi(한 시트에 여러 반), small(반마다 몇 명뿐 = 선택과목)}
+  function whole(parts, title) {
+    const ks = new Set(parts.map(p => p.cls)), seq = p => p.no >= 0 && !/^(번호|번|출석번호|no\.?)$/i.test(flat(p.head[p.no]));
+    if (parts.length === 1) return { ...parts[0], title, cls: parts[0].cls === '?' ? '' : parts[0].cls, mix: parts[0].head.some(h => /^반$/.test(flat(h))) && !parts[0].cls };
+    const add = parts.map(p => ({ ...p, head: ['학급', ...p.head], rows: p.rows.map(x => [p.cls === '?' ? '' : p.cls, ...x]), name: p.name + 1, no: p.no < 0 || seq(p) ? -1 : p.no + 1 }));
+    return { ...add.reduce(merge), title, cls: '', mix: true, unsure: ks.has('?') };
+  }
+  function groups(sheets) {
+    const by = {}, loose = [], wholes = [], errs = []; let n = 0, k = 0;
+    sheets.forEach(s => {
+      const t = s.title || ''; let parts;
+      try { parts = split(s); } catch (e) { try { wholes.push(whole(blocks(s), t)); loose.push(wholes[wholes.length - 1]); } catch (x) { errs.push(x); } return; }
+      parts.sort((a, b) => parseInt(a.cls) - parseInt(b.cls) || (a.cls.slice(2) - b.cls.slice(2)) || 0);
+      const w = whole(parts, t), known = parts.filter(p => p.cls && p.cls !== '?'); wholes.push(w);
+      if (known.length !== parts.length) { loose.push(w); return; }
+      if (parts.length > 1) { k += parts.length; n += w.rows.length; }
+      known.forEach(p => { if (!by[p.cls] || by[p.cls].rows.length < p.rows.length) by[p.cls] = p; });
+    });
+    if (!wholes.length) throw errs[0] || new Error('빈 파일이에요.');
+    const ord = c => c.split('-').reduce((a, x) => a * 100 + +x, 0);
+    return { classes: [...Object.values(by).sort((a, b) => ord(a.cls) - ord(b.cls)), ...loose], wholes, multi: k > 0, small: k > 0 && n / k <= 12 };
+  }
   // 새 명렬에서 들어온·빠진 학생
   function changes(a, b) {
     const n = r => r.rows.map(x => x[r.name]), left = (x, y) => { const c = [...y]; return x.filter(v => { const i = c.indexOf(v); if (i < 0) return true; c.splice(i, 1); return false; }); };
     return { add: left(n(b), n(a)), out: left(n(a), n(b)) };
   }
-  async function read(file, want) {
+  async function sheetsOf(file) {
     const buf = await file.arrayBuffer(), b = new Uint8Array(buf);
     const text = () => { let t; try { t = new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch (e) { t = new TextDecoder(b[0] === 0xff && b[1] === 0xfe ? 'utf-16le' : 'euc-kr').decode(buf); } return t.replace(/^\uFEFF/, ''); };
     let sheets;
@@ -273,8 +296,10 @@
     else if (b[0] === 0xd0 && b[1] === 0xcf) { try { sheets = xls(buf); } catch (e) { throw e instanceof RangeError || e instanceof TypeError ? new Error('엑셀 파일을 읽지 못했어요. 엑셀에서 열어 xlsx로 저장한 뒤 올려 주세요.') : e; } }
     else if (b[0] === 0x25 && b[1] === 0x50) throw new Error('PDF는 읽지 못해요. 엑셀 파일로 받아 올려 주세요.');
     else { const t = text(); if (/^\s*</.test(t) && /<table/i.test(t)) sheets = html(t); else if (/\.(csv|txt)$/i.test(file.name)) sheets = [csv(t)]; else throw new Error('엑셀(xlsx, xls), 한글(hwpx), csv 파일만 읽을 수 있어요.'); }
-    return { ...pick(sheets, want), file: file.name };
+    return sheets;
   }
-  root.ROSTER = { read, fromRows, csv, xls, pick, changes };
+  const read = async (file, want) => ({ ...pick(await sheetsOf(file), want), file: file.name });
+  const readAll = async file => groups(await sheetsOf(file));
+  root.ROSTER = { read, readAll, groups, fromRows, csv, xls, pick, changes };
   if (typeof module !== 'undefined') module.exports = root.ROSTER;
 })(typeof window !== 'undefined' ? window : globalThis);

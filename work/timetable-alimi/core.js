@@ -111,6 +111,12 @@
     const b = [...new Set(((st.data || {}).lessons || []).map(l => l.place))].filter(x => /^\d+반$/.test(x)).sort((x, y) => parseInt(x) - parseInt(y)).map(x => ({ col: 'c:' + x, label: '3-' + x.replace('반', '') }));
     return a.concat(b);
   }
+  // 이 선생님이 수업하는 반 ['1-3', …] (선택과목처럼 반 이름이 아닌 곳은 뺌)
+  function teach(st, name) {
+    const out = new Set(), put = (col, t) => { if (names(t).includes(name)) { const l = label(st, col); if (/^[1-3]-\d+$/.test(l)) out.add(l); } };
+    ((st.g12 || {}).lessons || []).forEach(l => put('a:' + l.col, l.teacher)); ((st.data || {}).lessons || []).forEach(l => { if (!l.deleted) put('c:' + l.place, l.teacher); });
+    return [...out];
+  }
   // 담임·부담임 배정 기록에서 이 선생님의 담임반 찾기 (없으면 '')
   function homeOf(st, name) {
     for (const m of Object.values(st.chg || {})) for (const [k, v] of Object.entries(m)) if (v.h && v.s === '담임' && names(v.t).includes(name)) return k.slice(k.indexOf('|') + 1);
@@ -154,6 +160,6 @@
   const slot = c => md(c.d) + '(' + dowOf(c.d) + ') ' + c.p + '교시';
   const changeText = c => slot(c) + ': ' + (c.from && c.to ? c.from + ' → ' + c.to : c.to ? c.to + ' 수업이 생겼어요' : c.from + ' 수업이 빠졌어요');
 
-  root.TT = { iso, parseIso, addDays, dowOf, isWeekend, md, monday, school, names, dayCells, myDay, teachers, snapshot, diff, slot, changeText, classes, homeOf, classDay, mins, nextInfo, bellOf };
+  root.TT = { iso, parseIso, addDays, dowOf, isWeekend, md, monday, school, names, dayCells, myDay, teachers, teach, snapshot, diff, slot, changeText, classes, homeOf, classDay, mins, nextInfo, bellOf };
   if (typeof module !== 'undefined') module.exports = root.TT;
 })(typeof window !== 'undefined' ? window : globalThis);
