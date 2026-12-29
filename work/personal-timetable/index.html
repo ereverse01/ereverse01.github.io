@@ -1468,10 +1468,15 @@
   const dow3 = d => { const i = D && D.dayInfo[d], m = i && (i.note || '').match(/([월화수목금])요일\s*수업/); return m ? m[1] : dowOf(d); };
   const slot3 = (d, p) => (W && W.slot3 && W.slot3[dow3(d) + '|' + p]) || '';
   const cols3 = () => places3().filter(x => /^\d+반$|^선택과목|^교과교실/.test(x)).map(x => 'c:' + x);
+  // 수능 뒤 3학년은 과목 구분이 없음 → 이 기간에는 선택·공통을 따지지 않고, 같은 반 수업끼리 선생님만 안 겹치면 제안
+  const FREE3 = ['2026-12-29', '2027-01-07'];
+  const free3 = d => d >= FREE3[0] && d <= FREE3[1];
+  const has3 = (d, p) => Object.values(dayCells(d).cells).some(c => c.p === p && c.col.startsWith('c:') && names(c.t).length);
   // 칸의 종류: 'A2'처럼 묶음 이름 / 'C' 공통과목 / '' 모름·교체 대상 아님
   function kindOf(d, p, col, c) {
     if (c && c.home) return '';   // 담임·부담임 시간은 교체 대상 아님
     if (col.startsWith('a:')) return isGrp(c) ? c.s : 'C';
+    if (free3(d)) return cols3().includes(col) ? 'C' : '';
     const k = slot3(d, p);
     return k === 'C' ? (/^c:\d+반$/.test(col) ? 'C' : '') : cols3().includes(col) ? k : '';
   }
@@ -1498,7 +1503,9 @@
     const g = col.startsWith('c:') ? 3 : X0.g;
     const cols = grp ? gradeCols(g) : [col];
     const X = unitAt(d, p, cols);
-    const res = { grp, cols, X, two: [], three: [], from, to, g };
+    const free = g === 3 && free3(d);
+    if (free) { if (from < FREE3[0]) from = FREE3[0]; if (to > FREE3[1]) to = FREE3[1]; }
+    const res = { grp, cols, X, two: [], three: [], from, to, g, free };
     if (!kind) return { ...res, why: g === 3 && !(W && W.slot3) ? '3학년 선택·공통 시간 정보가 아직 없어요. 담당자 화면에서 요일별 전체시간표 파일을 한 번 다시 올려 주세요.' : '선택과목인지 공통과목인지 알 수 없는 칸이라 조합을 찾지 않아요.' };
     if (isPast(d, p)) return { ...res, why: '이미 지난 수업이라 교체 조합을 찾지 않아요.' };
     if (X) X.blk = kind;
@@ -1509,6 +1516,8 @@
       const dc = dayCells(dd);
       for (let pp = 1; pp <= dc.maxP; pp++) {
         if ((dd === d && pp === p) || isPast(dd, pp)) continue;   // 지난 수업은 빼기
+        if (g === 3 && free3(dd) !== free) continue;   // 과목을 안 따지는 기간은 그 기간끼리만
+        if (free && !has3(dd, pp)) continue;   // 3학년 수업이 없는 교시(5·6교시)로는 안 옮김
         const u = unitAt(dd, pp, cols);
         if (!u) continue;
         const main = grp ? Object.values(u.cells).find(Boolean) : u.cells[col];
@@ -1583,6 +1592,7 @@
     if (mode === 'range') { const rg = getRange(); if (rg) [from, to] = rg; }
     const R = findCombos(key, from, to);
     comboState = { key, mode, R };
+    from = R.from; to = R.to;
     const who = R.grp ? R.X && R.X.blk + ' 묶음 (' + R.g + '학년 전체)' : colLabel(col) + ' ' + unitText(R.X || { cells: {} }, false);
     // 선생님 이름을 누르면 그 선생님 현재 시간표 팝업 (data-peek)
     const peekName = (n, u) => {
@@ -1604,7 +1614,7 @@
       + '<div class="crange">' + [['week', '이번 주'], ['2w', '2주 (다음 주까지)'], ['range', '조회 기간 (' + md(getRange() ? getRange()[0] : from) + '~' + md(getRange() ? getRange()[1] : to) + ')']]
         .map(([k, t]) => '<button data-crange="' + k + '"' + (k === mode ? ' class="on"' : '') + '>' + t + '</button>').join('') + '<button data-back="1">← 시간표로</button></div>'
       + '<p class="meta">' + md(from < today && today <= to ? today : from) + ' ~ ' + md(to) + ' 안에서 아무도 겹치지 않게 바꿀 수 있는 조합이에요. '
-      + (R.grp ? '선택과목 묶음은 그 학년 전체가 같이 움직이고, 다른 묶음하고만 바꿔요.' : '같은 반 공통과목끼리만 바꿔요 (선택과목 묶음과는 안 바꿈).') + '</p>';
+      + (R.free ? '3학년은 ' + md(FREE3[1]) + '까지 과목을 따지지 않고, 같은 반 수업끼리 선생님만 겹치지 않으면 제안해요.' : R.grp ? '선택과목 묶음은 그 학년 전체가 같이 움직이고, 다른 묶음하고만 바꿔요.' : '같은 반 공통과목끼리만 바꿔요 (선택과목 묶음과는 안 바꿈).') + '</p>';
     if (R.why) html += '<p class="msg">' + esc(R.why) + '</p>';
     else if (!R.X || !unitNames(R.X).length) html += '<p class="msg">이 칸에는 바꿀 수업이 없어요.</p>';
     else {
