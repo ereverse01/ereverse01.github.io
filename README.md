@@ -18,6 +18,7 @@
 | work/class-progress | 수업 진도표 |
 | work/jindo-share | 모두의 진도표 (배포용: 학사일정·시간표를 올려서 씀) |
 | work/personal-timetable | 개인시간표 |
+| work/timetable-alimi | 시간표 알리미 (컴퓨터를 켜면 내 시간표가 뜨는 배포용 프로그램) |
 | work/teacher-slot | 학력평가 시간표 교체 |
 | work/exam-maker | 시험문제 편집 |
 | work/file-share | QR 파일 교환 |
