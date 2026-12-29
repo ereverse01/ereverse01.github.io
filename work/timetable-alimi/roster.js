@@ -300,6 +300,33 @@
   }
   const read = async (file, want) => ({ ...pick(await sheetsOf(file), want), file: file.name });
   const readAll = async file => groups(await sheetsOf(file));
-  root.ROSTER = { read, readAll, groups, fromRows, csv, xls, pick, changes };
+  /* ---------- 엑셀 파일 만들기 (메모 내보내기) ---------- */
+  function zip(files) {
+    const enc = new TextEncoder(), crcOf = b => { let c = ~0; for (const x of b) { c ^= x; for (let k = 0; k < 8; k++) c = c & 1 ? (c >>> 1) ^ 0xedb88320 : c >>> 1; } return ~c >>> 0; }, parts = [], dir = []; let at = 0;
+    const head = (sig, n, fill) => { const b = new Uint8Array(n), v = new DataView(b.buffer); v.setUint32(0, sig, true); fill(v); return b; };
+    Object.entries(files).forEach(([name, text]) => {
+      const n = enc.encode(name), d = enc.encode(text), c = crcOf(d), sizes = (v, p) => { v.setUint16(p, 0x21, true); v.setUint32(p + 2, c, true); v.setUint32(p + 6, d.length, true); v.setUint32(p + 10, d.length, true); v.setUint16(p + 14, n.length, true); };
+      parts.push(head(0x04034b50, 30, v => { v.setUint16(4, 20, true); sizes(v, 12); }), n, d);
+      dir.push(head(0x02014b50, 46, v => { v.setUint16(4, 20, true); v.setUint16(6, 20, true); sizes(v, 14); v.setUint32(42, at, true); }), n); at += 30 + n.length + d.length;
+    });
+    const len = dir.reduce((a, x) => a + x.length, 0), k = dir.length / 2, all = [...parts, ...dir, head(0x06054b50, 22, v => { v.setUint16(8, k, true); v.setUint16(10, k, true); v.setUint32(12, len, true); v.setUint32(16, at, true); })];
+    const out = new Uint8Array(all.reduce((a, x) => a + x.length, 0)); let p = 0; all.forEach(x => { out.set(x, p); p += x.length; }); return out;
+  }
+  // rows: 첫 줄은 머리글. 숫자가 아니면 모두 글자로 넣으므로 '='로 시작해도 수식이 되지 않음
+  function toXlsx(rows, widths, title) {
+    const X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n', NS = 'http://schemas.openxmlformats.org/', M = NS + 'spreadsheetml/2006/main', R = NS + 'officeDocument/2006/relationships', P = NS + 'package/2006/', CT = 'application/vnd.openxmlformats-officedocument.spreadsheetml.';
+    const safe = s => String(s).replace(/\r\n?/g, '\n').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/g, '').slice(0, 32767).toWellFormed().replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const cell = (x, r, c) => { const a = String.fromCharCode(65 + c) + (r + 1), s = r ? 2 : 1; return typeof x === 'number' ? '<c r="' + a + '" s="' + s + '"><v>' + x + '</v></c>' : '<c r="' + a + '" s="' + s + '" t="inlineStr"><is><t xml:space="preserve">' + safe(x) + '</t></is></c>'; };
+    const bd = '<border><left/><right/><top/><bottom/></border><border>' + ['left', 'right', 'top', 'bottom'].map(k => '<' + k + ' style="thin"><color rgb="FFBFBFBF"/></' + k + '>').join('') + '</border>', al = '<alignment vertical="top" wrapText="1"/>';
+    return zip({
+      '[Content_Types].xml': X + '<Types xmlns="' + P + 'content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="' + CT + 'sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="' + CT + 'worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="' + CT + 'styles+xml"/></Types>',
+      '_rels/.rels': X + '<Relationships xmlns="' + P + 'relationships"><Relationship Id="rId1" Type="' + R + '/officeDocument" Target="xl/workbook.xml"/></Relationships>',
+      'xl/workbook.xml': X + '<workbook xmlns="' + M + '" xmlns:r="' + R + '"><sheets><sheet name="' + safe(title) + '" sheetId="1" r:id="rId1"/></sheets></workbook>',
+      'xl/_rels/workbook.xml.rels': X + '<Relationships xmlns="' + P + 'relationships"><Relationship Id="rId1" Type="' + R + '/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="' + R + '/styles" Target="styles.xml"/></Relationships>',
+      'xl/styles.xml': X + '<styleSheet xmlns="' + M + '"><fonts count="2"><font><sz val="11"/><name val="맑은 고딕"/></font><font><b/><sz val="11"/><name val="맑은 고딕"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE3EEFA"/></patternFill></fill></fills><borders count="2">' + bd + '</borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1">' + al + '</xf></cellXfs></styleSheet>',
+      'xl/worksheets/sheet1.xml': X + '<worksheet xmlns="' + M + '"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>' + widths.map((w, i) => '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + w + '" customWidth="1"/>').join('') + '</cols><sheetData>' + rows.map((r, i) => '<row r="' + (i + 1) + '">' + r.map((x, c) => cell(x, i, c)).join('') + '</row>').join('') + '</sheetData></worksheet>',
+    });
+  }
+  root.ROSTER = { toXlsx, read, readAll, groups, fromRows, csv, xls, pick, changes };
   if (typeof module !== 'undefined') module.exports = root.ROSTER;
 })(typeof window !== 'undefined' ? window : globalThis);

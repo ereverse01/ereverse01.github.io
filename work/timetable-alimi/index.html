@@ -132,7 +132,7 @@
 </form></div>
 <script src="core.js?v=5"></script>
 <script src="layout.js?v=4"></script>
-<script src="roster.js?v=5"></script>
+<script src="roster.js?v=6"></script>
 <script>
 (function () {
   'use strict';
@@ -450,9 +450,24 @@
   function noteList() {
     const r = rosNow(), here = r.rows.map(x => [x, noteOf(rosSel, r, x)]).filter(a => a[1]), left = sNotes.filter(v => v.r === rosSel && !here.some(a => a[1] === v));
     $('rosQ').value = ''; $('rosQ').disabled = true;
-    $('rosL').innerHTML = '<div class="bar"><b style="flex:1">📝 메모 ' + (here.length + left.length) + '개</b><button data-ros="names">명렬로 돌아가기</button></div>' + (here.length + left.length ? '' : '<p class="none">아직 메모가 없어요. 명렬에서 이름을 누르면 적을 수 있어요.</p>')
+    $('rosL').innerHTML = '<div class="bar"><b style="flex:1">📝 메모 ' + (here.length + left.length) + '개</b>' + (here.length + left.length ? '<button data-ros="xl">⬇ 엑셀로 저장</button>' : '') + (sNotes.some(v => v.r !== rosSel) ? '<button data-ros="xla">⬇ 모든 명렬 메모 저장</button>' : '') + '<button data-ros="names">명렬로 돌아가기</button></div>' + (here.length + left.length ? '' : '<p class="none">아직 메모가 없어요. 명렬에서 이름을 누르면 적을 수 있어요.</p>')
       + here.map(([x, v]) => '<div class="nl full">' + pupil(r, rosSel, x, '') + ' <small class="none">' + esc(tag(r, x)) + '</small><p>' + esc(v.m) + '</p></div>').join('')
       + left.map(v => '<div class="nl"><b>' + esc(v.n) + '</b> <small class="none">' + esc(v.t) + ' · 지금 명렬에 없는 학생</small> <button data-nx="' + sNotes.indexOf(v) + '">지우기</button><p>' + esc(v.m) + '</p></div>').join('');
+  }
+  // 메모를 엑셀 파일로 저장. ids = 넣을 명렬들
+  function noteXlsx(ids) {
+    const rows = [['명렬', '번호', '이름', '메모', '비고']], num = t => /^\d+$/.test(t) ? +t : t;
+    ids.forEach(id => {
+      const r = rosById(id), name = id === 'home' ? '담임반' + (homeName() ? ' ' + homeName() : '') : (subOf(id) || {}).label || '', got = [];
+      if (r) r.rows.forEach(x => { const v = noteOf(id, r, x); if (v) { got.push(v); rows.push([name, num(tag(r, x)), x[r.name], v.m.trim(), '']); } });
+      sNotes.filter(v => v.r === id && !got.includes(v)).forEach(v => rows.push([name, num(v.t), v.n, v.m.trim(), '지금 명렬에 없는 학생']));
+    });
+    if (rows.length < 2) return;
+    const who = ids.length > 1 ? '' : (ids[0] === 'home' ? '담임반' : subOf(ids[0]).label).replace(/[\\/:*?"<>|]/g, ' ').trim() + ' ', a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([ROSTER.toXlsx(rows, [14, 10, 12, 60, 22], '학생 메모')], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+    a.download = who + '학생 메모 ' + today() + '.xlsx'; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    let p = $('xlS'); if (!p) { p = document.createElement('p'); p.id = 'xlS'; p.className = 'foot'; p.setAttribute('role', 'status'); $('rosL').querySelector('.bar').after(p); }
+    p.textContent = '‘다운로드’ 폴더에 저장해요: ' + a.download + ' · 학생 정보가 들어 있으니 다 쓴 파일은 지워 주세요.';
   }
   $('note').addEventListener('input', e => { if (e.target.id === 'noteM') noteType(); });
   $('note').addEventListener('click', e => { if (e.target === $('note')) closeNote(); });
@@ -697,6 +712,8 @@
     if (r === 'put') putSub();
     if (r === 'notes') noteList();
     if (r === 'names') openRos();
+    if (r === 'xl') noteXlsx([rosSel]);
+    if (r === 'xla') noteXlsx([...new Set(['home', ...sros.list.map(x => x.id), ...sNotes.map(v => v.r)])]);
     if (b.dataset.st) openNote(b.dataset.st);
     if (b.dataset.nt === 'ok') closeNote();
     if (b.dataset.nt === 'del' && (!noteAt.v || confirm(noteAt.n + ' 학생의 메모를 지울까요?'))) { $('noteM').value = ''; noteType(); closeNote(); }

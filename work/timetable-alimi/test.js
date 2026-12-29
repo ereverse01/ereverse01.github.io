@@ -75,6 +75,10 @@ grp = R.groups([S('물리', [['반', '번호', '이름'], ['1', '3', '가나다'
 grp = R.groups([S('Sheet1', [['번호', '이름'], ['1', '가나다'], ['2', '나다라']])]); A.equal(grp.classes.length, 1); A.equal(grp.classes[0].cls, '');
 A.throws(() => R.groups([S('빈 시트', [['글']])]));
 A.equal(R.pick([S('1-1', [['연번', '번호', '이름'], ['1', '2', '가나다'], ['2', '1', '나다라']])], '1-1').rows[0][2], '나다라');   // 연번보다 번호
+// 엑셀로 내보내기: 묶음 파일 모양과 특수 글자
+const xo = Buffer.from(R.toXlsx([['이름', '메모'], ['가나다', '=1+1 <b>&\u0001'], [3, '둘\n줄']], [10, 20], '학생 메모')), xt = xo.toString();
+A.equal(xo.readUInt32LE(0), 0x04034b50); A.equal(xo.readUInt16LE(xo.length - 12), 6); A.equal(xo.readUInt32LE(xo.readUInt32LE(xo.length - 6)), 0x02014b50);
+A.ok(xt.includes('=1+1 &lt;b&gt;&amp;</t>') && xt.includes('<v>3</v>') && xt.includes('둘\n줄') && !xt.includes('<f>'));
 // 담당자가 정한 교시 시각
 const bs = { ...st, bell: { base: { times: ['08:30'], len: 45 }, days: { '2027-01-07': { times: ['09:00'], len: 40, label: '단축수업' } } } };
 A.equal(T.bellOf(st, '2027-01-07').len, 50); A.equal(T.bellOf(bs, '2027-01-06').times[0], '08:30'); A.equal(T.bellOf(bs, '2027-01-07').label, '단축수업'); A.equal(T.bellOf(null, 'x').times.length, 8);
