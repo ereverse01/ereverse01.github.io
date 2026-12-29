@@ -1,8 +1,8 @@
 (() => {
 "use strict";
 const API = window.API_URL || "", DEMO = !API;
-const COLORS = [["yellow", "노랑", "#fff19a"], ["orange", "주황", "#ffd2a1"], ["pink", "분홍", "#ffc9d6"], ["red", "다홍", "#ffb3a8"],
-  ["green", "연두", "#d3f0a4"], ["mint", "민트", "#b5ecd9"], ["blue", "하늘", "#bfe1ff"], ["purple", "보라", "#dccfff"], ["white", "흰색", "#ffffff"], ["gray", "회색", "#dfe3e6"]];
+const COLORS = [["yellow", "노랑", "#ffe873"], ["orange", "주황", "#ffc48a"], ["pink", "분홍", "#ffbdd0"], ["red", "다홍", "#ffa99b"],
+  ["green", "연두", "#cbee8b"], ["mint", "민트", "#a3ebd0"], ["blue", "하늘", "#acd8ff"], ["purple", "보라", "#d3c4ff"], ["white", "흰색", "#ffffff"], ["gray", "회색", "#dde3ee"]];
 const THEMES = [["cork", "코르크", "pin"], ["chalk", "칠판", "magnet"], ["night", "밤하늘", "tape"], ["grid", "모눈종이", "tape"], ["sky", "하늘", "pin"], ["meadow", "꽃밭", "pin"],
   ["sea", "바다", "tape"], ["sunset", "노을", "tape"], ["hanji", "한지", "tape"], ["dots", "물방울", "pin"], ["wood", "나무", "pin"], ["stripe", "줄무늬", "tape"]];
 const hex = c => (COLORS.find(x => x[0] === c) || COLORS[0])[2];
@@ -100,10 +100,11 @@ async function home() {
   }
   if (!location.hash.startsWith("#b=")) drawHome();
 }
+const logo = () => h("h1.logo", { "aria-label": "붙임판" }, [..."붙임판"].map(c => h("span", { "aria-hidden": "true" }, c)));
 function gate(msg) {
   const input = h("input", { type: "password", autocomplete: "current-password", required: true });
   app.replaceChildren(h("form.gate", { onsubmit: e => { e.preventDefault(); pw = input.value; store.set(sessionStorage, "pw", pw); home(); } },
-    h("h1", {}, "붙임판"), h("p", {}, "글을 쓰러 왔다면 선생님이 준 주소나 QR 코드로 들어오세요."),
+    logo(), h("p", {}, "글을 쓰러 왔다면 선생님이 준 주소나 QR 코드로 들어오세요."),
     field("선생님 비밀번호", input), msg && h("p.err", { role: "alert" }, msg), h("button.btn.main", {}, "내 판 보기")));
 }
 const uniq = k => [...new Set(boards.map(b => b[k]).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ko", { numeric: true }));
@@ -116,7 +117,7 @@ function drawHome() {
   const names = [...groups.keys()].sort((a, b) => !a - !b || a.localeCompare(b, "ko", { numeric: true }));
   const seg = (k, t) => h("button", { type: "button", "aria-pressed": String(groupBy === k), onclick: () => { groupBy = k; drawHome(); } }, t);
   app.replaceChildren(h("div.home", {},
-    h("header", {}, h("h1", {}, "붙임판"), h("div.row", {},
+    h("header", {}, logo(), h("div.row", {},
       boards.length > 0 && h("button.btn", { onclick: e => exportXlsx(e.target, shown, "붙임판_모음") }, shown.length === boards.length ? "모든 판 엑셀로 받기" : "고른 판 엑셀로 받기"),
       h("button.btn.main", { onclick: () => boardForm() }, "새 판 만들기"))),
     boards.length > 0 && h("div.row.filters", {}, h("div.seg", {}, seg("klass", "반별"), seg("act", "활동별")),
@@ -126,7 +127,7 @@ function drawHome() {
 }
 function boardCard(b) {
   return h("article.bcard", {},
-    h("a", { href: "#b=" + b.id }, h("div.thumb.t-" + theme(b.theme)[0], {}, ["yellow", "pink", "blue", "green"].map((c, i) => h("i", { style: `left:${20 + i * 50}px;background:${hex(c)}` }))),
+    h("a", { href: "#b=" + b.id }, h("div.thumb.t-" + theme(b.theme)[0], {}, ["yellow", "pink", "blue", "green"].map((c, i) => h("i", { style: `left:${7 + i * 22.5}%;background:${hex(c)}` }))),
       h("div.info", {}, h("h3", {}, b.title), h("small", {}, [b.klass, b.act, `글 ${b.count}개`].filter(Boolean).join(" · ")))),
     h("div.tools", {}, h("button.link", { onclick: () => share(b) }, "주소·QR"), h("button.link", { onclick: () => boardForm(b) }, "고치기"),
       h("button.link", { onclick: () => ask("판을 지울까요?", `‘${b.title}’ 판이 목록에서 사라지고 학생들도 들어올 수 없어요.`, "판 지우기", async () => { await call({ action: "editBoard", pw, id: b.id, deleted: true }); home(); }) }, "지우기")));
@@ -224,7 +225,7 @@ function drawBoard() {
     h("div.top", {}, h("div", {}, h("h1", {}, b.title), h("p", {}, [b.klass, b.act, `글 ${tops.length}개`].filter(Boolean).join(" · "))),
       h("div.row", {}, h("div.seg", {}, seg("new", "최신순"), seg("old", "오래된순")),
         pw && [h("button.btn", { onclick: () => share(b) }, "주소·QR"), h("button.btn", { onclick: () => boardForm(b, () => { cur.rev = ""; refresh(); }) }, "디자인·제목"),
-          h("button.btn", { onclick: e => exportXlsx(e.target, [b], [b.title, b.klass].filter(Boolean).join("_")) }, "엑셀로 받기"), h("a.btn", { href: "#", style: "text-decoration:none" }, "판 목록")])),
+          h("button.btn", { onclick: e => exportXlsx(e.target, [b], [b.title, b.klass].filter(Boolean).join("_")) }, "엑셀로 받기"), h("a.btn", { href: "#" }, "판 목록")])),
     tops.length ? wall : h("p.blank", {}, "아직 붙은 글이 없어요. 첫 글을 붙여 보세요."),
     h("button.btn.main.fab", { onclick: () => postForm() }, "글 붙이기")));
   layout(wall, tops);
