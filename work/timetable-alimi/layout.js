@@ -23,7 +23,14 @@
     });
     return settle(out);
   }
+  // 처음 배치에서 고른 카드만 남기고, 통째로 빈 줄은 당겨 올린다
+  function starter(base, keys, size) {
+    const out = {}; keys.forEach(k => { if (base[k]) out[k] = { ...base[k] }; });
+    const rows = new Set(); Object.values(out).forEach(p => { for (let y = p.y; y < p.y + p.h; y++) rows.add(y); });
+    Object.values(out).forEach(p => { let gap = 0; for (let y = 0; y < p.y; y++) if (!rows.has(y)) gap++; p.y -= gap; });
+    return fill(out, keys, size);
+  }
   const anyHit = lay => { const v = Object.values(lay); return v.some((a, i) => v.some((b, j) => j > i && hit(a, b))); };
-  root.LAY = { N, settle, fill, clamp, anyHit };
+  root.LAY = { N, settle, fill, starter, clamp, anyHit };
   if (typeof module !== 'undefined') module.exports = root.LAY;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -7,7 +7,7 @@ if not exist bin mkdir bin
 "%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 ^
   /win32icon:app.ico /out:bin\TimetableAlimi.exe ^
   /r:lib\Microsoft.Web.WebView2.Core.dll /r:lib\Microsoft.Web.WebView2.WinForms.dll ^
-  /r:System.Windows.Forms.dll /r:System.Drawing.dll TimetableAlimi.cs || exit /b 1
+  /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.IO.Compression.dll TimetableAlimi.cs || exit /b 1
 copy /y lib\*.dll bin\ >nul
 copy /y app.ico bin\ >nul
 copy /y TimetableAlimi.exe.config bin\ >nul
