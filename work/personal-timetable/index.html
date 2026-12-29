@@ -269,6 +269,24 @@
     </div>
   </section>
 
+  <section class="card no-print" id="bellCard" hidden>
+    <h3 style="margin:0 0 4px;font-size:16px">🔔 교시 시각 (시간표 알리미)</h3>
+    <p style="margin:0;font-size:13px;color:var(--muted)">선생님들 알리미의 시작 시각과 ‘수업까지 남은 시간’에 쓰여요. 단축 수업처럼 다른 날은 날짜를 추가해 따로 정하세요. 저장하면 5분쯤 안에 모든 알리미에 반영돼요.</p>
+    <div style="overflow-x:auto"><table class="cal" id="bellTable"></table></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center;font-size:13px">
+      <label>쉬는 시간 <input type="number" id="bellBreak" value="10" min="0" max="60" style="width:60px">분</label>
+      <label>점심 <input type="number" id="bellLunch" value="50" min="0" max="120" style="width:60px">분</label>
+      <label>점심은 <input type="number" id="bellLunchAt" value="4" min="1" max="7" style="width:50px">교시 뒤</label>
+      <span style="color:var(--muted)">→ 줄마다 있는 [채우기]를 누르면 1교시 시작과 수업 길이로 나머지를 계산해요.</span>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center">
+      <input type="date" id="bellDate" style="width:auto" aria-label="따로 정할 날짜">
+      <button id="bellAdd">+ 날짜 추가</button>
+      <button class="primary" id="bellSave">💾 교시 시각 저장</button>
+      <span id="bellStatus" role="status" style="font-size:13px;color:var(--muted)"></span>
+    </div>
+  </section>
+
   <section class="card no-print" id="homeCard" hidden>
     <h3 style="margin:0 0 4px;font-size:16px">🏫 담임·부담임 배정하는 날</h3>
     <p style="margin:0;font-size:13px;color:var(--muted)">그날 수업을 모두 빼고, 적은 교시에 각 반 담임·부담임 선생님을 넣어요. 적지 않은 교시는 없어져요. 전체시간표 아래 교체 내역에서 한 번에 되돌릴 수 있어요.</p>
@@ -402,18 +420,23 @@
     return JSON.parse(await new Response(s).text());
   }
   const api = body => fetch(API, { method: 'POST', body: JSON.stringify(body) }).then(r => r.json());
+  // 교시 시각 {base: {times: ['08:20', …], len: 50}, days: {날짜: {times, len, label}}} — 시간표 알리미도 읽음
+  const TIMES = ['08:20', '09:20', '10:20', '11:20', '13:00', '14:00', '15:00', '16:00'];
+  let BELL = null, bellEdit = null;
+  const bellOf = d => (BELL && ((d && BELL.days && BELL.days[d]) || BELL.base)) || { times: TIMES, len: 50 };
   let server = { hasPw: true, updated: '' };
   let adminPw = null;
   try { adminPw = sessionStorage.getItem('tt3.pw'); } catch (e) {}
 
   const fmtTime = s => { const d = new Date(s); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); };
   function cacheSave(updated) {
-    store.set(KEY, JSON.stringify({ data: D, g12: W, cal: CAL, chg: { CHG, LOG } }));
+    store.set(KEY, JSON.stringify({ data: D, g12: W, cal: CAL, bell: BELL, chg: { CHG, LOG } }));
     store.set(KEY + '.updated', updated || '');
   }
 
   function showAdmin() {
-    $('loader').hidden = $('calCard').hidden = $('homeCard').hidden = !adminPw;
+    $('loader').hidden = $('calCard').hidden = $('bellCard').hidden = $('homeCard').hidden = !adminPw;
+    renderBell();
     document.body.classList.toggle('admin', !!adminPw);
     $('fileShort').textContent = '· ' + [D ? '3학년 ✔' : '3학년 없음', W ? '1·2학년 ✔' : '1·2학년 없음'].join(' · ') + (server.updated ? ' · 마지막 저장 ' + fmtTime(server.updated) : '') + ' (눌러서 펼치기)';
     $('adminBtn').textContent = adminPw ? '🔓 담당자 모드 끝내기' : '🔐 담당자';
@@ -457,7 +480,7 @@
 
   async function save(set) {
     const body = {};
-    for (const k in set) body[k] = k === 'cal' ? set[k] : await pack(set[k]);
+    for (const k in set) body[k] = k === 'cal' || k === 'bell' ? set[k] : await pack(set[k]);
     const r = await api({ a: 'save', pw: adminPw, set: body });
     if (!r.ok) throw new Error(r.msg);
     server.updated = r.updated;
@@ -544,12 +567,71 @@
     if (same) delete CAL[d]; else CAL[d] = p;
   }
 
+  // ---------- 교시 시각 ----------
+  function renderBell(force) {
+    if (!adminPw) { bellEdit = null; return; }
+    if (bellEdit && !force) return;   // 고치는 중이면 다른 곳의 변경으로 지우지 않음
+    if (!bellEdit) bellEdit = JSON.parse(JSON.stringify({ base: bellOf(), days: (BELL && BELL.days) || {} }));
+    const row = (k, v) => '<tr data-b="' + k + '"><td>' + (k ? '<b>' + md(k) + ' (' + dowOf(k) + ')</b><br><input type="text" data-l placeholder="이름 (예: 단축수업)" value="' + esc(v.label || '') + '" style="width:130px">' : '<b>평소</b>') + '</td>'
+      + '<td><input type="number" data-n min="10" max="100" value="' + esc(v.len) + '" style="width:58px" aria-label="수업 길이(분)"></td><td><button data-fill style="white-space:nowrap">채우기</button></td>'
+      + Array.from({ length: 8 }, (_, i) => '<td><input type="text" inputmode="numeric" maxlength="5" placeholder="–" data-t="' + i + '" value="' + esc(v.times[i] || '') + '" aria-label="' + (i + 1) + '교시 시작 시각" style="width:58px;padding:5px 4px;text-align:center"></td>').join('')
+      + '<td>' + (k ? '<button data-x aria-label="' + md(k) + ' 지우기">×</button>' : '') + '</td></tr>';
+    $('bellTable').innerHTML = '<tr><th>날짜</th><th>수업(분)</th><th></th>' + [1, 2, 3, 4, 5, 6, 7, 8].map(p => '<th>' + p + '교시</th>').join('') + '<th></th></tr>' + row('', bellEdit.base) + Object.keys(bellEdit.days).sort().map(d => row(d, bellEdit.days[d])).join('');
+  }
+  const bellMin = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+  function readBell() {   // 화면 → bellEdit
+    $('bellTable').querySelectorAll('tr[data-b]').forEach(tr => {
+      const k = tr.dataset.b, times = [...tr.querySelectorAll('[data-t]')].map(i => { const m = i.value.trim().match(/^(\d{1,2})[:.]?(\d{2})$/); return m ? m[1].padStart(2, '0') + ':' + m[2] : i.value.trim(); });   // 8:20, 820도 받음
+      while (times.length && !times[times.length - 1]) times.pop();
+      const v = { times, len: +tr.querySelector('[data-n]').value }, l = tr.querySelector('[data-l]');
+      if (l && l.value.trim()) v.label = l.value.trim().slice(0, 20);
+      if (k) bellEdit.days[k] = v; else bellEdit.base = v;
+    });
+  }
+  function bellError(v, name) {
+    if (!(v.len >= 10 && v.len <= 100)) return name + ': 수업 길이는 10~100분으로 적어 주세요.';
+    if (!v.times.length || v.times.some(t => !t)) return name + ': 1교시부터 빈칸 없이 적어 주세요. (안 하는 뒤쪽 교시는 비워도 돼요)';
+    const bad = v.times.find(t => !/^([01]\d|2[0-3]):[0-5]\d$/.test(t)); if (bad) return name + ': ‘' + bad + '’를 08:20처럼 적어 주세요.';
+    for (let i = 1; i < v.times.length; i++) if (bellMin(v.times[i]) < bellMin(v.times[i - 1]) + v.len) return name + ': ' + (i + 1) + '교시가 ' + i + '교시 끝나는 시각보다 빨라요.';
+    return '';
+  }
+  const bellSay = t => { $('bellStatus').textContent = t; };
+  $('bellTable').addEventListener('input', () => bellSay('아직 저장하지 않았어요.'));
+  $('bellTable').addEventListener('click', e => {
+    const tr = e.target.closest('tr[data-b]'); if (!tr) return;
+    if (e.target.closest('[data-x]')) { readBell(); delete bellEdit.days[tr.dataset.b]; renderBell(true); bellSay('아직 저장하지 않았어요.'); }
+    if (e.target.closest('[data-fill]')) {
+      const t = [...tr.querySelectorAll('[data-t]')], len = +tr.querySelector('[data-n]').value;
+      readBell(); const first = (tr.dataset.b ? bellEdit.days[tr.dataset.b] : bellEdit.base).times[0] || '';
+      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(first) || !(len >= 10)) return bellSay('1교시 시작 시각과 수업 길이를 먼저 적어 주세요.');
+      const n = Math.max(1, t.filter(i => i.value).length); let m = bellMin(first); t[0].value = first;
+      for (let i = 1; i < (n > 1 ? n : 7); i++) { m += len + (i === +$('bellLunchAt').value ? +$('bellLunch').value : +$('bellBreak').value); t[i].value = String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); }
+      bellSay('채웠어요. 확인한 뒤 저장해 주세요.');
+    }
+  });
+  $('bellAdd').onclick = () => {
+    const d = $('bellDate').value; if (!d) return bellSay('날짜를 먼저 골라 주세요.');
+    readBell(); if (!bellEdit.days[d]) bellEdit.days[d] = { times: [...bellEdit.base.times], len: bellEdit.base.len, label: '단축수업' };
+    renderBell(true); bellSay('시각을 고친 뒤 저장해 주세요.');
+  };
+  $('bellSave').onclick = async () => {
+    readBell(); renderBell(true);
+    const err = bellError(bellEdit.base, '평소') || Object.keys(bellEdit.days).sort().map(d => bellError(bellEdit.days[d], md(d))).find(Boolean);
+    if (err) return bellSay('⚠ ' + err);
+    const old = iso(addDays(parseIso(today), -30)); Object.keys(bellEdit.days).forEach(d => { if (d < old) delete bellEdit.days[d]; });   // 한 달 지난 날은 정리
+    $('bellSave').disabled = true; bellSay('저장하는 중…');
+    const before = BELL;
+    try { BELL = JSON.parse(JSON.stringify(bellEdit)); await save({ bell: BELL }); bellEdit = null; renderBell(); bellSay('저장했어요. 알리미에는 5분쯤 안에 반영돼요.'); }
+    catch (e) { BELL = before; bellSay('⚠ 저장하지 못했어요. ' + e.message); }
+    $('bellSave').disabled = false;
+  };
+
   async function init() {
     const s = store.get(KEY);
     if (s) {
       try {
         const c = JSON.parse(s);
-        if (c && c.lessons) D = c; else if (c) { D = c.data || null; W = c.g12 || null; CAL = c.cal || {}; CHG = (c.chg && c.chg.CHG) || {}; LOG = (c.chg && c.chg.LOG) || []; }
+        if (c && c.lessons) D = c; else if (c) { D = c.data || null; W = c.g12 || null; CAL = c.cal || {}; BELL = c.bell || null; CHG = (c.chg && c.chg.CHG) || {}; LOG = (c.chg && c.chg.LOG) || []; }
       } catch (e) {}
       if (D || W) refresh();
     }
@@ -559,7 +641,7 @@
       if (r.updated !== store.get(KEY + '.updated')) {
         D = r.data ? await unpack(r.data) : null;
         W = r.g12 ? await unpack(r.g12) : null;
-        CAL = r.cal || {};
+        CAL = r.cal || {}; BELL = r.bell || null;
         const ch = r.chg ? await unpack(r.chg) : null;
         CHG = (ch && ch.CHG) || {}; LOG = (ch && ch.LOG) || [];
         cacheSave(r.updated);
@@ -1210,7 +1292,7 @@
       server = { hasPw: r.hasPw, updated: r.updated };
       D = r.data ? await unpack(r.data) : null;
       W = r.g12 ? await unpack(r.g12) : null;
-      CAL = r.cal || {};
+      CAL = r.cal || {}; BELL = r.bell || null;
       const ch = r.chg ? await unpack(r.chg) : null;
       CHG = (ch && ch.CHG) || {}; LOG = (ch && ch.LOG) || [];
       cacheSave(r.updated);
@@ -1299,7 +1381,7 @@
   function isPast(d, p) {
     const now = new Date(), t = iso(now);
     const hm = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
-    return d < t || (d === t && !!TIMES[p - 1] && TIMES[p - 1] <= hm);
+    return d < t || (d === t && !!bellOf(d).times[p - 1] && bellOf(d).times[p - 1] <= hm);
   }
   function findCombos(key, from, to) {
     const { d, p, col } = splitKey(key);
@@ -1648,7 +1730,6 @@
   }
 
   // ---------- 학교 양식 엑셀 (학급·교사·전체·주간) : 주마다 시트 하나, 교체·보강 반영 ----------
-  const TIMES = ['08:20', '09:20', '10:20', '11:20', '13:00', '14:00', '15:00', '16:00'];
   function schoolCols() {
     const out = [];
     (W ? W.cols : []).forEach(c => out.push({ col: 'a:' + c.key, g: c.grade, label: c.cls, home: /^\d+$/.test(c.cls), title: c.grade + '학년 ' + c.cls + (/^\d+$/.test(c.cls) ? '반' : '') }));
@@ -1677,7 +1758,7 @@
           put(r, 0, o.title, { fill: FILL.head, bold: 1 });
           days.forEach((d, j) => put(r, j + 1, dayHead(d), { fill: FILL.head, bold: 1 }));
           for (let p = 1; p <= P; p++) {
-            put(r + p, 0, p + '교시\n(' + (TIMES[p - 1] || '') + ')', { fill: FILL.head });
+            put(r + p, 0, p + '교시\n(' + (bellOf().times[p - 1] || '') + ')', { fill: FILL.head });
             dcs.forEach((dc, j) => {
               if (!dc.valid(p, o.col)) return put(r + p, j + 1, p === 1 ? offLabel(dc) : '', { fill: FILL.off });
               const c = dc.cells[p + '|' + o.col];
@@ -1693,7 +1774,7 @@
           put(r, 0, n, { fill: FILL.head, bold: 1 });
           days.forEach((d, j) => put(r, j + 1, dayHead(d), { fill: FILL.head, bold: 1 }));
           for (let p = 1; p <= P; p++) {
-            put(r + p, 0, p + '교시\n(' + (TIMES[p - 1] || '') + ')', { fill: FILL.head });
+            put(r + p, 0, p + '교시\n(' + (bellOf().times[p - 1] || '') + ')', { fill: FILL.head });
             dcs.forEach((dc, j) => {
               const cs = Object.values(dc.cells).filter(c => c.p === p && names(c.t).includes(n));
               put(r + p, j + 1, cs.map(c => (byCol[c.col] ? byCol[c.col].code : colLabel(c.col)) + '\n' + (c.s || '')).join('\n'), cs.length && mark(cs[0]) ? { fill: FILL[mark(cs[0])] } : null);

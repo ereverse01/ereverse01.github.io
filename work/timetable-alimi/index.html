@@ -60,22 +60,32 @@
   body.free #main { position:relative; }
   body.free .card { position:absolute; margin:0; overflow:auto; }
   body.free .card.k-memo { display:flex; flex-direction:column; } body.free .k-memo textarea { flex:1; resize:none; min-height:40px; }
+  body.free .k-clock .clk { height:100%; min-height:0; } body.free .k-clock .clk svg { flex:1 1 0; min-height:0; width:100%; height:auto; }
+  body.free .k-clock .clk b { font-size:38px; }
   body.arr .card { cursor:grab; outline:2px dashed var(--main); outline-offset:-2px; touch-action:none; user-select:none; overflow:hidden; }
   body.arr .card > * { pointer-events:none; } body.arr .card > .rs { pointer-events:auto; }
   .rs { display:none; position:absolute; right:0; bottom:0; width:26px; height:26px; cursor:nwse-resize; background:var(--main); color:var(--card); border-radius:10px 0 0 0; text-align:center; line-height:26px; }
   body.arr .rs { display:block; } .card.mv { opacity:.85; z-index:5; box-shadow:0 10px 26px rgba(0,0,0,.3); }
   #arrBar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:10px 14px 0; background:var(--soft); border-radius:10px; padding:8px 12px; }
   header { flex-wrap:wrap; } #clk { order:1; } #who { order:2; } .hb { order:4; display:flex; gap:6px; flex-wrap:wrap; }
-  header[data-clk=center] #clk { order:3; margin-right:auto; } header[data-clk=right] #clk { order:3; }
+  header[data-clk=center] #clk, header[data-clk=right] #clk { order:3; }
+  header[data-clk=center] h1 { flex:1 1 0; min-width:max-content; } header[data-clk=center] .hb { flex:1 1 0; min-width:max-content; justify-content:flex-end; flex-wrap:nowrap; }
+  #pv { background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:10px; margin:8px 0 4px; }
+  .pvh { display:flex; align-items:center; gap:8px; min-height:44px; } .pvh > i { font-style:normal; font-weight:700; order:2; flex:1 1 0; white-space:nowrap; } .pvh u { text-decoration:none; white-space:nowrap; font-size:12px; border:1px solid var(--line); background:var(--card); border-radius:8px; padding:3px 8px; }
+  .pvh > div { order:1; } .pvh[data-clk=center] > div, .pvh[data-clk=right] > div { order:3; } .pvh[data-clk=center] > s { flex:1 1 0; order:4; text-decoration:none; text-align:right; } .pvh > s { order:4; text-decoration:none; }
+  .pvh .clk span { font-size:12px; } #pv .pvc { background:var(--card); border:var(--bd,1px solid) var(--line); border-radius:var(--r,12px); padding:10px; width:220px; max-width:100%; margin:0 auto; }
   .clk { display:flex; align-items:center; gap:8px; } .clk b { font-size:21px; font-variant-numeric:tabular-nums; } .clk span { color:var(--sub); font-size:14px; }
   .clk.flip b { background:var(--ink); color:var(--card); border-radius:7px; padding:1px 9px; letter-spacing:1px; } .clk svg { width:44px; height:44px; }
-  .card .clk { flex-direction:column; justify-content:center; min-height:90%; gap:4px; } .card .clk b { font-size:44px; line-height:1.15; } .card .clk svg { width:130px; height:130px; } .card .clk span { font-size:16px; }
+  :is(.card,.pvc) .clk { flex-direction:column; justify-content:center; min-height:90%; gap:4px; } :is(.card,.pvc) .clk b { font-size:44px; line-height:1.15; } :is(.card,.pvc) .clk svg { width:130px; height:130px; } :is(.card,.pvc) .clk span { font-size:16px; }
   .next b { font-size:19px; color:var(--main); } .next p { margin:2px 0 0; } .line { background:var(--soft); border-radius:8px; padding:6px 10px; margin-bottom:8px; } .line b { color:var(--main); }
   .cal { table-layout:fixed; text-align:center; } .cal th { font-size:12px; color:var(--sub); } .cal button { width:100%; border:0; background:none; padding:2px 0; border-radius:8px; position:relative; min-height:32px; }
   .cal .t0 { outline:2px solid var(--main); outline-offset:-2px; font-weight:700; } .cal .sel { background:var(--main); color:var(--card); } .cal .ev::after { content:""; position:absolute; left:50%; bottom:2px; width:5px; height:5px; margin-left:-2px; border-radius:50%; background:#e08a00; } .cal .we { color:var(--sub); }
   .links a, .links .cool { border:1px solid transparent; } .links .cool { background:#d9f0ff; color:#0b4a78; font-weight:700; border-radius:8px; padding:5px 10px; }
   .lk { border-top:1px solid var(--line); padding:6px 0; } .lk .row { flex-wrap:wrap; } .lk input[type=color] { width:36px; height:32px; padding:2px; } .lk input:not([type]) { flex:1 1 110px; }
-  #ros { position:fixed; inset:0; background:rgba(15,22,33,.5); z-index:8; padding:12px; overflow:auto; } #ros > div { background:var(--card); border-radius:14px; padding:14px; max-width:900px; margin:0 auto; }
+  .dash .k-today .bar { flex-wrap:nowrap; gap:3px; } .dash .k-today .bar button { padding:4px 7px; } .dash .k-today .day { font-size:16px; white-space:nowrap; } .k-search form { margin:0 0 5px; } .k-search .foot { margin:0; font-size:12px; line-height:1.1; } .k-search form { margin-bottom:3px !important; }
+  .look { background:var(--chg); color:var(--chgInk); border-radius:8px; padding:4px 10px; margin-bottom:6px; display:flex; flex-wrap:wrap; align-items:center; gap:4px; } .look button { margin-left:auto; padding:2px 8px; font-size:13px; } .find { margin-top:8px; } .find input { min-width:0; width:60px; }
+  .ff { display:flex; gap:6px; margin:5px 0; } .ff button:first-child { flex:1; min-width:0; text-align:left; overflow-wrap:anywhere; } .ff small { display:block; color:var(--sub); font-size:12px; } .ff button:last-child { white-space:nowrap; font-size:13px; }
+  #ros, #fnd { position:fixed; inset:0; background:rgba(15,22,33,.5); z-index:8; padding:12px; overflow:auto; } #ros > div, #fnd > div { background:var(--card); border-radius:14px; padding:14px; max-width:900px; margin:0 auto; }
   .st { display:grid; grid-template-columns:repeat(auto-fill,minmax(92px,1fr)); gap:6px; } .st div { border:1px solid var(--line); border-radius:8px; padding:7px 4px; text-align:center; font-weight:700; font-size:17px; } .st small { display:block; color:var(--sub); font-weight:400; font-size:12px; }
   .full { overflow:auto; } .full td,.full th { border:1px solid var(--line); padding:4px 8px; text-align:left; white-space:nowrap; }
   body.dropping::after { content:"여기에 명렬 파일을 놓으세요"; position:fixed; inset:14px; border:4px dashed var(--main); border-radius:18px; background:var(--soft); display:grid; place-items:center; font-size:22px; font-weight:700; z-index:20; }
@@ -92,6 +102,7 @@
 <div id="arrBar" hidden><span style="flex:1 1 200px">카드를 끌어 옮기고, 오른쪽 아래 모서리를 끌어 크기를 바꾸세요. 키보드는 화살표로 옮기고 Shift+화살표로 크기를 바꿔요.</span><button id="arrReset">처음 배치로</button><button id="arrOk" class="pri">끝내기</button></div>
 <section id="news" hidden aria-live="polite"></section>
 <main id="main"><p class="none">시간표를 불러오는 중…</p></main>
+<div id="fnd" hidden role="dialog" aria-modal="true" aria-labelledby="fndT"><div id="fndBox"></div></div>
 <div id="ros" hidden role="dialog" aria-modal="true" aria-labelledby="rosT"><div id="rosBox"></div></div>
 <input type="file" id="rosFile" accept=".xlsx,.csv,.txt" hidden>
 <div id="set" hidden role="dialog" aria-modal="true" aria-labelledby="setT"><form id="setF">
@@ -102,15 +113,14 @@
     <label><input type="radio" name="mode" value="dash"> 대시보드<small>필요한 기능을 골라 함께</small></label></div></fieldset>
   <fieldset id="wBox"><legend>대시보드에 넣을 기능</legend><div id="wList"></div></fieldset>
   <fieldset><legend>스킨</legend><div class="skins" id="skins"></div></fieldset>
-  <fieldset><legend>시계</legend><div class="two"><label>모양<select id="sClk"><option value="digital">숫자</option><option value="sec">숫자 + 초</option><option value="flip">전광판</option><option value="analog">바늘 시계</option></select></label><label>자리<select id="sClkPos"><option value="left">위 왼쪽</option><option value="center">위 가운데</option><option value="right">위 오른쪽</option><option value="card">카드로 (대시보드에서 자유 배치)</option><option value="none">보이지 않기</option></select></label></div><label><input type="checkbox" id="sDate"> 날짜도 함께 보기</label></fieldset>
+  <fieldset><legend>시계</legend><div class="two"><label>모양<select id="sClk"><option value="digital">숫자</option><option value="sec">숫자 + 초</option><option value="flip">전광판</option><option value="analog">바늘 시계</option></select></label><label>자리<select id="sClkPos"><option value="left">위 왼쪽</option><option value="center">위 가운데</option><option value="right">위 오른쪽</option><option value="card">카드로 (대시보드에서 자유 배치)</option><option value="none">보이지 않기</option></select></label></div><label><input type="checkbox" id="sDate"> 날짜도 함께 보기</label><div id="pv" aria-label="시계 미리보기"></div></fieldset>
   <fieldset><legend>담임반</legend><select id="sCls" style="width:100%"></select></fieldset>
-  <fieldset><legend>교시 시각</legend><div class="two"><label>시작 시각 (1교시부터 쉼표로)<input id="sTimes"></label><label>수업 길이 (분)<input id="sLen" type="number" min="20" max="100"></label></div><p class="foot">남은 시간 계산에 써요. 단축 수업 날에는 여기서 바꿔 주세요.</p></fieldset>
   <fieldset id="szBox"><legend>창 크기</legend><div class="bar"><button type="button" data-size="s">작게</button><button type="button" data-size="m">보통</button><button type="button" data-size="l">크게</button><button type="button" data-size="x">화면 가득</button></div><p class="foot">PC 프로그램에서만 바뀌어요. 창 가장자리를 끌어도 돼요.</p></fieldset>
   <div class="row" style="justify-content:flex-end"><button type="button" id="sCancel">취소</button><button class="pri">저장</button></div>
 </form></div>
-<script src="core.js?v=2"></script>
-<script src="layout.js?v=2"></script>
-<script src="roster.js?v=2"></script>
+<script src="core.js?v=4"></script>
+<script src="layout.js?v=4"></script>
+<script src="roster.js?v=3"></script>
 <script>
 (function () {
   'use strict';
@@ -118,16 +128,21 @@
   const NEIS = 'https://open.neis.go.kr/hub/mealServiceDietInfo?Type=json&ATPT_OFCDC_SC_CODE=B10&SD_SCHUL_CODE=7010077&MLSV_YMD=';
   const POLL = 5 * 60000;   // 시간표 저장소를 읽는 간격. 여러 PC가 함께 읽으니 줄이지 말 것
   const SKINS = { blue: '파랑', green: '초록', pink: '분홍', lavender: '라벤더', candy: '캔디', paper: '종이', board: '칠판', night: '어두운 색', mono: '흑백 또렷' };
-  const SIZE = { today: [4, 14], next: [4, 4], clock: [4, 6], week: [4, 12], cls: [4, 13], cal: [4, 14], meal: [4, 6], todo: [4, 6], memo: [4, 7], dday: [4, 6], links: [4, 6], ros: [4, 9] };   // 처음 크기 [너비(12칸 중), 높이(눈금)]
-  const ROW = 32, GAP = 10;
-  const WIDGETS = { today: '오늘 시간표', next: '수업까지 남은 시간', week: '이번 주 시간표', cls: '담임반 학급시간표', ros: '담임반 명렬', cal: '달력', meal: '급식', links: '바로가기 (쿨메신저)', todo: '할 일', memo: '메모', dday: 'D-day' };
+  const SIZE = { today: [4, 14], next: [4, 4], clock: [4, 6], week: [4, 12], cls: [4, 13], cal: [4, 14], meal: [4, 6], todo: [4, 6], memo: [4, 7], dday: [4, 6], links: [4, 6], ros: [4, 9], search: [4, 4] };   // 처음 크기 [너비(12칸 중), 높이(눈금)]
+  // 넓은 창(FULL 이상)에서의 처음 배치 {x, y, w, h}
+  const FIRST = { next: { x: 0, y: 0, w: 4, h: 4 }, links: { x: 4, y: 0, w: 4, h: 4 }, search: { x: 8, y: 0, w: 4, h: 4 },
+    today: { x: 0, y: 4, w: 2, h: 15 }, week: { x: 2, y: 4, w: 4, h: 15 }, cal: { x: 6, y: 4, w: 4, h: 15 }, meal: { x: 10, y: 4, w: 2, h: 6 }, memo: { x: 10, y: 10, w: 2, h: 9 },
+    cls: { x: 0, y: 19, w: 4, h: 13 }, ros: { x: 4, y: 19, w: 4, h: 13 }, todo: { x: 8, y: 19, w: 4, h: 6 }, dday: { x: 8, y: 25, w: 4, h: 7 } };
+  const ROW = 32, GAP = 10, FULL = 1300;
+  let lay = {}, laid = [];   // 지금 화면의 배치. 직접 옮겼을 때만 cfg.lay에 저장
+  const WIDGETS = { today: '오늘 시간표', next: '수업까지 남은 시간', week: '이번 주 시간표', cls: '담임반 학급시간표', ros: '담임반 명렬', cal: '달력', meal: '급식', links: '바로가기 (쿨메신저)', search: '검색 (구글·내 컴퓨터 파일)', todo: '할 일', memo: '메모', dday: 'D-day' };
   const $ = id => document.getElementById(id);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const host = m => { try { window.chrome.webview.postMessage(m); } catch (e) {} };   // PC 프로그램에 알림 (브라우저에서는 아무 일 없음)
   const read = (k, d) => { try { return JSON.parse(localStorage.getItem('alimi.' + k)) ?? d; } catch (e) { return d; } };
   const write = (k, v) => { try { localStorage.setItem('alimi.' + k, JSON.stringify(v)); } catch (e) {} };
 
-  let cfg = { name: '', mode: 'simple', theme: 'blue', w: ['next', 'week', 'cal', 'meal', 'links', 'todo', 'memo'], clk: 'digital', clkPos: 'left', date: true, cls: null, times: ['08:20', '09:20', '10:20', '11:20', '13:00', '14:00', '15:00'], len: 50, lay: {}, ...read('cfg', {}) };
+  let cfg = { name: '', mode: 'simple', theme: 'blue', w: ['next', 'links', 'search', 'week', 'cal', 'meal', 'memo', 'cls', 'ros', 'todo'], clk: 'digital', clkPos: 'left', date: true, cls: null, lay: {}, ...read('cfg', {}) };
   let ros = read('ros', null), arr = false, drag = null, rosAll = false, calM = '';
   let st = null, updated = '', okAt = null, failed = false;
   let news = read('news', []), mine = { todo: [], memo: '', dday: [], ev: {}, cool: true, links: [['나이스', 'https://neis.go.kr'], ['K-에듀파인', 'https://klef.sen.go.kr'], ['개인시간표', 'https://ereverse01.github.io/work/personal-timetable/']], ...read('mine', {}) };
@@ -142,9 +157,11 @@
   }
   async function apply(r) {
     const chg = await unpack(r.chg);
-    st = { data: await unpack(r.data), g12: await unpack(r.g12), cal: r.cal || {}, chg: (chg && chg.CHG) || {} };
+    st = { data: await unpack(r.data), g12: await unpack(r.g12), cal: r.cal || {}, bell: await unpack(r.bell), chg: (chg && chg.CHG) || {} };
     updated = r.updated;
   }
+  let retryT = 0, retryN = 0;
+  const fillNames = () => { if (st && !$('tl').children.length) { $('tl').innerHTML = TT.teachers(st).map(t => '<option value="' + esc(t) + '">').join(''); $('sErr').textContent = ''; } };
   async function pull() {
     try {
       let r = await fetch(API + '?a=ver&t=' + Date.now()).then(r => r.json());
@@ -155,6 +172,8 @@
       }
       okAt = new Date(); failed = false;
     } catch (e) { failed = true; }
+    clearTimeout(retryT); if (failed) retryT = setTimeout(pull, retryN < 6 ? 15000 : 60000 + Math.random() * 60000); retryN = failed ? retryN + 1 : 0;   // 컴퓨터를 막 켜서 인터넷이 늦게 붙는 때를 위해 금방 다시 시도
+    fillNames();
     if (!busy()) render(); else foot();
     if (st && !cfg.name && $('set').hidden) openSet();
   }
@@ -178,22 +197,32 @@
     $('news').innerHTML = '<b>🔔 바뀐 시간표</b><ul>' + news.map(c => '<li>' + esc(TT.changeText(c)) + '</li>').join('') + '</ul><button id="newsOk">확인했어요</button>';
   }
   const nowM = () => { const n = new Date(); return n.getHours() * 60 + n.getMinutes(); };
-  const nowP = () => { const m = nowM(); return cfg.times.findIndex(t => m >= TT.mins(t) && m < TT.mins(t) + cfg.len) + 1; };
+  const nowP = () => { const m = nowM(); const b = TT.bellOf(st, today()); return b.times.findIndex(t => m >= TT.mins(t) && m < TT.mins(t) + b.len) + 1; };
   const homeCls = () => cfg.cls !== null ? cfg.cls : st ? TT.homeOf(st, cfg.name) : '';
   const clsName = c => ((st && TT.classes(st).find(x => x.col === c)) || {}).label || '';
   const hm = n => n >= 60 ? Math.floor(n / 60) + '시간' + (n % 60 ? ' ' + n % 60 + '분' : '') : n + '분';
   function nextText() {
-    const d = TT.myDay(st, cfg.name, today()), i = TT.nextInfo(d.rows, cfg.times, cfg.len, nowM());
-    return i.kind === 'next' ? ['수업까지 ' + hm(i.min), i.p + '교시 (' + cfg.times[i.p - 1] + ') ' + i.cls] : i.kind === 'now' ? ['수업 중 · ' + hm(i.min) + ' 남음', i.p + '교시 ' + i.cls] : i.kind === 'done' ? ['오늘 수업이 모두 끝났어요', ''] : ['오늘은 수업이 없어요', ''];
+    const d = TT.myDay(st, cfg.name, today()), b = TT.bellOf(st, today()), i = TT.nextInfo(d.rows, b.times, b.len, nowM());
+    return i.kind === 'next' ? ['수업까지 ' + hm(i.min), i.p + '교시 (' + b.times[i.p - 1] + ') ' + i.cls] : i.kind === 'now' ? ['수업 중 · ' + hm(i.min) + ' 남음', i.p + '교시 ' + i.cls] : i.kind === 'done' ? ['오늘 수업이 모두 끝났어요', ''] : ['오늘은 수업이 없어요', ''];
   }
-  function clock() {
+  const conf = () => cfg;
+  function clock(cfg_) {
+    const cfg = cfg_ || conf();
     const n = new Date(), p = x => String(x).padStart(2, '0'), t = p(n.getHours()) + ':' + p(n.getMinutes()), dt = cfg.date ? '<span>' + (n.getMonth() + 1) + '월 ' + n.getDate() + '일 ' + TT.dowOf(today()) + '요일</span>' : '';
     if (cfg.clk !== 'analog') return '<div class="clk ' + cfg.clk + '"><b>' + t + (cfg.clk === 'sec' ? ':' + p(n.getSeconds()) : '') + '</b>' + dt + '</div>';
     const hand = (a, l, w, c) => '<line x1="50" y1="50" x2="' + (50 + l * Math.sin(a)).toFixed(1) + '" y2="' + (50 - l * Math.cos(a)).toFixed(1) + '" stroke="' + c + '" stroke-width="' + w + '" stroke-linecap="round"/>', R = Math.PI * 2, m = n.getMinutes() + n.getSeconds() / 60;
     let k = ''; for (let i = 0; i < 12; i++) k += '<circle cx="' + (50 + 40 * Math.sin(R * i / 12)).toFixed(1) + '" cy="' + (50 - 40 * Math.cos(R * i / 12)).toFixed(1) + '" r="' + (i % 3 ? 1.6 : 3) + '" fill="var(--sub)"/>';
     return '<div class="clk"><svg viewBox="0 0 100 100" role="img" aria-label="' + t + '"><circle cx="50" cy="50" r="47" fill="var(--card)" stroke="var(--main)" stroke-width="4"/>' + k + hand(R * (n.getHours() % 12 + m / 60) / 12, 24, 6, 'var(--ink)') + hand(R * m / 60, 35, 4, 'var(--ink)') + hand(R * n.getSeconds() / 60, 37, 1.5, '#d1495b') + '</svg>' + dt + '</div>';
   }
+  // 설정 창의 시계 미리보기 (저장하기 전에 모양·자리·날짜·스킨을 그대로 보여 줌)
+  function preview() {
+    if ($('set').hidden) return;
+    const pos = $('sClkPos').value, dash = document.querySelector('[name=mode]:checked').value === 'dash', h = clock({ clk: $('sClk').value, date: $('sDate').checked });
+    $('pv').innerHTML = pos === 'card' && dash ? '<div class="pvc">' + h + '</div>'
+      : '<div class="pvh" data-clk="' + pos + '"><i>' + esc($('sName').value.trim() || '내 이름') + '</i>' + (pos === 'none' ? '' : '<div>' + h + '</div>') + '<s><u>⚙ 설정</u></s></div>';
+  }
   function tick() {
+    preview();
     const h = clock(), card = $('clkCard'); $('hd').dataset.clk = cfg.clkPos;
     $('clk').innerHTML = cfg.clkPos === 'none' || (cfg.clkPos === 'card' && cfg.mode === 'dash') ? '' : h;
     if (card) card.innerHTML = h;
@@ -201,19 +230,23 @@
   }
   const lesson = x => '<div class="l' + (x.mark ? ' c' : '') + (x.out ? ' out' : '') + '"><b>' + esc(x.cls) + '</b>' + (x.s ? '<small>' + esc(x.s) + '</small>' : '') + (x.out ? '<i>' + (x.by ? esc(x.by) + ' 보강' : '빠짐') + '</i>' : x.mark ? '<i>' + x.mark + '</i>' : '') + '</div>';
   const nav = k => '<button data-nav="' + k + '-" aria-label="이전 날">◀</button><button data-nav="' + k + '0">오늘</button><button data-nav="' + k + '+" aria-label="다음 날">▶</button>';
+  let view = '';   // 이름으로 찾아보는 다른 선생님 ('' = 나). 저장하지 않음
+  const whose = () => view || cfg.name;
+  const looking = () => view ? '<div class="look"><b>' + esc(view) + '</b> 선생님<button data-me="1">내 시간표로</button></div>' : '';
   const W = {
     today() {
-      const r = TT.myDay(st, cfg.name, day), np = day === today() ? nowP() : 0;
-      const maxP = Math.max(7, ...Object.keys(r.rows).map(Number)), line = cfg.mode === 'simple' && day === today() ? '<div class="line" data-next=""></div>' : '';
-      let h = '<div class="bar"><span class="day">' + TT.md(day) + ' (' + TT.dowOf(day) + ')</span>' + nav('d') + '</div>' + line + (r.off ? '' : notes(r.notes));
-      if (r.off) return h + '<div class="off">' + esc(r.notes.join(' / ') || '등록된 시간표가 없어요') + '</div>';
+      const r = TT.myDay(st, whose(), day), np = day === today() ? nowP() : 0;
+      const maxP = Math.max(7, ...Object.keys(r.rows).map(Number)), line = cfg.mode === 'simple' && !view && day === today() ? '<div class="line" data-next=""></div>' : '';
+      let h = '<div class="bar"><span class="day">' + TT.md(day) + ' (' + TT.dowOf(day) + ')</span>' + nav('d') + '</div>' + looking() + line + (r.off ? '' : notes(r.notes));
+      const find = '<form class="row find" data-look="1"><input class="g" name="n" list="tl" placeholder="선생님 이름" aria-label="시간표를 볼 선생님 이름" autocomplete="off"><button>보기</button></form>';
+      if (r.off) return h + '<div class="off">' + esc(r.notes.join(' / ') || '등록된 시간표가 없어요') + '</div>' + find;
       h += '<table class="t">';
-      for (let p = 1; p <= maxP; p++) h += '<tr' + (p === np ? ' class="now"' : '') + '><td><b>' + p + '</b>교시 ' + (cfg.times[p - 1] || '') + '</td><td>' + ((r.rows[p] || []).map(lesson).join('') || '<span class="none">–</span>') + '</td></tr>';
-      return h + '</table><p class="foot" style="margin-top:6px">수업 ' + r.n + '시간 · 시각은 평소 일과 기준</p>';
+      for (let p = 1; p <= maxP; p++) h += '<tr' + (p === np ? ' class="now"' : '') + '><td><b>' + p + '</b>교시 ' + (TT.bellOf(st, day).times[p - 1] || '') + '</td><td>' + ((r.rows[p] || []).map(lesson).join('') || '<span class="none">–</span>') + '</td></tr>';
+      return h + '</table><p class="foot" style="margin-top:6px">수업 ' + r.n + '시간' + (TT.bellOf(st, day).label ? ' · <b>' + esc(TT.bellOf(st, day).label) + '</b> 시각' : '') + '</p>' + find;
     },
     week() {
-      const m = TT.monday(day), ds = [0, 1, 2, 3, 4].map(i => TT.addDays(m, i)), rs = ds.map(d => TT.myDay(st, cfg.name, d));
-      let h = '<h2>' + TT.md(ds[0]) + ' ~ ' + TT.md(ds[4]) + ' 시간표</h2><table class="wk"><tr><th></th>' + ds.map(d => '<th' + (d === today() ? ' class="td"' : '') + '>' + TT.dowOf(d) + ' ' + TT.md(d) + '</th>').join('') + '</tr>';
+      const m = TT.monday(day), ds = [0, 1, 2, 3, 4].map(i => TT.addDays(m, i)), rs = ds.map(d => TT.myDay(st, whose(), d));
+      let h = '<h2>' + (view ? esc(view) + ' ' : '') + TT.md(ds[0]) + ' ~ ' + TT.md(ds[4]) + ' 시간표</h2><table class="wk"><tr><th></th>' + ds.map(d => '<th' + (d === today() ? ' class="td"' : '') + '>' + TT.dowOf(d) + ' ' + TT.md(d) + '</th>').join('') + '</tr>';
       for (let p = 1; p <= 7; p++) h += '<tr><td>' + p + '</td>' + rs.map(r => r.off ? (p === 1 ? '<td rowspan="7">' + esc(r.notes.join(' / ') || '–') + '</td>' : '') : (ls => '<td' + (ls.some(x => x.mark) ? ' class="c"' : '') + '>' + ls.map(x => esc(x.cls) + '<small>' + esc(x.s) + '</small>').join('') + '</td>')((r.rows[p] || []).filter(x => !x.out))).join('') + '</tr>';
       return h + '</table>';
     },
@@ -231,8 +264,8 @@
       for (let p = 1; p <= 7; p++) h += '<tr><td>' + p + '</td>' + rs.map(r => r.off ? (p === 1 ? '<td rowspan="7">' + esc(r.label || '–') + '</td>' : '') : (x => !x ? '<td></td>' : '<td' + (x.mark ? ' class="c"' : '') + '>' + esc(x.s || x.t) + (x.s && x.t ? '<small>' + esc(x.t) + '</small>' : '') + '</td>')(r.rows[p])).join('') + '</tr>';
       return h + '</table>';
     },
-    ros: () => !ros ? '<h2>담임반 명렬</h2><p class="none">번호와 이름이 있는 엑셀(xlsx) 파일을 올리거나 이 창에 끌어다 놓으세요. 이 컴퓨터에만 저장돼요.</p><button data-ros="pick">파일 올리기</button>'
-      : '<div class="bar"><h2 style="margin:0;flex:1">명렬 <small class="none">' + ros.rows.length + '명</small></h2><button data-ros="open">크게 보기</button></div>' + students(ros.rows),
+    ros: () => !ros ? '<h2>담임반 명렬</h2><p class="none">엑셀(xlsx) 파일을 올리거나 이 창에 끌어다 놓으세요. 전체 반 파일이면 담임반만 골라 넣어요. 이 컴퓨터에만 저장돼요.</p><button data-ros="pick">파일 올리기</button>'
+      : '<div class="bar"><h2 style="margin:0;flex:1">' + (ros.cls ? esc(ros.cls) + ' ' : '') + '명렬 <small class="none">' + ros.rows.length + '명</small></h2><button data-ros="open">크게 보기</button></div>' + students(ros.rows),
     cal() {
       const m = calM || day.slice(0, 7), first = m + '-01', s0 = TT.addDays(first, -TT.parseIso(first).getDay()), sel = day;
       let h = '<div class="bar"><h2 style="margin:0;flex:1">' + m.slice(0, 4) + '년 ' + +m.slice(5) + '월</h2><button data-cal="-1" aria-label="이전 달">◀</button><button data-cal="0">이번 달</button><button data-cal="1" aria-label="다음 달">▶</button></div><table class="cal"><tr>' + ['일', '월', '화', '수', '목', '금', '토'].map(x => '<th>' + x + '</th>').join('') + '</tr>';
@@ -245,6 +278,8 @@
     todo: () => '<h2>할 일</h2>' + mine.todo.map((x, i) => '<div class="row"><input type="checkbox" data-todo="' + i + '"' + (x[1] ? ' checked' : '') + ' aria-label="끝냄"><span class="g' + (x[1] ? ' done' : '') + '">' + esc(x[0]) + '</span><button data-del="todo|' + i + '" aria-label="지우기">×</button></div>').join('') + '<form class="row" data-add="todo"><input class="g" name="a" placeholder="할 일을 적고 엔터" required><button>추가</button></form>',
     memo: () => '<h2>메모</h2><textarea id="memo" aria-label="메모" placeholder="이 컴퓨터에만 저장돼요">' + esc(mine.memo) + '</textarea>',
     dday: () => '<h2>D-day</h2>' + mine.dday.map((x, i) => { const n = Math.round((TT.parseIso(x[1]) - TT.parseIso(today())) / 864e5); return '<div class="row"><span class="g">' + esc(x[0]) + ' <small class="none">' + TT.md(x[1]) + '</small></span><b>' + (n ? 'D' + (n > 0 ? '-' + n : '+' + -n) : 'D-day') + '</b><button data-del="dday|' + i + '" aria-label="지우기">×</button></div>'; }).join('') + '<form class="row" data-add="dday"><input class="g" name="a" placeholder="이름" required><input type="date" name="b" required aria-label="날짜"><button>추가</button></form>',
+    search: () => '<form class="row" data-goo="1"><input class="g" name="q" placeholder="구글 검색 (Enter) · 주소를 적으면 바로 이동" aria-label="구글 검색 또는 주소" autocomplete="off"><button class="pri">검색</button></form>'
+      + '<form class="row" data-fnd="1"><input class="g" name="q" placeholder="🔎 내 컴퓨터에서 파일 이름으로 찾기" aria-label="내 컴퓨터에서 파일 이름으로 찾기" autocomplete="off"><button>찾기</button></form><p class="foot" id="fndMsg" role="status"></p>',
     links: () => '<div class="bar"><h2 style="margin:0;flex:1">바로가기</h2><button data-edit="links">' + (editing.links ? '끝' : '고치기') + '</button></div>' + (!editing.links
       ? '<div class="links">' + (mine.cool ? '<button class="cool" data-cool="1">💬 쿨메신저</button>' : '') + mine.links.map(x => '<a href="' + esc(x[1]) + '" target="_blank" rel="noopener"' + (color(x[2]) ? ' style="background:' + x[2] + ';color:' + inkOn(x[2]) + '"' : '') + '>' + esc(x[0]) + '</a>').join('') + '</div><p class="foot" id="coolMsg" role="status"></p>'
       : '<label><input type="checkbox" id="coolOn"' + (mine.cool ? ' checked' : '') + '> 쿨메신저 단추 보이기</label>' + mine.links.map((x, i) => '<div class="lk"><div class="row"><input data-lk="' + i + '|0" value="' + esc(x[0]) + '" aria-label="단추 이름"><input type="color" data-lk="' + i + '|2" value="' + (color(x[2]) || '#e3eefa') + '" aria-label="단추 색"><button data-mv="' + i + '|-1" aria-label="위로">▲</button><button data-mv="' + i + '|1" aria-label="아래로">▼</button><button data-del="links|' + i + '" aria-label="지우기">×</button></div><input data-lk="' + i + '|1" value="' + esc(x[1]) + '" aria-label="주소" style="width:100%"></div>').join('') + '<form class="row" data-add="links"><input class="g" name="a" placeholder="이름" required><input class="g" name="b" placeholder="https://주소" required><button>추가</button></form>'),
@@ -279,7 +314,7 @@
     document.body.classList.toggle('arr', arr); $('arrBar').hidden = !arr;
     if (!free) { $('main').style.height = ''; return; }
     const keep = {}; list.forEach(k => { if (cfg.lay[k]) keep[k] = cfg.lay[k]; });
-    const lay = LAY.fill(keep, list, SIZE); cfg.lay = { ...cfg.lay, ...lay };
+    laid = list; lay = Object.keys(keep).length ? LAY.fill(keep, list, SIZE) : innerWidth >= FULL ? LAY.starter(FIRST, list, SIZE) : LAY.fill({}, list, SIZE);
     draw(lay);
   }
   function draw(lay) {
@@ -293,11 +328,11 @@
     });
     m.style.height = 10 + bottom * ROW + 30 + 'px'; const f = $('foot'); if (f) Object.assign(f.style, { position: 'absolute', bottom: '8px' });
   }
-  const shown = () => { const o = {}; document.querySelectorAll('#main .card').forEach(c => { o[c.dataset.k] = cfg.lay[c.dataset.k]; }); return o; };
-  function commit(lay) { cfg.lay = { ...cfg.lay, ...lay }; write('cfg', cfg); draw(lay); }
+  const shown = () => { const o = {}; document.querySelectorAll('#main .card').forEach(c => { o[c.dataset.k] = lay[c.dataset.k]; }); return o; };
+  function commit(next) { lay = next; cfg.lay = { ...cfg.lay, ...next }; write('cfg', cfg); draw(next); }
   $('arr').onclick = () => { arr = true; editing = {}; render(); const c = document.querySelector('#main .card'); if (c) c.focus(); };
   $('arrOk').onclick = () => { arr = false; render(); $('arr').focus(); };
-  $('arrReset').onclick = () => { cfg.lay = {}; write('cfg', cfg); render(); write('cfg', cfg); };
+  $('arrReset').onclick = () => { cfg.lay = {}; write('cfg', cfg); render(); };
   $('main').addEventListener('pointerdown', e => {
     const c = arr && e.button === 0 && e.target.closest('.card'); if (!c) return;
     e.preventDefault(); c.focus(); c.setPointerCapture(e.pointerId);
@@ -319,11 +354,11 @@
     if (e.shiftKey) { p.w = Math.min(LAY.N - p.x, p.w + v[0]); p.h += v[1]; } else { p.x += v[0]; p.y += v[1]; }
     commit(LAY.settle({ ...lay, [k]: p }, k));
   });
-  window.addEventListener('resize', () => { if (!st || !cfg.name || drag) return; if (document.body.classList.contains('free') !== wide()) { if (!typing()) render(); } else if (wide()) draw(shown()); });
+  window.addEventListener('resize', () => { if (!st || !cfg.name || drag) return; if (document.body.classList.contains('free') !== wide()) { if (!typing()) render(); } else if (wide()) place(laid); });
   /* ---------- 명렬 ---------- */
   function openRos() {
     if (!ros) return;
-    $('rosBox').innerHTML = '<div class="bar"><h2 id="rosT" style="margin:0;flex:1 0 auto">' + esc(clsName(homeCls()) || '담임반') + ' 명렬 · ' + ros.rows.length + '명</h2><input id="rosQ" placeholder="이름 찾기" aria-label="이름 찾기" style="width:120px"><button data-ros="all">' + (rosAll ? '이름만' : '모든 칸') + '</button><button data-ros="pick">새 파일</button><button data-ros="del">지우기</button><button data-ros="close" class="pri">닫기</button></div><div id="rosL"></div><p class="foot" style="margin-top:8px">이 컴퓨터에만 저장돼요. 화면을 학생들에게 보여 줄 때는 닫아 주세요.</p>';
+    $('rosBox').innerHTML = '<div class="bar"><h2 id="rosT" style="margin:0;flex:1 0 auto">' + esc(ros.cls || clsName(homeCls()) || '담임반') + ' 명렬 · ' + ros.rows.length + '명</h2><input id="rosQ" placeholder="이름 찾기" aria-label="이름 찾기" style="width:120px"><button data-ros="all">' + (rosAll ? '이름만' : '모든 칸') + '</button><button data-ros="pick">새 파일로 바꾸기</button><button data-ros="del">지우기</button><button data-ros="close" class="pri">닫기</button></div><div id="rosL"></div><p class="foot" style="margin-top:8px">이 컴퓨터에만 저장돼요. 화면을 학생들에게 보여 줄 때는 닫아 주세요.</p>';
     rosList(''); $('ros').hidden = false; $('rosQ').focus();
   }
   function rosList(q) {
@@ -332,7 +367,11 @@
   }
   async function loadRos(f) {
     if (!f) return;
-    try { const r = await ROSTER.read(f); if (ros && !confirm('지금 명렬을 새 파일로 바꿀까요?')) return; ros = r; write('ros', ros); rosAll = false; render(); openRos(); }
+    try { const r = await ROSTER.read(f, clsName(homeCls()));
+      if (ros) {
+        const d = ROSTER.changes(ros, r), l = (t, a) => a.length ? '\n' + t + ' ' + a.length + '명: ' + a.slice(0, 10).join(', ') + (a.length > 10 ? ' 등' : '') : '';
+        if (!confirm('지금 명렬(' + ros.rows.length + '명)을 새 파일(' + r.rows.length + '명)로 바꿀까요?\n' + (l('들어온 학생', d.add) + l('빠진 학생', d.out) || '\n이름은 그대로예요.'))) return;
+      } ros = r; write('ros', ros); rosAll = false; render(); openRos(); }
     catch (e) { alert('명렬을 읽지 못했어요.\n' + e.message); }
   }
   $('openRos').onclick = openRos;
@@ -344,6 +383,44 @@
   document.addEventListener('dragover', e => { if (isFile(e)) { e.preventDefault(); document.body.classList.add('dropping'); } });
   document.addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('dropping'); });
   document.addEventListener('drop', e => { document.body.classList.remove('dropping'); if (isFile(e)) { e.preventDefault(); loadRos(e.dataTransfer.files[0]); } });
+  /* ---------- 이름으로 찾기 · 검색 ---------- */
+  document.addEventListener('submit', e => {
+    const f = e.target, d = f.dataset; if (!d.look && !d.goo && !d.fnd) return;
+    e.preventDefault();
+    if (d.look) {
+      const q = f.n.value.replace(/\s|선생님|쌤/g, ''), all = TT.teachers(st), hit = all.includes(q) ? [q] : q ? all.filter(t => t.includes(q)) : [];
+      if (!q) return;
+      if (hit.length !== 1) { f.n.setCustomValidity(hit.length ? '여러 분이 있어요: ' + hit.slice(0, 6).join(', ') : '시간표에 없는 이름이에요.'); f.n.reportValidity(); f.n.oninput = () => f.n.setCustomValidity(''); return; }
+      f.n.blur(); view = hit[0] === cfg.name ? '' : hit[0]; render(); const b = document.querySelector('[data-me]'); if (b) b.focus();
+    }
+    const q = f.q && f.q.value.trim(); if (!q) return;
+    if (d.goo) { const site = /^https?:\/\/\S+$/i.test(q) || /^[\w-]+(\.[\w-]+)*\.[a-z]{2,}([/:?#]\S*)?$/i.test(q) ? url(q) : ''; window.open(site || 'https://www.google.com/search?q=' + encodeURIComponent(q), '_blank', 'noopener'); f.q.value = ''; }
+    if (d.fnd) findFiles(q);
+  });
+  // 파일 찾기는 PC 프로그램이 이 컴퓨터 안에서만 하고, 파일 이름을 인터넷으로 보내지 않음
+  let findT = 0, findQ = '';
+  const findSay = t => { const e = $('fndMsg'); if (e) e.textContent = t; };
+  function findFiles(q) {
+    if (!(window.chrome && window.chrome.webview)) return findSay('파일 찾기는 PC 프로그램에서만 할 수 있어요.');
+    findQ = q; clearTimeout(findT); findSay('찾는 중…'); host('find|' + q);
+    findT = setTimeout(() => findSay('프로그램이 예전 버전이에요. 안내 페이지에서 새로 받아 주세요.'), 4000);
+  }
+  function showFiles(r) {
+    clearTimeout(findT); if (r.q !== findQ) return;
+    findSay(''); if (r.late && $('fnd').hidden) return;   // 이미 닫았으면 뒤늦은 결과로 다시 띄우지 않음
+    $('fndBox').innerHTML = '<div class="bar"><h2 id="fndT" style="margin:0;flex:1">‘' + esc(r.q) + '’ 파일 찾기</h2><button data-file="again">🔄 목록 새로 만들기</button><button data-file="close" class="pri">닫기</button></div>'
+      + (r.items.length ? r.items.map(x => '<div class="ff"><button data-file="open|' + x.i + '">' + (x.f ? '📁 ' : '📄 ') + esc(x.n) + '<small>' + esc(x.d) + ' · ' + esc(x.t) + '</small></button><button data-file="dir|' + x.i + '">폴더 열기</button></div>').join('') : '<p class="none">' + (r.busy ? '아직 못 찾았어요. 다른 드라이브를 살펴보는 중이니 잠깐 기다려 주세요.' : '찾은 파일이 없어요.') + '</p>')
+      + '<p class="foot" style="margin-top:8px">바탕 화면·문서·다운로드 폴더와 다른 드라이브에서 찾아요.' + (r.more ? ' 많아서 40개만 보여요. 이름을 더 자세히 적어 보세요.' : '') + (r.busy && r.items.length ? ' 다른 드라이브는 아직 살펴보는 중이라, 조금 뒤 다시 찾으면 더 나올 수 있어요.' : '') + '</p>';
+    $('fnd').hidden = false; const b = $('fndBox').querySelector('.ff button') || $('fndBox').querySelector('button'); b.focus();
+  }
+  function fileClick(v) {
+    if (v === 'close') { $('fnd').hidden = true; return; }
+    if (v === 'again') { $('fnd').hidden = true; findSay('파일 목록을 새로 만드는 중이에요…'); host('reindex|' + findQ); return; }
+    host(v);
+  }
+  $('fnd').addEventListener('click', e => { if (e.target === $('fnd')) $('fnd').hidden = true; });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') $('fnd').hidden = true; });
+  if (window.chrome && window.chrome.webview) window.chrome.webview.addEventListener('message', e => { if (String(e.data).startsWith('find|')) showFiles(JSON.parse(e.data.slice(5))); });
   /* ---------- 쿨메신저 (PC 프로그램이 실행) ---------- */
   let coolT = 0;
   const coolSay = t => { const e = $('coolMsg'); if (e) e.textContent = t; };
@@ -368,19 +445,19 @@
   function openSet() {
     $('tl').innerHTML = st ? TT.teachers(st).map(t => '<option value="' + esc(t) + '">').join('') : '';
     $('sName').value = cfg.name; $('sErr').textContent = ''; $('skins').innerHTML = Object.entries(SKINS).map(([k, v]) => '<label data-theme="' + k + '"><i></i><input type="radio" name="skin" value="' + k + '"' + (k === cfg.theme ? ' checked' : '') + '>' + v + '</label>').join('');
-    $('sClk').value = cfg.clk; $('sClkPos').value = cfg.clkPos; $('sDate').checked = cfg.date; $('sTimes').value = cfg.times.join(', '); $('sLen').value = cfg.len; $('sTimes').setCustomValidity('');
+    $('sClk').value = cfg.clk; $('sClkPos').value = cfg.clkPos; $('sDate').checked = cfg.date;
     $('sCls').innerHTML = '<option value="">담임반 없음</option>' + (st ? TT.classes(st).map(c => '<option value="' + esc(c.col) + '">' + esc(c.label) + '</option>').join('') : ''); $('sCls').value = homeCls();
     document.querySelector('[name=mode][value=' + cfg.mode + ']').checked = true;
     const order = [...cfg.w, ...Object.keys(WIDGETS).filter(k => !cfg.w.includes(k))].filter(k => k !== 'today' && WIDGETS[k]);
     $('wList').innerHTML = order.map(k => '<div class="row" data-w="' + k + '"><label class="g"><input type="checkbox"' + (cfg.w.includes(k) ? ' checked' : '') + '> ' + WIDGETS[k] + '</label><button type="button" data-up aria-label="' + WIDGETS[k] + ' 위로">▲</button><button type="button" data-down aria-label="' + WIDGETS[k] + ' 아래로">▼</button></div>').join('');
-    modeBox(); $('sCancel').hidden = !cfg.name; $('set').hidden = false; $('sName').focus();
+    modeBox(); $('sCancel').hidden = !cfg.name; $('set').hidden = false; preview(); $('sName').focus();
   }
   const modeBox = () => { $('wBox').hidden = document.querySelector('[name=mode]:checked').value !== 'dash'; };
   $('openSet').onclick = openSet;
   const closeSet = () => { $('set').hidden = true; document.documentElement.dataset.theme = cfg.theme; };
   $('sCancel').onclick = closeSet;
   $('set').addEventListener('keydown', e => { if (e.key === 'Escape' && cfg.name) closeSet(); });
-  $('setF').addEventListener('change', e => { modeBox(); if (e.target.name === 'skin') document.documentElement.dataset.theme = e.target.value; });   // 고르면 바로 미리 보기
+  $('setF').addEventListener('change', e => { modeBox(); if (e.target.name === 'skin') document.documentElement.dataset.theme = e.target.value; preview(); });   // 고르면 바로 미리 보기
   $('szBox').addEventListener('click', e => { const b = e.target.closest('[data-size]'); if (b) host('size|' + b.dataset.size); });
   $('wList').addEventListener('click', e => {
     const b = e.target.closest('button'), r = b && b.closest('[data-w]'); if (!r) return;
@@ -393,15 +470,13 @@
     const n = $('sName').value.replace(/\s|선생님|쌤/g, '');
     if (!st) { $('sErr').textContent = '시간표를 아직 불러오지 못했어요. 잠시 뒤에 다시 해 주세요.'; return; }
     if (!TT.teachers(st).includes(n)) { $('sErr').textContent = '시간표에 없는 이름이에요. 목록에서 골라 주세요.'; return; }
-    const times = $('sTimes').value.split(/[,\s]+/).filter(Boolean), len = +$('sLen').value;
-    if (!times.length || times.length > 8 || times.some((t, i) => !/^([01]?\d|2[0-3]):[0-5]\d$/.test(t) || (i && TT.mins(t) <= TT.mins(times[i - 1]))) || !(len >= 20 && len <= 100)) { $('sErr').textContent = ''; $('sTimes').setCustomValidity('08:20, 09:20처럼 이른 시각부터 차례로 적어 주세요.'); $('sTimes').reportValidity(); return; }
-    const was = cfg.name, pick = $('sCls').value, cls = pick === TT.homeOf(st, n) || (n !== was && pick === homeCls()) ? null : pick;
+    const old = cfg.name && cfg.mode, was = cfg.name, pick = $('sCls').value, cls = pick === TT.homeOf(st, n) || (n !== was && pick === homeCls()) ? null : pick;
     if (n !== cfg.name) { news = []; write('news', news); }
-    cfg = { ...cfg, clk: $('sClk').value, clkPos: $('sClkPos').value, date: $('sDate').checked, times, len, cls, name: n, mode: document.querySelector('[name=mode]:checked').value, theme: document.querySelector('[name=skin]:checked').value, w: [...$('wList').children].filter(r => r.querySelector('input').checked).map(r => r.dataset.w) };
-    write('cfg', cfg); $('set').hidden = true; host('mode|' + cfg.mode); check(); render();
+    cfg = { ...cfg, clk: $('sClk').value, clkPos: $('sClkPos').value, date: $('sDate').checked, cls, name: n, mode: document.querySelector('[name=mode]:checked').value, theme: document.querySelector('[name=skin]:checked').value, w: [...$('wList').children].filter(r => r.querySelector('input').checked).map(r => r.dataset.w) };
+    const grow = cfg.mode === 'dash' && old !== 'dash' && !cfg.big; if (grow) cfg.big = true;   // 대시보드를 처음 고르면 화면 가득
+    write('cfg', cfg); $('set').hidden = true; host('mode|' + cfg.mode); if (grow) host('size|x'); check(); render();
   };
 
-  $('sTimes').oninput = () => $('sTimes').setCustomValidity('');
 
   /* ---------- 누르기 ---------- */
   const saveMine = () => { write('mine', mine); render(); };
@@ -416,7 +491,9 @@
     }
     if (b.dataset.del) { const [k, i] = b.dataset.del.split('|'), d = k.startsWith('ev:') && k.slice(3), a = d ? mine.ev[d] : mine[k]; a.splice(+i, 1); if (d && !a.length) delete mine.ev[d]; saveMine(); }
     if (b.dataset.mv) { const [i, n] = b.dataset.mv.split('|').map(Number), a = mine.links; if (a[i + n]) { [a[i], a[i + n]] = [a[i + n], a[i]]; saveMine(); const x = document.querySelector('[data-mv="' + (i + n) + '|' + n + '"]'); if (x) x.focus(); } }
+    if (b.dataset.me) { view = ''; render(); }
     if (b.dataset.cool) cool();
+    if (b.dataset.file) fileClick(b.dataset.file);
     if (b.dataset.day) { day = b.dataset.day; calM = day.slice(0, 7); render(); const x = document.querySelector('[data-day="' + day + '"]'); if (x) x.focus(); }
     if (b.dataset.cal) { const m = TT.parseIso((calM || day.slice(0, 7)) + '-01'); m.setMonth(m.getMonth() + +b.dataset.cal); calM = b.dataset.cal === '0' ? today().slice(0, 7) : TT.iso(m).slice(0, 7); const k = b.dataset.cal; render(); document.querySelector('[data-cal="' + k + '"]').focus(); }
     const r = b.dataset.ros;
@@ -452,7 +529,7 @@
   window.addEventListener('online', pull);
   setInterval(() => {
     if (today() !== lastDay) {   // 컴퓨터를 켜 둔 채 날이 바뀌면 오늘로 옮기고 창을 다시 보여 줌
-      lastDay = today(); day = mealDay = TT.school(lastDay); meals = {};
+      view = ''; lastDay = today(); day = mealDay = TT.school(lastDay); meals = {};
       if (!TT.isWeekend(lastDay)) host('show');
       calM = ''; if (!busy()) render();
     } else if (!busy() && $('set').hidden && !document.hidden) { const r = document.querySelector('.t tr.now'), p = day === today() ? nowP() : 0; if ((r ? r.rowIndex + 1 : 0) !== p) render(); }

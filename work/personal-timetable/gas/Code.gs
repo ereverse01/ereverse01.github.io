@@ -1,5 +1,5 @@
 // 3학년 개인시간표 앱 저장소 (GitHub Pages 앱에서 fetch로 사용)
-// GET  ?a=load            → 저장된 data(3학년)/g12(1·2학년)/cal(특별한 날)/chg(수업 교체) 전부 (누구나)
+// GET  ?a=load            → 저장된 data(3학년)/g12(1·2학년)/cal(특별한 날)/chg(수업 교체)/bell(교시 시각) 전부 (누구나)
 // GET  ?a=ver             → 마지막으로 바뀐 시각(updated)만. 여러 PC의 시간표 알리미가 5분마다 물어보므로 여기서 다른 속성을 읽지 말 것 (하루 읽기 한도)
 // POST {a:'setpw',pw}      → 담당자 암호가 없을 때만 처음 정하기
 // POST {a:'check',pw}      → 담당자 암호 확인
@@ -7,7 +7,7 @@
 // POST {a:'chpw',pw,newPw} → 암호 바꾸기
 // POST {a:'chg',pw,ops,add,remove} → 수업 교체를 서버에 있는 최신 내역 위에 합치기 (다른 창·기기에서 한 교체를 덮어쓰지 않음)
 //   ops: [{d,k,v}] (v=null 이면 원래대로), add: 교체 내역 1건, remove: 지울 내역의 id
-var KEYS = ['data', 'g12', 'cal', 'chg'];
+var KEYS = ['data', 'g12', 'cal', 'chg', 'bell'];
 var CHUNK = 2500; // 속성 하나당 9KB 제한 → 한글 3바이트 고려해 2500자씩 나눠 저장
 
 function props() { return PropertiesService.getScriptProperties(); }

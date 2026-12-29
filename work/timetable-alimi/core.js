@@ -135,6 +135,9 @@
     }
     return { off: false, label: '', rows };
   }
+  // ---------- 교시 시각 (개인시간표 담당자가 정함) ----------
+  const BELL = { times: ['08:20', '09:20', '10:20', '11:20', '13:00', '14:00', '15:00', '16:00'], len: 50 };
+  const bellOf = (st, d) => { const b = (st && st.bell) || {}; return (b.days && b.days[d]) || b.base || BELL; };
   // ---------- 수업까지 남은 시간 ----------
   // rows: myDay().rows, times: ['08:20', …], len: 수업 길이(분), now: 지금(분) → {kind:'now'|'next'|'done'|'none', p, cls, min}
   const mins = t => { const [h, m] = String(t).split(':').map(Number); return h * 60 + m; };
@@ -151,6 +154,6 @@
   const slot = c => md(c.d) + '(' + dowOf(c.d) + ') ' + c.p + '교시';
   const changeText = c => slot(c) + ': ' + (c.from && c.to ? c.from + ' → ' + c.to : c.to ? c.to + ' 수업이 생겼어요' : c.from + ' 수업이 빠졌어요');
 
-  root.TT = { iso, parseIso, addDays, dowOf, isWeekend, md, monday, school, names, dayCells, myDay, teachers, snapshot, diff, slot, changeText, classes, homeOf, classDay, mins, nextInfo };
+  root.TT = { iso, parseIso, addDays, dowOf, isWeekend, md, monday, school, names, dayCells, myDay, teachers, snapshot, diff, slot, changeText, classes, homeOf, classDay, mins, nextInfo, bellOf };
   if (typeof module !== 'undefined') module.exports = root.TT;
 })(typeof window !== 'undefined' ? window : globalThis);

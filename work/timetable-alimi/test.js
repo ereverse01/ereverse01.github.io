@@ -43,4 +43,22 @@ A.deepEqual(q.head, ['번호', '성명', '비고']); A.equal(q.rows.length, 2); 
 q = R.fromRows([['1', '김가나'], ['2', '이다라']]); A.equal(q.name, 1); A.equal(q.no, 0); A.equal(q.rows.length, 2);
 A.throws(() => R.fromRows([['1', '2']]));
 A.deepEqual(R.csv('번호,이름\r\n1,"김, 가"\r\n'), [['번호', '이름'], ['1', '김, 가']]);
+// 전체 반 파일에서 담임반 고르기
+const S = (t, r) => Object.assign(r, { title: t }), H = ['학년', '반', '번호', '이름'], nm = x => x.rows.map(r => r[x.name]).join();
+const B = [S('명렬', [['전체 명렬'], H, ['1', '1', '2', '가나다'], ['', '', '1', '나다라'], ['1', '2', '1', '다라마'], ['2', '1', '1', '라마바'], ['1', '12', '1', '마바사']])];
+A.equal(nm(R.pick(B, '1-1')), '나다라,가나다'); A.equal(nm(R.pick(B, '2-1')), '라마바'); A.equal(nm(R.pick(B, '1-12')), '마바사');
+A.throws(() => R.pick(B, '3-1'), /3-1반이 없어요/); A.throws(() => R.pick(B, ''), /담임반을 먼저/);
+const Q = [S('1-1', [['번호', '이름'], ['1', '가나다']]), S('1학년 2반', [['번호', '이름'], ['1', '다라마']]), S('안내', [['글']])];
+A.equal(nm(R.pick(Q, '1-2')), '다라마'); A.equal(nm(R.pick([S('Sheet1', [['학번', '이름'], ['10301', '가나다'], ['11201', '나다라'], ['1402', '다라마']])], '1-12')), '나다라');
+A.equal(nm(R.pick([S('Sheet1', [['학번', '이름'], ['1301', '가나다'], ['1402', '다라마']])], '1-4')), '다라마');
+A.equal(nm(R.pick([S('2학년', [['반', '번호', '이름'], ['1', '1', '가나다'], ['2반', '1', '나다라']])], '2-2')), '나다라');
+A.throws(() => R.pick([S('Sheet1', [['반', '번호', '이름'], ['1', '1', '가나다']])], '1-1'), /학년/);
+A.throws(() => R.pick([S('a', [['번호', '이름', '번호', '이름'], ['1', '가나다', '2', '나다라']])], '1-1'), /여러 개/);
+A.equal(nm(R.pick([S('Sheet1', [['번호', '이름'], ['1', '가나다']])], '1-1')), '가나다');
+A.deepEqual(R.changes(R.pick(Q, '1-1'), R.pick(Q, '1-2')), { add: ['다라마'], out: ['가나다'] });
+// 담당자가 정한 교시 시각
+const bs = { ...st, bell: { base: { times: ['08:30'], len: 45 }, days: { '2027-01-07': { times: ['09:00'], len: 40, label: '단축수업' } } } };
+A.equal(T.bellOf(st, '2027-01-07').len, 50); A.equal(T.bellOf(bs, '2027-01-06').times[0], '08:30'); A.equal(T.bellOf(bs, '2027-01-07').label, '단축수업'); A.equal(T.bellOf(null, 'x').times.length, 8);
+const F0 = { a: { x: 0, y: 0, w: 4, h: 4 }, b: { x: 0, y: 4, w: 2, h: 5 }, c: { x: 2, y: 4, w: 4, h: 5 } };
+A.deepEqual(G.starter(F0, ['a', 'b', 'c'], {}), F0); A.equal(G.starter(F0, ['b', 'c'], {}).b.y, 0); A.ok(!G.anyHit(G.starter(F0, ['c', 'z'], { z: [4, 4] }))); A.equal(F0.b.y, 4);
 console.log('모두 통과');

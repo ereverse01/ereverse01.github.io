@@ -1,7 +1,8 @@
 ﻿// 시간표 알리미 — Windows 프로그램 (배포용)
 // 웹 앱(https://ereverse01.github.io/work/timetable-alimi/)을 창에 띄우고, 컴퓨터를 켜면 자동으로 보여 주며, 시간표가 바뀌면 알림을 띄웁니다.
 // 화면과 기능은 웹 앱 그대로라서, 웹을 고치면 프로그램에도 자동으로 반영됩니다. (work/jindo-share/desktop에서 가져와 고친 것)
-// 웹 → 프로그램 신호: "mode|simple", "mode|dash"(창 크기), "notify|내용"(알림), "show"(날이 바뀌어 창 보여 주기), "size|s·m·l·x"(창 크기), "cool"(쿨메신저 열기 → "cool|ok" 또는 "cool|no"로 답함)
+// 웹 → 프로그램 신호: "mode|simple", "mode|dash"(창 크기), "notify|내용"(알림), "show"(날이 바뀌어 창 보여 주기), "size|s·m·l·x"(창 크기), "cool"(쿨메신저 열기 → "cool|ok" 또는 "cool|no"로 답함),
+//   "find|낱말"·"reindex|낱말"(파일 이름 찾기 → "find|{json}"으로 답함), "open|번호"·"dir|번호"(찾은 파일·폴더 열기)
 // 빌드: build.cmd (Windows에 들어 있는 C# 컴파일러 + WebView2)
 using System;
 using System.Collections.Generic;
@@ -18,7 +19,7 @@ using Microsoft.Web.WebView2.WinForms;
 
 [assembly: AssemblyTitle("시간표 알리미")]
 [assembly: AssemblyProduct("시간표 알리미")]
-[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyVersion("1.2.0.0")]
 
 static class Program
 {
@@ -316,12 +317,20 @@ class AlimiForm : Form
         string kind = m.Substring(0, i), v = m.Substring(i + 1);
         if (kind == "notify" && v != "" && Notify != null) Notify(v.Length > 240 ? v.Substring(0, 240) : v);
         if (kind == "size") Resize_(v);
+        if (kind == "find" || kind == "reindex") Finder.Search(v, kind == "reindex", Reply);
+        if (kind == "open" || kind == "dir") Finder.Open(v, kind == "dir");
         if (kind == "mode" && (v == "simple" || v == "dash") && v != Cfg.Get("mode"))
         {
             if (Cfg.Get("mode") != "") SaveBounds();
             Cfg.Set("mode", v);
             Place();
         }
+    }
+
+    // 다른 스레드에서도 화면으로 답을 보냄
+    void Reply(string s)
+    {
+        try { BeginInvoke((Action)(() => { try { web.CoreWebView2.PostWebMessageAsString(s); } catch (Exception ex) { Program.LogError(ex); } })); } catch { }
     }
 
     // 설정의 [창 크기] 단추: 지금 자리에서 크기만 바꾸고 화면 밖으로 나가지 않게
@@ -543,6 +552,140 @@ static class Cool
             return true;
         }
         catch (Exception e) { Program.LogError(e); return false; }
+    }
+}
+
+// 내 컴퓨터에서 파일 이름으로 찾기. 목록은 메모리에만 두고 저장하거나 밖으로 보내지 않음
+static class Finder
+{
+    class Item { public string Name, Key, Dir; public DateTime Time; public bool Folder; public string Full { get { return Path.Combine(Dir, Name); } } }
+    const int Max = 400000, Show = 40;
+    static readonly object gate = new object();
+    // 내 폴더(금방 끝남)와 다른 드라이브(구글 드라이브처럼 느릴 수 있음)를 따로 만들어, 내 폴더 결과부터 바로 보여 줌
+    static List<Item> mine = new List<Item>(), others = new List<Item>(), last = new List<Item>();
+    static string lastQ = "";
+    static DateTime builtAt = DateTime.MinValue;
+    static bool building;
+    static string waiting;
+
+    static string Norm(string s) { return s.Normalize(System.Text.NormalizationForm.FormC).ToLowerInvariant(); }
+
+    static List<string> Roots(bool drives)
+    {
+        string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), sys = Path.GetPathRoot(Environment.SystemDirectory);
+        if (!drives) return new List<string> { Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+            Path.Combine(home, "Downloads"), Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), Environment.GetEnvironmentVariable("OneDrive") };
+        var list = new List<string>();
+        foreach (var d in DriveInfo.GetDrives())
+            try { if (d.DriveType == DriveType.Fixed && d.IsReady && !d.Name.Equals(sys, StringComparison.OrdinalIgnoreCase)) list.Add(d.Name); } catch { }
+        return list;
+    }
+
+    static List<Item> Build(bool drives)
+    {
+        var found = new List<Item>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        DateTime end = DateTime.Now.AddMinutes(3);
+        foreach (var root in Roots(drives))
+        {
+            if (string.IsNullOrEmpty(root) || !Directory.Exists(root)) continue;
+            var todo = new Queue<string>(); todo.Enqueue(root);
+            while (todo.Count > 0 && found.Count < Max && DateTime.Now < end)
+            {
+                string dir = todo.Dequeue();
+                if (!seen.Add(dir.TrimEnd('\\'))) continue;
+                try
+                {
+                    foreach (var f in new DirectoryInfo(dir).EnumerateFileSystemInfos())
+                    {
+                        if ((f.Attributes & (FileAttributes.Hidden | FileAttributes.System)) != 0) continue;
+                        bool folder = (f.Attributes & FileAttributes.Directory) != 0;
+                        if (folder && (f.Name == "node_modules" || f.Name.StartsWith(".") || f.Name.StartsWith("$"))) continue;
+                        found.Add(new Item { Name = f.Name, Key = Norm(f.Name), Dir = dir, Time = f.LastWriteTime, Folder = folder });
+                        // 클라우드 폴더도 재분석 지점이라, 다른 곳을 가리키는 연결(정션·심볼릭 링크)인지는 seen 과 깊이로만 막음
+                        if (folder && f.FullName.Length < 240) todo.Enqueue(f.FullName);
+                    }
+                }
+                catch { } // 권한이 없는 폴더는 건너뜀
+            }
+        }
+        return found;
+    }
+
+    public static void Search(string q, bool rebuild, Action<string> reply)
+    {
+        q = q.Length > 100 ? q.Substring(0, 100) : q;
+        bool start = false, ready;
+        lock (gate)
+        {
+            ready = builtAt != DateTime.MinValue;
+            if (!building && (rebuild || !ready || (DateTime.Now - builtAt).TotalMinutes > 30)) { building = start = true; }
+            waiting = start && (rebuild || !ready) || !ready ? q : null; // 내 폴더 목록이 다 되면 이 낱말로 답함
+            if (waiting != null) ready = false;
+        }
+        if (start)
+        {
+            var t = new Thread(() =>
+            {
+                try
+                {
+                    var a = Build(false); string w;
+                    lock (gate) { mine = a; builtAt = DateTime.Now; w = waiting; waiting = null; }
+                    if (w != null) reply("find|" + Result(w, false));
+                    var b = Build(true);
+                    lock (gate) others = b;
+                }
+                catch (Exception e) { Program.LogError(e); }
+                string again;
+                lock (gate) { building = false; again = last.Count == 0 && lastQ != "" ? lastQ : null; }
+                if (again != null) reply("find|" + Result(again, true)); // 못 찾았던 낱말만 다시 답함 (보고 있는 목록이 바뀌지 않게)
+            });
+            t.IsBackground = true; t.Priority = ThreadPriority.BelowNormal; t.Start();
+        }
+        if (ready) ThreadPool.QueueUserWorkItem(_ => reply("find|" + Result(q, false)));
+    }
+
+    static string Result(string q, bool late)
+    {
+        var all = new List<Item>(); bool busy;
+        lock (gate) { all.AddRange(mine); all.AddRange(others); busy = building; }
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        string[] words = Norm(q).Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+        var hit = new List<Item>();
+        if (words.Length > 0) foreach (var i in all) if (Array.TrueForAll(words, w => i.Key.Contains(w)) && seen.Add(i.Full)) hit.Add(i);
+        hit.Sort((a, b) => { bool x = a.Key.StartsWith(words[0], StringComparison.Ordinal), y = b.Key.StartsWith(words[0], StringComparison.Ordinal); return x != y ? (x ? -1 : 1) : b.Time.CompareTo(a.Time); });
+        bool more = hit.Count > Show;
+        if (more) hit.RemoveRange(Show, hit.Count - Show);
+        lock (gate) { last = hit; lastQ = q; }
+        var sb = new System.Text.StringBuilder("{\"q\":" + Json(q) + ",\"busy\":" + (busy ? "true" : "false") + ",\"more\":" + (more ? "true" : "false") + ",\"late\":" + (late ? "true" : "false") + ",\"items\":[");
+        for (int n = 0; n < hit.Count; n++)
+            sb.Append(n > 0 ? "," : "").Append("{\"i\":" + n + ",\"n\":" + Json(hit[n].Name) + ",\"d\":" + Json(hit[n].Dir) + ",\"t\":" + Json(hit[n].Time.ToString("yyyy-MM-dd")) + ",\"f\":" + (hit[n].Folder ? "true" : "false") + "}");
+        return sb.Append("]}").ToString();
+    }
+
+    static string Json(string s)
+    {
+        var sb = new System.Text.StringBuilder("\"");
+        foreach (char c in s) if (c == '"' || c == '\\') sb.Append('\\').Append(c); else if (c < ' ' || char.IsSurrogate(c)) sb.Append("\\u" + ((int)c).ToString("x4")); else sb.Append(c);
+        return sb.Append('"').ToString();
+    }
+
+    // 화면이 경로를 보낼 수는 없고, 방금 찾은 목록의 번호로만 엶. 실행 파일은 실행하지 않고 들어 있는 폴더를 보여 줌
+    public static void Open(string v, bool dir)
+    {
+        int n; Item i;
+        lock (gate) { if (!int.TryParse(v, out n) || n < 0 || n >= last.Count) return; i = last[n]; }
+        string path = i.Full;
+        try
+        {
+            if (!File.Exists(path) && !Directory.Exists(path)) { MessageBox.Show("파일이 옮겨졌거나 지워졌어요.\n[목록 새로 만들기]를 눌러 주세요.", Program.Title); return; }
+            string ext = Path.GetExtension(path).ToLowerInvariant();
+            const string docs = " .hwp .hwpx .hwt .hml .doc .docx .rtf .xls .xlsx .csv .cell .ppt .pptx .show .pdf .txt .md .jpg .jpeg .png .gif .bmp .webp .heic .tif .tiff .mp4 .mov .avi .mkv .wmv .mp3 .wav .m4a .zip .7z .alz .egg ";
+            Native.AllowSetForegroundWindow(-1);
+            if (!dir && (i.Folder || (ext != "" && docs.Contains(" " + ext + " ")))) Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+            else Process.Start("explorer.exe", "/select,\"" + path + "\"");
+        }
+        catch (Exception e) { Program.LogError(e); }
     }
 }
 
