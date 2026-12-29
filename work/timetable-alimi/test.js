@@ -36,6 +36,10 @@ const L = G.settle({ a: { x: 0, y: 0, w: 6, h: 4 }, b: { x: 3, y: 2, w: 6, h: 4 
 A.deepEqual(L.b, { x: 3, y: 2, w: 6, h: 4 }); A.equal(L.a.y, 6); A.equal(L.c.y, 0); A.ok(!G.anyHit(L));
 const F = G.fill({ a: { x: 0, y: 0, w: 4, h: 4 } }, ['a', 'b', 'c', 'd'], { a: [4, 4], b: [4, 4], c: [4, 4], d: [12, 2] });
 A.ok(!G.anyHit(F)); A.equal(F.b.x, 4); A.equal(F.d.y, 4);
+// 확인하지 않은 알림 합치기: 뺐다가 다시 넣어도 알림이 사라지지 않음
+const nd = { d: '2026-12-30', p: 2 };
+let nw = T.addNews([], [{ ...nd, from: '3-5', to: '' }]); nw = T.addNews(nw, [{ ...nd, from: '', to: '3-5' }]); A.deepEqual(nw, [{ ...nd, from: '3-5', to: '3-5' }]); A.match(T.changeText(nw[0]), /3-5 수업으로 되돌아왔어요/);
+nw = T.addNews(T.addNews([], [{ ...nd, from: '', to: '3-5' }]), [{ ...nd, from: '3-5', to: '' }]); A.match(T.changeText(nw[0]), /취소됐어요/); nw = T.addNews(nw, [{ ...nd, from: '', to: '1-2' }]); A.match(T.changeText(nw[0]), /1-2 수업이 생겼어요/); A.equal(nw.length, 1);
 // 명렬
 const R = require('./roster.js');
 let q = R.fromRows([['2026학년도 명렬', '', ''], ['번호', '성명', '비고'], ['2', '홍 길동', ''], ['1', '김가나', '회장'], ['', '', '']]);

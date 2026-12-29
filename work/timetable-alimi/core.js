@@ -158,8 +158,14 @@
     return { kind: 'done' };
   }
   const slot = c => md(c.d) + '(' + dowOf(c.d) + ') ' + c.p + '교시';
-  const changeText = c => slot(c) + ': ' + (c.from && c.to ? c.from + ' → ' + c.to : c.to ? c.to + ' 수업이 생겼어요' : c.from + ' 수업이 빠졌어요');
+  // 아직 확인하지 않은 알림에 새 변경을 합침. 처음과 같아졌어도 지우지 않음 ('빠졌어요'만 보고 다시 생긴 것을 모르면 안 되므로)
+  function addNews(news, ch) {
+    const out = [...news];
+    ch.forEach(c => { const i = out.findIndex(x => x.d === c.d && x.p === c.p); out.push(i >= 0 ? { ...c, from: out.splice(i, 1)[0].from } : c); });
+    return out;
+  }
+  const changeText = c => slot(c) + ': ' + (c.from === c.to ? (c.to ? c.to + ' 수업으로 되돌아왔어요' : '새로 생겼던 수업이 취소됐어요') : c.from && c.to ? c.from + ' → ' + c.to : c.to ? c.to + ' 수업이 생겼어요' : c.from + ' 수업이 빠졌어요');
 
-  root.TT = { iso, parseIso, addDays, dowOf, isWeekend, md, monday, school, names, dayCells, myDay, teachers, teach, snapshot, diff, slot, changeText, classes, homeOf, classDay, mins, nextInfo, bellOf };
+  root.TT = { iso, parseIso, addDays, dowOf, isWeekend, md, monday, school, names, dayCells, myDay, teachers, teach, snapshot, diff, addNews, slot, changeText, classes, homeOf, classDay, mins, nextInfo, bellOf };
   if (typeof module !== 'undefined') module.exports = root.TT;
 })(typeof window !== 'undefined' ? window : globalThis);
