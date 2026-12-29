@@ -14,6 +14,7 @@
 | class/montage-maker | 몽타주 만들기 |
 | class/reinforcement-cards | 보상카드 |
 | class/rolling-paper | 롤링페이퍼 |
+| class/post-board | 붙임판 (글·사진을 붙이고 답글을 다는 판, 엑셀로 받기) |
 | class/ereverse-city | eReverse (시민 도시·제출·건축) |
 | work/class-progress | 수업 진도표 |
 | work/jindo-share | 모두의 진도표 (배포용: 학사일정·시간표를 올려서 씀) |
