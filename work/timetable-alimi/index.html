@@ -88,7 +88,9 @@
   .look { background:var(--chg); color:var(--chgInk); border-radius:8px; padding:4px 10px; margin-bottom:6px; display:flex; flex-wrap:wrap; align-items:center; gap:4px; } .look button { margin-left:auto; padding:2px 8px; font-size:13px; } .find { margin-top:8px; } .find input { min-width:0; width:60px; }
   .ff { display:flex; gap:6px; margin:5px 0; } .ff button:first-child { flex:1; min-width:0; text-align:left; overflow-wrap:anywhere; } .ff small { display:block; color:var(--sub); font-size:12px; } .ff button:last-child { white-space:nowrap; font-size:13px; }
   #upd { z-index:9 !important; } #upd > div { max-width:420px !important; margin-top:12vh !important; } #upd .row { margin-top:12px; justify-content:flex-end; } #upd ol { padding-left:20px; margin:8px 0; } #upd li { margin:4px 0; }
-  #ros, #fnd, #upd { position:fixed; inset:0; background:rgba(15,22,33,.5); z-index:8; padding:12px; overflow:auto; } #ros > div, #fnd > div, #upd > div { background:var(--card); border-radius:14px; padding:14px; max-width:900px; margin:0 auto; }
+  body:not(.dash) #openUse span { display:none; }
+  #use > div { max-width:640px !important; } #useBar { position:sticky; top:-12px; background:var(--card); padding:8px 0; } #use details { border-top:1px solid var(--line); } #use summary { padding:9px 2px; font-weight:700; cursor:pointer; } #use ul { margin:0 0 10px; padding-left:22px; } #use li { margin:5px 0; word-break:keep-all; }
+  #ros, #fnd, #upd, #use { position:fixed; inset:0; background:rgba(15,22,33,.5); z-index:8; padding:12px; overflow:auto; } #ros > div, #fnd > div, #upd > div, #use > div { background:var(--card); border-radius:14px; padding:14px; max-width:900px; margin:0 auto; }
   .st { display:grid; grid-template-columns:repeat(auto-fill,minmax(92px,1fr)); gap:6px; } .st div { border:1px solid var(--line); border-radius:8px; padding:7px 4px; text-align:center; font-weight:700; font-size:17px; } .st small { display:block; color:var(--sub); font-weight:400; font-size:12px; }
   .full { overflow:auto; } .full td,.full th { border:1px solid var(--line); padding:4px 8px; text-align:left; white-space:nowrap; }
   body.dropping::after { content:"여기에 명렬 파일을 놓으세요"; position:fixed; inset:14px; border:4px dashed var(--main); border-radius:18px; background:var(--soft); display:grid; place-items:center; font-size:22px; font-weight:700; z-index:20; }
@@ -101,11 +103,12 @@
 </style>
 </head>
 <body>
-<header id="hd"><div id="clk"></div><h1 id="who">시간표 알리미</h1><div class="hb"><button id="openRos" hidden>📋 명렬</button><button id="arr" hidden>✥ 배치 편집</button><button id="openSet">⚙ 설정</button></div></header>
+<header id="hd"><div id="clk"></div><h1 id="who">시간표 알리미</h1><div class="hb"><button id="openUse" title="사용법" aria-label="사용법">❓<span> 사용법</span></button><button id="openRos" hidden>📋 명렬</button><button id="arr" hidden>✥ 배치 편집</button><button id="openSet">⚙ 설정</button></div></header>
 <div id="arrBar" hidden><span style="flex:1 1 200px">카드를 끌어 옮기고, 오른쪽 아래 모서리를 끌어 크기를 바꾸세요. 키보드는 화살표로 옮기고 Shift+화살표로 크기를 바꿔요.</span><button id="arrReset">처음 배치로</button><button id="arrOk" class="pri">끝내기</button></div>
 <section id="news" hidden aria-live="polite"></section>
 <main id="main"><p class="none">시간표를 불러오는 중…</p></main>
 <div id="fnd" hidden role="dialog" aria-modal="true" aria-labelledby="fndT"><div id="fndBox"></div></div>
+<div id="use" hidden role="dialog" aria-modal="true" aria-labelledby="useT"><div><div class="bar" id="useBar"><h2 id="useT" style="margin:0;flex:1">사용법</h2><button id="useAll">모두 펼치기</button><button id="useX" class="pri">닫기</button></div><div id="useL"></div></div></div>
 <div id="upd" hidden role="dialog" aria-modal="true" aria-labelledby="updT"><div id="updBox"></div></div>
 <div id="ros" hidden role="dialog" aria-modal="true" aria-labelledby="rosT"><div id="rosBox"></div></div>
 <input type="file" id="rosFile" accept=".xlsx,.xls,.hwpx,.csv,.txt" hidden>
@@ -444,6 +447,23 @@
   $('fnd').addEventListener('click', e => { if (e.target === $('fnd')) $('fnd').hidden = true; });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') $('fnd').hidden = true; });
   if (window.chrome && window.chrome.webview) window.chrome.webview.addEventListener('message', e => { if (String(e.data).startsWith('find|')) showFiles(JSON.parse(e.data.slice(5))); });
+  /* ---------- 사용법: 안내 페이지(guide.html)의 #use를 그대로 보여 줌 ---------- */
+  async function openUse() {
+    $('use').hidden = false; $('useX').focus();
+    if ($('useL').querySelector('details')) return;
+    $('useL').innerHTML = '<p class="none">불러오는 중…</p>'; $('useAll').hidden = true;
+    try {
+      const r = await fetch('guide.html', { cache: 'no-cache' }); if (!r.ok) throw 0;
+      const s = [...new DOMParser().parseFromString(await r.text(), 'text/html').querySelectorAll('#use > section')]; if (!s.length) throw 0;
+      $('useL').innerHTML = s.map((x, i) => { const h = x.querySelector('h2'), t = h.textContent; h.remove(); return '<details' + (i ? '' : ' open') + '><summary>' + esc(t) + '</summary>' + x.innerHTML + '</details>'; }).join('') + '<p class="foot"><a href="guide.html" target="_blank" rel="noopener">설치 안내까지 모두 보기</a></p>';
+      $('useAll').hidden = false;
+    } catch (e) { $('useL').innerHTML = '<p class="none">사용법을 불러오지 못했어요. 인터넷 연결을 확인한 뒤 닫았다가 다시 열어 주세요.</p>'; }
+  }
+  const closeUse = () => { if ($('use').hidden) return; $('use').hidden = true; $('openUse').focus(); };
+  $('openUse').onclick = openUse; $('useX').onclick = closeUse;
+  $('useAll').onclick = () => { const d = [...$('useL').querySelectorAll('details')], on = d.some(x => !x.open); d.forEach(x => { x.open = on; }); $('useAll').textContent = on ? '모두 접기' : '모두 펼치기'; };
+  $('use').addEventListener('click', e => { if (e.target === $('use')) closeUse(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeUse(); });
   /* ---------- 프로그램 업데이트 ---------- */
   const NEWVER = '1.3.0';   // download/ 의 프로그램 버전. 프로그램을 새로 올릴 때 같이 바꿀 것
   const older = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] < y[i]; return false; };
@@ -452,7 +472,7 @@
   function askVer() { if (!(window.chrome && window.chrome.webview)) return; clearTimeout(updT); host('ver'); updT = setTimeout(() => showUpd(), 5000); }
   function showUpd() {
     if (read('updLater', '') === today()) return;
-    if (!cfg.name || !$('set').hidden || busy()) { updT = setTimeout(showUpd, 5000); return; }   // 처음 설정하거나 글을 쓰는 중이면 기다림
+    if (!cfg.name || !$('set').hidden || !$('use').hidden || busy()) { updT = setTimeout(showUpd, 5000); return; }   // 처음 설정하거나 글을 쓰는 중이면 기다림
     $('updBox').innerHTML = '<h2 id="updT" style="margin:0 0 6px">✨ 새 버전이 나왔어요</h2>' + (myVer
       ? '<p style="margin:0">[업데이트하기]를 누르면 새 파일로 바꾸고 다시 켜져요. 설정은 그대로 남아요.</p>'
       : '<p style="margin:0">이번 한 번만 새로 받아 주세요. 다음부터는 단추만 누르면 저절로 바뀌어요.</p><ol><li>[새 버전 받기]를 눌러 받은 파일의 <b>압축을 풀어요</b>.</li><li>풀린 폴더의 달력 모양 아이콘을 <b>두 번 눌러요</b>.</li><li>“새 버전으로 바꿀까요?”가 뜨면 <b>예</b>를 눌러요.</li></ol><p style="margin:0">설정은 그대로 남아요.</p>')
