@@ -1532,7 +1532,7 @@ async function init(){
   S.cred=loadCred();
   const cp=new URLSearchParams(location.search).get('coupon');   // 어휘 앱의 [이레버스에서 받기]로 들어온 경우
   if(cp){S.draft.coupon=cp.slice(0,20);S.tab='house';history.replaceState(null,'',location.pathname+(SIM?'?sim=1':''));}
-  const had=loadSnap();
+  const had=loadSnap();S.v=null;   // 기억해 둔 자료는 먼저 보여 주기만 하고, 처음 한 번은 통째로 새로 받는다(서버 코드만 바뀌면 번호가 그대로라서)
   render();
   if(SIM){await simSeed();if(!S.cred){S.cred={role:'teacher',tpw:SIMPW};saveCred();}if(!cp)S.tab='hub';}
   setTimeout(()=>{if(!ready()){S.timeout=true;render();}},12000);
