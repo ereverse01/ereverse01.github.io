@@ -204,12 +204,14 @@
   }
 
   /* 보강 신청 앱 안에 들어가 있을 때 (?embed=1) */
-  body.embed header h1, body.embed #adminBtn { display: none; }
+  body.embed header h1, body.embed #adminBtn, body.embed #moved { display: none; }
   body.embed .wrap { padding-top: 8px; }
 </style>
 </head>
 <body>
 <div class="wrap" id="wrap">
+  <!-- 면목 일과 링크는 여기 적지 말 것: 이 화면은 누구나 볼 수 있고, 보강 등록에는 암호가 없다 -->
+  <p class="no-print" id="moved" style="margin:0 0 12px;padding:10px 14px;border-radius:10px;background:var(--accent-soft);color:var(--lesson-ink);font-size:14px;line-height:1.5;word-break:keep-all">보강 등록까지 한 곳에서 하는 <b>「면목 일과」</b>가 생겼어요. 메신저로 받은 링크로 들어와 주세요.</p>
   <header>
     <h1>개인시간표</h1>
     <div class="sub" id="dataInfo">시간표를 불러오는 중…</div>
