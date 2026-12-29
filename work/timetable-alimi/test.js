@@ -46,6 +46,10 @@ const lum = c => { const f = c.map(v => (v /= 255) <= .03928 ? v / 12.92 : ((v +
 const weak = []; Object.entries(SK).filter(([, k]) => k.v).forEach(([id, k]) => { const v = { chg: '#fff0d6', chgInk: '#8a4b00', ...k.v }, bg = rgb(v.bg), card = rgb(v.card, bg), soft = rgb(v.soft, card), pop = rgb(v.pop || v.card, bg), main = rgb(v.main), on = rgb(v.on || v.card), chg = rgb(v.chg);
   [['ink', v.ink, 'card', card], ['ink', v.ink, 'bg', bg], ['ink', v.ink, 'soft', soft], ['ink', v.ink, 'chg', chg], ['sub', v.sub, 'card', card], ['sub', v.sub, 'bg', bg], ['sub', v.sub, 'soft', soft], ['main', v.main, 'card', card], ['main', v.main, 'soft', soft], ['main', v.main, 'pop', pop], ['chgInk', v.chgInk, 'chg', chg]].forEach(([a, x, b, y]) => { const r = cr(rgb(x), y); if (r < 4.5) weak.push(id + ' ' + a + '/' + b + ' ' + r.toFixed(2)); }); const r = cr(on, main); if (r < 4.5) weak.push(id + ' on/main ' + r.toFixed(2)); });
 A.deepEqual(weak, []); A.ok(Object.keys(SK).length >= 17);
+// 아이콘: 스킨이 고른 스타일이 있고, 스타일마다 모든 그림이 그려지는지
+const IC = require('./icons.js'); Object.entries(SK).forEach(([k, s]) => A.ok(s.a || IC.STYLES[s.i], k)); A.equal(new Set(Object.values(SK).map(s => s.i).filter(Boolean)).size, Object.keys(IC.STYLES).length);
+for (const s of Object.keys(IC.STYLES)) for (const a of Object.keys(IC.ART)) for (const d of [true, false]) { const x = IC.draw(s, a, d); A.ok(!/NaN/.test(IC.draw(s, a, d, '#000'))); A.ok(x.length > 200 && !/NaN|undefined|"D"|"C"/.test(x), s + ' ' + a); }
+const wid = Function('return ' + require('fs').readFileSync(__dirname + '/index.html', 'utf8').match(/const WIDGETS = (\{.*?\});/)[1])(); Object.keys(wid).forEach(k => A.ok(IC.ART[k], '아이콘 없는 카드: ' + k));
 // 시계: 모든 시각에서 그려지는지
 const CK = require('./clocks.js'); for (const k of Object.keys(CK.LIST)) for (let h = 0; h < 24; h++) for (const m of [0, 7, 30, 59]) A.ok(!/NaN|undefined/.test(CK.draw(k, new Date(2026, 2, 4, h, m, 9), '', h % 2 ? { f: .5, t: '3교시' } : null)), k);
 A.match(CK.draw('word', new Date(2026, 2, 4, 14, 20), ''), /오후.*두 시 이십 분/); A.match(CK.draw('word', new Date(2026, 2, 4, 0, 11), ''), /열두 시 십일 분/);
