@@ -90,10 +90,12 @@
   #upd { z-index:9 !important; } #upd > div { max-width:420px !important; margin-top:12vh !important; } #upd .row { margin-top:12px; justify-content:flex-end; } #upd ol { padding-left:20px; margin:8px 0; } #upd li { margin:4px 0; }
   body:not(.dash) #openUse span { display:none; }
   #use > div { max-width:640px !important; } #useBar { position:sticky; top:-12px; background:var(--card); padding:8px 0; } #use details { border-top:1px solid var(--line); } #use summary { padding:9px 2px; font-weight:700; cursor:pointer; } #use ul { margin:0 0 10px; padding-left:22px; } #use li { margin:5px 0; word-break:keep-all; }
-  #ros, #fnd, #upd, #use { position:fixed; inset:0; background:rgba(15,22,33,.5); z-index:8; padding:12px; overflow:auto; } #ros > div, #fnd > div, #upd > div, #use > div { background:var(--card); border-radius:14px; padding:14px; max-width:900px; margin:0 auto; }
-  .st { display:grid; grid-template-columns:repeat(auto-fill,minmax(92px,1fr)); gap:6px; } .st div { border:1px solid var(--line); border-radius:8px; padding:7px 4px; text-align:center; font-weight:700; font-size:17px; } .st small { display:block; color:var(--sub); font-weight:400; font-size:12px; }
+  #ros, #fnd, #upd, #use, #note { position:fixed; inset:0; background:rgba(15,22,33,.5); z-index:8; padding:12px; overflow:auto; } #ros > div, #fnd > div, #upd > div, #use > div, #note > div { background:var(--card); border-radius:14px; padding:14px; max-width:900px; margin:0 auto; }
+  .st { display:grid; grid-template-columns:repeat(auto-fill,minmax(92px,1fr)); gap:6px; } .st button { background:var(--card); color:var(--ink); position:relative; min-width:0; overflow-wrap:anywhere; border:1px solid var(--line); border-radius:8px; padding:7px 4px; text-align:center; font-weight:700; font-size:17px; } .st small { display:block; color:var(--sub); font-weight:400; font-size:12px; }
   .tabs { display:flex; flex-wrap:wrap; gap:5px; margin:0 0 8px; } .tabs button { padding:3px 10px; } .pm { display:flex; flex-wrap:wrap; gap:4px 16px; margin:6px 0; }
   .pr { display:flex; align-items:flex-start; gap:8px; border-top:1px solid var(--line); padding:7px 0; margin-top:6px; } .pr input[type=checkbox] { margin-top:9px; } .pr input:not([type]) { width:130px; flex:none; } .pr span { flex:1; min-width:0; padding-top:5px; overflow-wrap:anywhere; }
+  .st button.nt, .full button.nt { background:var(--chg); color:var(--chgInk); } .st button.nt::after { content:"📝"; position:absolute; right:3px; top:2px; font-size:11px; font-weight:400; } .full button { padding:1px 6px; font-weight:700; }
+  #note { z-index:10 !important; } #note > div { max-width:460px !important; margin-top:8vh !important; } #note textarea { width:100%; min-height:150px; } .nl { border-top:1px solid var(--line); padding:7px 0; } .nl p { margin:3px 0 0; white-space:pre-wrap; overflow-wrap:anywhere; }
   .full { overflow:auto; } .full td,.full th { border:1px solid var(--line); padding:4px 8px; text-align:left; white-space:nowrap; }
   body.dropping::after { content:"여기에 명렬 파일을 놓으세요"; position:fixed; inset:14px; border:4px dashed var(--main); border-radius:18px; background:var(--soft); display:grid; place-items:center; font-size:22px; font-weight:700; z-index:20; }
   .skins { display:grid; grid-template-columns:repeat(auto-fill,minmax(92px,1fr)); gap:6px; } .skins label { background:var(--bg); color:var(--ink); border:2px solid var(--line); border-radius:10px; padding:7px; cursor:pointer; font-size:13px; } .skins label i { display:block; height:16px; border-radius:var(--r,6px); background:var(--card); border:var(--bd,1px solid) var(--line); border-left:12px solid var(--main); margin-bottom:4px; } .skins label:has(:checked) { outline:3px solid var(--main); } .skins input { margin:0 3px 0 0; }
@@ -113,6 +115,7 @@
 <div id="use" hidden role="dialog" aria-modal="true" aria-labelledby="useT"><div><div class="bar" id="useBar"><h2 id="useT" style="margin:0;flex:1">사용법</h2><button id="useAll">모두 펼치기</button><button id="useX" class="pri">닫기</button></div><div id="useL"></div></div></div>
 <div id="upd" hidden role="dialog" aria-modal="true" aria-labelledby="updT"><div id="updBox"></div></div>
 <div id="ros" hidden role="dialog" aria-modal="true" aria-labelledby="rosT"><div id="rosBox"></div></div>
+<div id="note" hidden role="dialog" aria-modal="true" aria-labelledby="noteT"><div id="noteBox"></div></div>
 <input type="file" id="rosFile" accept=".xlsx,.xls,.hwpx,.csv,.txt" hidden>
 <div id="set" hidden role="dialog" aria-modal="true" aria-labelledby="setT"><form id="setF">
   <h2 id="setT">설정</h2>
@@ -276,11 +279,11 @@
       return h + '</table>';
     },
     ros: () => !ros ? '<h2>담임반 명렬</h2><p class="none">가지고 있는 명렬 파일(엑셀·한글 hwpx)을 올리거나 이 창에 끌어다 놓으세요. 전체 반 파일이면 담임반만 골라 넣어요. 이 컴퓨터에만 저장돼요.</p><button data-ros="pick">파일 올리기</button>'
-      : '<div class="bar"><h2 style="margin:0;flex:1">' + (ros.cls ? esc(ros.cls) + ' ' : '') + '명렬 <small class="none">' + ros.rows.length + '명</small></h2><button data-ros="open">크게 보기</button></div>' + students(ros),
+      : '<div class="bar"><h2 style="margin:0;flex:1">' + (ros.cls ? esc(ros.cls) + ' ' : '') + '명렬 <small class="none">' + ros.rows.length + '명</small></h2><button data-ros="open">크게 보기</button></div>' + students(ros, 'home'),
     sros() {
       const x = sros.list.find(x => x.id === sros.cur) || sros.list[0];
       if (!x) return '<h2>담당교과 명렬</h2><p class="none">수업하는 반의 명렬 파일(엑셀·한글 hwpx)을 올리세요. 여러 파일을 한 번에 골라도 되고, 전체 반 파일이면 수업하는 반만 골라 넣어요. 이 컴퓨터에만 저장돼요.</p><button data-ros="spick">파일 올리기</button>';
-      return '<div class="bar"><h2 style="margin:0;flex:1">담당교과 명렬 <small class="none">' + esc(x.label) + ' · ' + x.r.rows.length + '명</small></h2><button data-ros="spick">추가</button><button data-ros="sopen">크게 보기</button></div><div class="tabs">' + tabs('sc', x.id) + '</div>' + students(x.r);
+      return '<div class="bar"><h2 style="margin:0;flex:1">담당교과 명렬 <small class="none">' + esc(x.label) + ' · ' + x.r.rows.length + '명</small></h2><button data-ros="spick">추가</button><button data-ros="sopen">크게 보기</button></div><div class="tabs">' + tabs('sc', x.id) + '</div>' + students(x.r, x.id);
     },
     cal() {
       const m = calM || day.slice(0, 7), first = m + '-01', s0 = TT.addDays(first, -TT.parseIso(first).getDay()), sel = day;
@@ -328,7 +331,12 @@
     if (!r.mix || /^\d{4,}$/.test(no)) return no;
     const c = x[col(/^학급$/)] || (v => v && (/^\d+$/.test(v) ? v + '반' : v))(x[col(/^반$/)]) || ''; return (c + ' ' + no).trim();
   };
-  const students = (r, rows) => '<div class="st">' + (rows || r.rows).map(x => { const t = tag(r, x); return '<div>' + (t ? '<small>' + esc(t) + '</small>' : '') + esc(x[r.name]) + '</div>'; }).join('') + '</div>';
+  /* 학생 메모 [{r: 'home' 또는 담당교과 명렬 id, n: 이름, t: 번호·학번, m: 글}]. 이 컴퓨터에만 저장하고 어디에도 보내지 않음 */
+  let sNotes = read('snotes', []);
+  // 번호가 바뀌어도 이름으로 찾고, 한 명렬에 같은 이름이 둘이면 번호까지 맞아야 함
+  const noteOf = (rid, r, x) => { const n = x[r.name], a = sNotes.filter(v => v.r === rid && v.n === n), t = tag(r, x); return a.find(v => v.t === t) || (r.rows.filter(y => y[r.name] === n).length === 1 ? a[0] : undefined); };
+  const pupil = (r, rid, x, small) => { const has = noteOf(rid, r, x); return '<button data-st="' + rid + '|' + r.rows.indexOf(x) + '"' + (has ? ' class="nt"' : '') + ' title="' + (has ? '메모 보기' : '메모 남기기') + '">' + small + esc(x[r.name]) + '</button>'; };
+  const students = (r, rid, rows) => '<div class="st">' + (rows || r.rows).map(x => { const t = tag(r, x); return pupil(r, rid, x, t ? '<small>' + esc(t) + '</small>' : ''); }).join('') + '</div>';
   const tabs = (k, id) => sros.list.map(x => '<button data-' + k + '="' + x.id + '"' + (x.id === id ? ' class="pri" aria-pressed="true"' : '') + '>' + esc(x.label) + '</button>').join('');
   const notes = a => a.length ? '<div class="notes">' + a.map(x => '<span>' + esc(x) + '</span>').join('') + '</div>' : '';
   const foot = () => { const f = $('foot'); if (f) f.textContent = failed ? '⚠ 인터넷 연결을 확인해 주세요.' + (st ? ' 마지막으로 받은 시간표예요.' : '') : okAt ? '✔ ' + okAt.toTimeString().slice(0, 5) + ' 확인 · 바뀌면 알려 드려요' : '확인하는 중…'; };
@@ -407,13 +415,49 @@
     const r = rosNow(); pend = null; if (!r) { $('ros').hidden = true; return; }
     const home = rosSel === 'home', name = home ? (homeName() || '담임반') : subOf(rosSel).label;
     $('rosBox').innerHTML = (sros.list.length ? '<div class="tabs">' + (ros ? '<button data-rt="home"' + (home ? ' class="pri" aria-pressed="true"' : '') + '>담임반</button>' : '') + tabs('rt', rosSel) + '</div>' : '')
-      + '<div class="bar"><h2 id="rosT" style="margin:0;flex:1 0 auto">' + esc(name) + ' 명렬 · ' + r.rows.length + '명</h2><input id="rosQ" placeholder="이름 찾기" aria-label="이름 찾기" style="width:120px"><button data-ros="all">' + (rosAll ? '이름만' : '모든 칸') + '</button>' + (home ? '<button data-ros="pick">새 파일로 바꾸기</button>' : '<button data-ros="name">이름 바꾸기</button><button data-ros="spick">파일 추가</button>') + '<button data-ros="del">지우기</button><button data-ros="close" class="pri">닫기</button></div><div id="rosL"></div><p class="foot" style="margin-top:8px">이 컴퓨터에만 저장돼요. 화면을 학생들에게 보여 줄 때는 닫아 주세요.</p>';
+      + '<div class="bar"><h2 id="rosT" style="margin:0;flex:1 0 auto">' + esc(name) + ' 명렬 · ' + r.rows.length + '명</h2><input id="rosQ" placeholder="이름 찾기" aria-label="이름 찾기" style="width:120px"><button data-ros="all">' + (rosAll ? '이름만' : '모든 칸') + '</button><button data-ros="notes">📝 메모 모아 보기</button>' + (home ? '<button data-ros="pick">새 파일로 바꾸기</button>' : '<button data-ros="name">이름 바꾸기</button><button data-ros="spick">파일 추가</button>') + '<button data-ros="del">지우기</button><button data-ros="close" class="pri">닫기</button></div><div id="rosL"></div><p class="foot" style="margin-top:8px">이름을 누르면 메모를 남길 수 있어요. 명렬과 메모는 이 컴퓨터에만 저장돼요. 화면을 학생들에게 보여 줄 때는 닫아 주세요.</p>';
     rosList(''); $('ros').hidden = false; $('rosQ').focus();
   }
   function rosList(q) {
     const ros = rosNow(), rows = ros.rows.filter(r => !q || r.some(x => x.replace(/ /g, '').includes(q)));
-    $('rosL').innerHTML = !rows.length ? '<p class="none">찾는 학생이 없어요.</p>' : rosAll ? '<div class="full"><table><tr>' + ros.head.map(x => '<th>' + esc(x) + '</th>').join('') + '</tr>' + rows.map(r => '<tr>' + r.map(x => '<td>' + esc(x) + '</td>').join('') + '</tr>').join('') + '</table></div>' : students(ros, rows);
+    $('rosL').innerHTML = !rows.length ? '<p class="none">찾는 학생이 없어요.</p>' : rosAll ? '<div class="full"><table><tr>' + ros.head.map(x => '<th>' + esc(x) + '</th>').join('') + '</tr>' + rows.map(r => '<tr>' + r.map((x, i) => '<td>' + (i === ros.name ? pupil(ros, rosSel, r, '') : esc(x)) + '</td>').join('') + '</tr>').join('') + '</table></div>' : students(ros, rosSel, rows);
   }
+  /* 학생 메모 창 */
+  let noteAt = null;
+  const rosById = id => id === 'home' ? ros : (subOf(id) || {}).r;
+  function noteSave(next) {
+    const was = localStorage.getItem('alimi.snotes'); write('snotes', next);
+    if (localStorage.getItem('alimi.snotes') !== JSON.stringify(next)) { try { if (was) localStorage.setItem('alimi.snotes', was); } catch (e) {} return false; }
+    sNotes = next; return true;
+  }
+  function openNote(key) {
+    const i = key.lastIndexOf('|'), rid = key.slice(0, i), r = rosById(rid), x = r && r.rows[+key.slice(i + 1)]; if (!x) return;
+    const t = tag(r, x), v = noteOf(rid, r, x); noteAt = { key, rid, n: x[r.name], t, v };
+    $('noteBox').innerHTML = '<h2 id="noteT" style="margin:0 0 8px">' + esc(x[r.name]) + ' <small class="none">' + esc([rid === 'home' ? '담임반' : subOf(rid).label, /^\d{1,3}$/.test(t) ? t + '번' : t].filter(Boolean).join(' · ')) + '</small></h2><textarea id="noteM" aria-label="학생 메모" placeholder="적는 대로 저장돼요">' + esc(v ? v.m : '') + '</textarea><p class="foot" id="noteS" role="status" style="margin:6px 0">이 컴퓨터에만 저장돼요.</p><div class="row" style="justify-content:flex-end"><button data-nt="del">메모 지우기</button><button data-nt="ok" class="pri">닫기</button></div>';
+    $('note').hidden = false; const m = $('noteM'); m.focus(); m.setSelectionRange(m.value.length, m.value.length);
+  }
+  function noteType() {
+    const m = $('noteM').value, a = noteAt, rest = sNotes.filter(v => v !== a.v), v = m.trim() ? { r: a.rid, n: a.n, t: a.t, m } : undefined;
+    const ok = noteSave(v ? [...rest, v] : rest); if (ok) a.v = v;
+    $('noteS').textContent = ok ? (v ? '✔ 저장했어요. 이 컴퓨터에만 저장돼요.' : '메모가 비어 있어요.') : '⚠ 저장할 자리가 모자라 저장하지 못했어요. 안 쓰는 명렬이나 메모를 지워 주세요.';
+  }
+  function closeNote() {
+    if ($('note').hidden) return; const k = noteAt.key; $('note').hidden = true; noteAt = null; render();
+    const big = !$('ros').hidden; if (big) { if ($('rosQ').disabled) noteList(); else rosList($('rosQ').value.replace(/ /g, '')); }
+    const b = document.querySelector((big ? '#ros' : '#main') + ' [data-st="' + k + '"]'); if (b) b.focus();
+  }
+  // 메모가 있는 학생만 모아 보기. 전출 등으로 지금 명렬에 없는 학생의 메모도 여기서 보고 지움
+  function noteList() {
+    const r = rosNow(), here = r.rows.map(x => [x, noteOf(rosSel, r, x)]).filter(a => a[1]), left = sNotes.filter(v => v.r === rosSel && !here.some(a => a[1] === v));
+    $('rosQ').value = ''; $('rosQ').disabled = true;
+    $('rosL').innerHTML = '<div class="bar"><b style="flex:1">📝 메모 ' + (here.length + left.length) + '개</b><button data-ros="names">명렬로 돌아가기</button></div>' + (here.length + left.length ? '' : '<p class="none">아직 메모가 없어요. 명렬에서 이름을 누르면 적을 수 있어요.</p>')
+      + here.map(([x, v]) => '<div class="nl full">' + pupil(r, rosSel, x, '') + ' <small class="none">' + esc(tag(r, x)) + '</small><p>' + esc(v.m) + '</p></div>').join('')
+      + left.map(v => '<div class="nl"><b>' + esc(v.n) + '</b> <small class="none">' + esc(v.t) + ' · 지금 명렬에 없는 학생</small> <button data-nx="' + sNotes.indexOf(v) + '">지우기</button><p>' + esc(v.m) + '</p></div>').join('');
+  }
+  $('note').addEventListener('input', e => { if (e.target.id === 'noteM') noteType(); });
+  $('note').addEventListener('click', e => { if (e.target === $('note')) closeNote(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('note').hidden) { e.stopImmediatePropagation(); if (!e.isComposing) closeNote(); } }, true);
+  const noteN = id => sNotes.filter(v => v.r === id).length, noteAsk = id => noteN(id) ? '\n학생 메모 ' + noteN(id) + '개도 함께 지워져요.' : '';
   const edges = r => { const who = x => (tag(r, x) ? tag(r, x) + (/^\d{1,3}$/.test(tag(r, x)) ? '번' : '') + ' ' : '') + x[r.name], n = r.rows.length; return n > 1 ? who(r.rows[0]) + ' ~ ' + who(r.rows[n - 1]) : who(r.rows[0]); };
   const moved = (a, b) => { const d = ROSTER.changes(a, b), l = (t, a) => a.length ? '\n' + t + ' ' + a.length + '명: ' + a.slice(0, 10).join(', ') + (a.length > 10 ? ' 등' : '') : ''; return l('들어온 학생', d.add) + l('빠진 학생', d.out); };
   async function loadRos(f) {
@@ -651,14 +695,20 @@
     if (r === 'all') { rosAll = !rosAll; openRos(); }
     if (r === 'every') { const a = pend[pend.mode], on = !a.every(x => x.on); a.forEach(x => { x.on = on; }); subBox(); $('rosBox').querySelector('[data-ros=every]').focus(); }
     if (r === 'put') putSub();
+    if (r === 'notes') noteList();
+    if (r === 'names') openRos();
+    if (b.dataset.st) openNote(b.dataset.st);
+    if (b.dataset.nt === 'ok') closeNote();
+    if (b.dataset.nt === 'del' && (!noteAt.v || confirm(noteAt.n + ' 학생의 메모를 지울까요?'))) { $('noteM').value = ''; noteType(); closeNote(); }
+    if (b.dataset.nx && confirm('이 메모를 지울까요?')) { noteSave(sNotes.filter((v, i) => i !== +b.dataset.nx)); noteList(); }
     if (r === 'dh') { $('ros').hidden = true; loadRos(dropped[0]); }
     if (r === 'ds') { $('ros').hidden = true; loadSub(dropped); }
     if (r === 'name') {
       const x = subOf(rosSel), v = (prompt('명렬 이름', x.label) || '').trim().slice(0, 20);
       if (v && v !== x.label) { if (subOf2(v)) alert('같은 이름의 명렬이 있어요.'); else if (srSave({ ...sros, list: sros.list.map(y => y === x ? { ...x, label: v } : y) })) { render(); openRos(); } }
     }
-    if (r === 'del' && rosSel === 'home' && confirm('이 컴퓨터에 저장된 담임반 명렬을 지울까요?')) { ros = null; try { localStorage.removeItem('alimi.ros'); } catch (x) {} $('ros').hidden = true; render(); }
-    else if (r === 'del' && rosSel !== 'home' && confirm('‘' + subOf(rosSel).label + '’ 명렬을 이 컴퓨터에서 지울까요?')) { const list = sros.list.filter(x => x.id !== rosSel); srSave({ list, cur: (list[0] || {}).id || '' }); render(); if (list.length) openRos(sros.cur); else $('ros').hidden = true; }
+    if (r === 'del' && rosSel === 'home' && confirm('이 컴퓨터에 저장된 담임반 명렬을 지울까요?' + noteAsk('home'))) { noteSave(sNotes.filter(v => v.r !== 'home')); ros = null; try { localStorage.removeItem('alimi.ros'); } catch (x) {} $('ros').hidden = true; render(); }
+    else if (r === 'del' && rosSel !== 'home' && confirm('‘' + subOf(rosSel).label + '’ 명렬을 이 컴퓨터에서 지울까요?' + noteAsk(rosSel))) { noteSave(sNotes.filter(v => v.r !== rosSel)); const list = sros.list.filter(x => x.id !== rosSel); srSave({ list, cur: (list[0] || {}).id || '' }); render(); if (list.length) openRos(sros.cur); else $('ros').hidden = true; }
     if (b.dataset.rt) { if (b.dataset.rt !== 'home') { srSave({ ...sros, cur: b.dataset.rt }); render(); } openRos(b.dataset.rt); $('rosBox').querySelector('[data-rt="' + rosSel + '"]').focus(); }
     if (b.dataset.sc) { srSave({ ...sros, cur: b.dataset.sc }); render(); const x = document.querySelector('[data-sc="' + sros.cur + '"]'); if (x) x.focus(); }
     if (b.dataset.edit) { editing[b.dataset.edit] = !editing[b.dataset.edit]; render(); }
