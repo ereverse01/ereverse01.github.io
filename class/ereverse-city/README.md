@@ -61,5 +61,5 @@
 - 문명 7단계(마을·산업·현대·첨단·하늘·미래·은하). 단계와 디자인의 짝은 `land.js`의 `ORDER`, 넘어가는 기준은 `index.html`의 `STEPS`, `TOWER_STEPS`.
 - 활동 건물과 사령탑 모양: `civic.js`, `civic2.js`(산업·하늘·은하), 마을 시대는 `hub.js`. 건물은 각자의 단계를 따릅니다.
 - 로딩: 지도는 자료를 기다리지 않고 먼저 뜨고, 지난번 자료를 기기에 기억해(`index.html`의 `saveSnap`) 바로 보여 준다. 서버는 표를 5분 동안 기억한다(`build.js`의 `_keep`). 시트를 손으로 고치면 늦게 보일 수 있다. 서버 답의 모양을 바꾸면 `FORMAT` 번호를 올릴 것.
-- 지도의 큰 제목 `이레버스`: `hub.js`의 `htitle`(모양은 `index.html`의 `.htitle`). 바다 위 이레: 모양은 `ire.js`, 떠다니는 자리는 `hub.js`의 `moveIre`.
+- 지도의 제목 `Welcome to eReverse`: `hub.js`의 `htitle`(모양은 `index.html`의 `.htitle`). 바다 위 이레: 모양은 `ire.js`, 떠다니는 자리는 `hub.js`의 `moveIre`.
 - 도로·나무·가로등·땅·하늘 색: `land.js`의 `road`, `treeKind`, `lamp`, `SOIL`, `SKY`. 광장·물가·농장·다리: `hub.js`의 `cityScape`, `buildIslands`. 도시 전체와 반 섬은 **사령탑 단계**를 따릅니다.

@@ -105,9 +105,52 @@
     });
     return out;
   }
+  // ---------- 학급시간표 ----------
+  function classes(st) {
+    const a = ((st.g12 || {}).cols || []).filter(c => /^\d+$/.test(c.cls)).map(c => ({ col: 'a:' + c.key, label: c.label }));
+    const b = [...new Set(((st.data || {}).lessons || []).map(l => l.place))].filter(x => /^\d+반$/.test(x)).sort((x, y) => parseInt(x) - parseInt(y)).map(x => ({ col: 'c:' + x, label: '3-' + x.replace('반', '') }));
+    return a.concat(b);
+  }
+  // 담임·부담임 배정 기록에서 이 선생님의 담임반 찾기 (없으면 '')
+  function homeOf(st, name) {
+    for (const m of Object.values(st.chg || {})) for (const [k, v] of Object.entries(m)) if (v.h && v.s === '담임' && names(v.t).includes(name)) return k.slice(k.indexOf('|') + 1);
+    return '';
+  }
+  // 한 반의 하루: {off, label, rows:{교시:{s, t, mark}}}
+  function classDay(st, col, d) {
+    const dc = dayCells(st, d), g3 = col[0] === 'c', rows = {}, info = dc.s3.info;
+    const off = g3 ? dc.s3.off : dc.pl.mode === 'off';
+    if (off) return { off, label: g3 ? dc.s3.label : dc.pl.label || '수업 없음', rows };
+    const m = info && (info.note || '').match(/([월화수목금])요일\s*수업/), dw = m ? m[1] : dowOf(d);
+    for (let p = 1; p <= 8; p++) {
+      const c = dc.cells[p + '|' + col], mark = c && c.changed ? (c.bo ? '보강' : '교체') : '';
+      const ev = g3 && info && info.events.find(e => e.periods.includes(p));
+      if (ev) { rows[p] = { s: ev.text, t: '', mark: '' }; continue; }
+      if (g3) {   // 선택과목 시간이면 묶음 이름으로 (개인시간표 앱 classCell과 같은 규칙)
+        const k = (st.g12 && st.g12.slot3 && st.g12.slot3[dw + '|' + p]) || '';
+        const el = Object.values(dc.cells).some(x => x.p === p && /^c:(선택과목|교과교실)/.test(x.col) && x.t);
+        if (el && (k ? k !== 'C' : !(c && c.t))) { rows[p] = { s: '선택과목', t: k !== 'C' ? k : '', mark }; continue; }
+      }
+      if (c && c.t) rows[p] = { s: c.s, t: c.t, mark };
+    }
+    return { off: false, label: '', rows };
+  }
+  // ---------- 수업까지 남은 시간 ----------
+  // rows: myDay().rows, times: ['08:20', …], len: 수업 길이(분), now: 지금(분) → {kind:'now'|'next'|'done'|'none', p, cls, min}
+  const mins = t => { const [h, m] = String(t).split(':').map(Number); return h * 60 + m; };
+  function nextInfo(rows, times, len, now) {
+    const ps = Object.keys(rows).map(Number).filter(p => rows[p].some(x => !x.out) && times[p - 1]).sort((a, b) => a - b);
+    if (!ps.length) return { kind: 'none' };
+    for (const p of ps) {
+      const a = mins(times[p - 1]), cls = rows[p].filter(x => !x.out).map(x => (x.cls + ' ' + x.s).trim()).join(', ');
+      if (now < a) return { kind: 'next', p, cls, min: a - now };
+      if (now < a + len) return { kind: 'now', p, cls, min: a + len - now };
+    }
+    return { kind: 'done' };
+  }
   const slot = c => md(c.d) + '(' + dowOf(c.d) + ') ' + c.p + '교시';
   const changeText = c => slot(c) + ': ' + (c.from && c.to ? c.from + ' → ' + c.to : c.to ? c.to + ' 수업이 생겼어요' : c.from + ' 수업이 빠졌어요');
 
-  root.TT = { iso, parseIso, addDays, dowOf, isWeekend, md, monday, school, names, dayCells, myDay, teachers, snapshot, diff, slot, changeText };
+  root.TT = { iso, parseIso, addDays, dowOf, isWeekend, md, monday, school, names, dayCells, myDay, teachers, snapshot, diff, slot, changeText, classes, homeOf, classDay, mins, nextInfo };
   if (typeof module !== 'undefined') module.exports = root.TT;
 })(typeof window !== 'undefined' ? window : globalThis);

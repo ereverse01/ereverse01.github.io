@@ -411,7 +411,7 @@ return {
     try { renderer = make(); } catch (e) { return false; }
     renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); renderer.shadowMap.enabled = !coarse; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.domElement.setAttribute("aria-label", "본도와 반 섬 지도. 건물을 누르면 들어가요."); renderer.domElement.style.cssText = "display:block;width:100%;height:100%;touch-action:none";
-    el.appendChild(renderer.domElement); title = document.createElement("div"); title.className = "htitle"; title.textContent = "이레버스"; el.appendChild(title); build(); built = true; wire(); new ResizeObserver(resize).observe(el); return true;
+    el.appendChild(renderer.domElement); title = document.createElement("div"); title.className = "htitle"; title.innerHTML = "<small>Welcome to</small><b>e</b>Reverse"; el.appendChild(title); build(); built = true; wire(); new ResizeObserver(resize).observe(el); return true;
   },
   start() { if (!built || running) return; running = true; resize(); raf = requestAnimationFrame(frame); },
   stop() { running = false; cancelAnimationFrame(raf); if (trip) trip.finish(); },
