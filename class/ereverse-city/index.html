@@ -1021,6 +1021,7 @@ function rosterView(){
     (list.length?'<p class="muted small">코드표를 인쇄해 잘라서 나눠 주세요. 누구에게 어떤 코드를 줬는지는 종이에 적어 선생님만 보관하세요.</p><div class="row">'+[...new Set(list.map(s=>parseInt(s.realNo,10)))].sort((a,b)=>a-b).map(c=>'<button class="btn sm" data-act="codes" data-cls="'+c+'">'+c+'반 코드표</button>').join('')+'</div>':'')+'</div>';
   if(!list.length)return h;
   h+='<div class="row"><button class="btn sm" data-act="export-citizens">시민 현황 엑셀(CSV)로 내보내기</button></div>';
+  h+=pairCard();
   const sel=Object.keys(S.sel).filter(k=>S.sel[k]);
   h+='<div class="card"><h3>재료 한꺼번에 지급</h3><p class="muted small">활동을 잘한 학생을 체크하고 재료를 정해 지급하세요. 전체 지급도 가능해요.</p>'+packHTML('bulk')+
     '<div class="row"><div class="grow"><input type="text" aria-label="한마디 메모" placeholder="사유 (예: 12/16 토론 참여)" data-draft="note:bulk" value="'+esc(S.draft['note:bulk']||'')+'"></div>'+
@@ -1272,6 +1273,31 @@ function exportCitizens(){
   }
   saveCSV('ereverse_citizens.csv',rows);
 }
+/* 학번과 접속 코드 짝짓기: 붙여넣은 학번·이름은 서버로 보내지도, 기기에 저장하지도 않는다. 파일로만 내려받는다 */
+function pairCard(){
+  const cs=classes(), c=Number(S.draft.prC||cs[0]);
+  return '<div class="card"><h3>학번과 코드 짝지은 엑셀</h3><p class="muted small">엑셀 명렬표에서 학번과 이름을 복사해 붙여넣으면 위에서부터 차례로 코드와 짝지어 내려받아요. 학번과 이름은 서버에 보내거나 저장하지 않아요. 받은 파일은 선생님만 보관하세요.</p>'+
+    '<div class="field" style="width:140px"><label for="prC">반</label><select id="prC" data-draft="prC">'+cs.map(x=>'<option value="'+x+'"'+(x===c?' selected':'')+'>'+x+'반 (코드 '+classList(x).length+'개)</option>').join('')+'</select></div>'+
+    '<div class="field"><label for="prT">학번과 이름 (한 줄에 한 명)</label><textarea id="prT" rows="6" autocomplete="off" placeholder="10301 홍길동&#10;10302 김하늘" data-draft="prT">'+esc(S.draft.prT||'')+'</textarea></div>'+
+    '<button class="btn primary" data-act="pair">짝지은 엑셀(CSV) 내려받기</button></div>';
+}
+function parsePairs(text){
+  return text.split(/\r?\n/).map(x=>x.trim()).filter(x=>x&&!/^(학번|번호|이름|성명)([\s,]|$)/.test(x)).map(x=>{
+    const m=x.split(/[\s,]+/);
+    return /\d/.test(m[0])?{id:m[0],name:m.slice(1).join(' ')}:{id:'',name:m.join(' ')};
+  });
+}
+function exportPairs(){
+  const c=Number(S.draft.prC||classes()[0]), codes=classList(c), ps=parsePairs(S.draft.prT||'');
+  if(!ps.length)return toast('학번과 이름을 붙여넣어 주세요.');
+  const seen={};
+  for(const p of ps)if(p.id){if(seen[p.id])return toast('학번 '+p.id+'이(가) 두 번 있어요. 한 줄에 학번, 이름 순서인지 확인해 주세요.');seen[p.id]=1;}
+  if(ps.length>codes.length)return toast('학생은 '+ps.length+'명인데 '+c+'반 코드는 '+codes.length+'개예요. 코드를 '+(ps.length-codes.length)+'개 더 만들어 주세요.');
+  const left=codes.length-ps.length;
+  saveCSV('ereverse_class'+c+'_codes.csv',[['학번','이름','접속 코드','닉네임']].concat(codes.map((s,i)=>[ps[i]?ps[i].id:'',ps[i]?ps[i].name:(i>=ps.length?'(남는 코드)':''),s.realNo,s.nick])));
+  S.draft.prT='';
+  toast(ps.length+'명을 짝지어 내려받았어요.'+(left?' 남는 코드는 '+left+'개예요.':''));
+}
 async function saveTiles(){
   pendingSave=true;
   if(saving)return;
@@ -1480,6 +1506,7 @@ $app.addEventListener('click',e=>{
     case 'review':S.openPost=S.openPost===d.id?null:d.id;render(true);break;
     case 'subs-refresh':guard(()=>refresh(true));break;
     case 'export-post':exportPost(d.id);break;
+    case 'pair':exportPairs();break;
     case 'export-citizens':exportCitizens();break;
     case 'step':{const p=S.packs[d.key]||(S.packs[d.key]={wood:0,brick:0,glass:0,stone:0});p[d.m]=Math.max(0,Math.min(20,p[d.m]+Number(d.d)));render(true);break;}
     case 'preset':{const p={wood:0,brick:0,glass:0,stone:0};Object.assign(p,PRESETS[Number(d.i)][1]);S.packs[d.key]=p;render(true);break;}
