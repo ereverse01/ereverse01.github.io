@@ -78,7 +78,7 @@ main{max-width:1040px;margin:0 auto;padding:22px 16px 64px;display:flex;flex-dir
 .btn.danger{color:var(--danger)}
 .btn.sm{padding:6px 12px;font-size:13px}
 .btn[disabled]{opacity:.4;cursor:not-allowed}
-input[type=text],input[type=date],input[type=password],textarea{width:100%;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.2);border-radius:12px;padding:10px 13px;color:var(--paper)}
+input[type=text],input[type=search],input[type=date],input[type=password],textarea{width:100%;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.2);border-radius:12px;padding:10px 13px;color:var(--paper)}
 input::placeholder,textarea::placeholder{color:rgba(201,205,230,.55)}
 input[type=date]{color-scheme:dark}
 textarea{min-height:96px;resize:vertical}
@@ -258,7 +258,7 @@ body.home{overflow:hidden}
   .card{padding:12px 14px;gap:8px;border-radius:16px}
   .btn{padding:8px 12px}
   .btn.sm{padding:6px 10px}
-  input[type=text],input[type=date],input[type=password]{padding:7px 10px}
+  input[type=text],input[type=search],input[type=date],input[type=password]{padding:7px 10px}
   .banner{padding:8px 12px;font-size:13px}
   body.explore main{padding:6px;gap:6px}
   body.explore .head h2,body.explore .head p{display:none}
@@ -585,10 +585,18 @@ function rewardCard(){
       '<div class="row"><button class="btn sm" data-act="rw-copy" data-key="'+code4(r.key)+'">열쇠 복사</button><button class="btn sm" data-act="rw-open" data-id="'+r.id+'" data-open="'+(r.open?'':'1')+'">'+(r.open?'마감하기':'다시 열기')+'</button><button class="btn sm danger" data-act="rw-del" data-id="'+r.id+'">삭제</button></div>'+
       (who.length?'<p class="muted small">'+who.map(c=>esc((S.students[c.no]||{}).nick||'')).filter(Boolean).join(', ')+'</p>':'')+'</div>';}).join('')+'</div>';
 }
+/* 특별 지급의 학생 단추: 검색어가 없으면 지금 보는 반, 있으면 모든 반에서 닉네임으로 찾는다. 고른 학생은 늘 위에 보인다 */
+function giftWho(){
+  const flat=x=>String(x).normalize('NFC').replace(/\s/g,'').toLowerCase(), q=flat(S.draft.giftQ||''), all=roster(), on=all.filter(s=>S.sel[s.no]), list=all.filter(s=>!S.sel[s.no]&&(q?flat(s.nick).includes(q):s.cls===viewCls()));
+  const b=(s,c)=>'<button class="btn sm'+(S.sel[s.no]?' primary':'')+'" aria-pressed="'+!!S.sel[s.no]+'" data-act="who" data-no="'+esc(s.no)+'">'+(c?s.cls+'반 ':'')+esc(s.nick)+(S.sel[s.no]?' ✕':'')+'</button>';
+  return (on.length?'<div class="row"><b class="small">받을 학생 '+on.length+'명</b>'+on.map(s=>b(s,true)).join('')+'</div>':'')+
+    '<div class="row">'+(list.length?list.map(s=>b(s,q)).join(''):q?'<span class="muted small">'+(on.some(s=>flat(s.nick).includes(q))?'찾는 학생은 이미 골랐어요.':'그런 닉네임이 없어요.')+'</span>':'')+'</div>';
+}
 function giftCard(){
-  const list=roster().filter(s=>s.cls===viewCls()), sel=roster().filter(s=>S.sel[s.no]).length, step=S.draft.giftStep||'special', items=C.LIST.filter(o=>step==='special'?o.special&&o.step!=='costume':o.step===step), item=items.some(o=>o.id===S.draft.giftItem)?S.draft.giftItem:items[0].id;
+  const sel=roster().filter(s=>S.sel[s.no]).length, step=S.draft.giftStep||'special', items=C.LIST.filter(o=>step==='special'?o.special&&o.step!=='costume':o.step===step), item=items.some(o=>o.id===S.draft.giftItem)?S.draft.giftItem:items[0].id;
   return '<div class="card"><h3>🎁 특별 지급: 지목한 학생에게 바로 주기</h3><p class="muted small">학생을 누르고 아이템을 고른 뒤 보내세요. 집 아이템은 받은 학생 집에 바로 달리고, 코스튬은 아바타 꾸미기에서 열려요.</p>'+
-    '<div class="row">'+list.map(s=>'<button class="btn sm'+(S.sel[s.no]?' primary':'')+'" data-act="who" data-no="'+esc(s.no)+'">'+esc(s.nick)+'</button>').join('')+'</div>'+
+    '<input type="search" id="giftQ" aria-label="학생 닉네임 검색" autocomplete="off" placeholder="🔍 닉네임 검색 (모든 반에서 찾아요)" data-draft="giftQ" value="'+esc(S.draft.giftQ||'')+'">'+
+    '<div id="giftWho" style="display:grid;gap:10px">'+giftWho()+'</div>'+
     '<div class="row">'+[{id:'special',e:'🌟',n:'특별 아이템'}].concat(C.EXTRA,HSTEPS).map(x=>'<button class="btn sm'+(step===x.id?' primary':'')+'" data-act="gift-step" data-step="'+x.id+'">'+x.e+' '+x.n+'</button>').join('')+'</div>'+
     '<div class="walls mini">'+items.map(w=>'<button class="wcard'+(item===w.id?' on':'')+'" data-act="gift-item" data-item="'+w.id+'">'+sw(w.id)+'<b>'+w.n+'</b>'+(w.special?'<span class="chip warn">특별</span>':'')+'</button>').join('')+'</div>'+
     '<div class="row"><div class="grow"><input type="text" aria-label="사유" placeholder="사유 (예: 브레인스토밍 최고 아이디어)" data-draft="giftNote" value="'+esc(S.draft.giftNote||'')+'"></div><button class="btn primary" data-act="gift" data-item="'+item+'"'+(sel?'':' disabled')+'>「'+itName(item)+'」 '+sel+'명에게 보내기</button></div></div>';
@@ -1596,6 +1604,7 @@ $app.addEventListener('change',e=>{
 $app.addEventListener('input',e=>{
   const k=e.target.dataset&&e.target.dataset.draft;
   if(k)S.draft[k]=e.target.value;
+  if(k==='giftQ')document.getElementById('giftWho').innerHTML=giftWho();   // 한글을 치는 중에 칸이 바뀌지 않게 단추만 다시 그린다
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&S.modal){S.modal=null;render(true);}});
 $app.addEventListener('click',e=>{
@@ -1633,7 +1642,7 @@ $app.addEventListener('click',e=>{
     case 'board-del':if(confirm('이 선택판을 지울까요? 학생들이 이미 고른 아이템은 그대로 남아요.'))guard(()=>call('delBoard',{id:d.id}));break;
     case 'who':S.sel[d.no]=!S.sel[d.no];render(true);break;
     case 'gift-item':S.draft.giftItem=d.item;render(true);break;
-    case 'gift':guard(async()=>{const ids=roster().filter(s=>S.sel[s.no]).map(s=>s.no);if(!ids.length)return;await call('gift',{ids:ids,item:d.item,note:S.draft.giftNote||''});S.sel={};S.draft.giftNote='';toast(ids.length+'명에게 보냈어요.');});break;
+    case 'gift':guard(async()=>{const ids=roster().filter(s=>S.sel[s.no]).map(s=>s.no);if(!ids.length)return;await call('gift',{ids:ids,item:d.item,note:S.draft.giftNote||''});S.sel={};S.draft.giftNote=S.draft.giftQ='';toast(ids.length+'명에게 보냈어요.');});break;
     case 'redeem':guard(redeem);break;
     case 'rw-copy':(navigator.clipboard?navigator.clipboard.writeText(d.key):Promise.reject()).then(()=>toast('열쇠를 복사했어요.'),()=>prompt('열쇠를 복사하세요',d.key));break;
     case 'rw-open':guard(()=>call('setReward',{id:d.id,open:!!d.open}));break;
