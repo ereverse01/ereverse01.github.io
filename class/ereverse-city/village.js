@@ -106,13 +106,18 @@ function toHome() {
   const n = Object.keys(shown.lots).find(k => shown.lots[k].mine), l = n && cur.layout.lots[n - 1]; if (!l) return toGate();
   const k = 3.9 / Math.hypot(l.road[0] - l.x, l.road[1] - l.z); W.put([l.x + (l.road[0] - l.x) * k, l.z + (l.road[1] - l.z) * k], l.road);
 }
+/* 집마다 부딪히는 크기. 옆집으로 가는 길이 바짝 지나가면 조금 줄인다 */
+function thick(l) { return Math.max(0.3, Math.min(1.7, ...cur.layout.lots.filter(o => o !== l && Math.hypot(o.x - l.x, o.z - l.z) < 16).map(o => Math.min(...o.path.map(p => Math.hypot(p[0] - l.x, p[1] - l.z))) - 0.35))); }
 function walker() {
   return W || (W = EreverseWalk.create({
     host: host, scene: scene, renderer: renderer, eye: 1.7, speed: 5.5, see: 26, far: 26, size: 0.85,
-    height(x, z) { const g = cur.layout.gate; if (Math.abs(x - g[0]) < 0.95 && z > g[1] - 0.6 && z < g[1] + 7.4) return Math.max(0.32, cur.land.height(x, z)); const h = cur.land.height(x, z); return h < 0.02 ? null : h + 0.12; },
-    solids: () => cur.layout.lots.filter(l => shown.lots[l.n]).map(l => ({ x: l.x, z: l.z, r: 1.7, h: 3 })).concat(cur.trees.map(p => ({ x: p[0], z: p[1], r: 0.45, h: 1.6 }))),
-    spots: () => cur.layout.lots.map(l => { const o = shown.lots[l.n]; return o ? { id: l.n, x: l.x, z: l.z, r: 2.5, near: 5, auto: true, label: o.mine ? "🏠 우리 집에 들어가기" : "🏠 " + o.nick + "의 집에 놀러 가기" } : shown.canPick ? { id: l.n, x: l.x, z: l.z, r: 1, near: 3.2, label: "🏡 " + l.n + "번을 내 집터로 고르기" } : null; }).filter(Boolean)
+    height(x, z) { const g = cur.layout.gate; if (Math.abs(x - g[0]) < 0.95 && z > g[1] - 0.6 && z < g[1] + 7.4) return Math.max(0.32, cur.land.height(x, z)); return Math.max(0.08, cur.land.height(x, z)) + 0.12; },
+    solids: () => cur.layout.lots.filter(l => shown.lots[l.n]).map(l => ({ x: l.x, z: l.z, r: thick(l), h: 3 })).concat(cur.trees.map(p => ({ x: p[0], z: p[1], r: 0.45, h: 1.6 }))),
+    spots: () => cur.layout.lots.map(l => { const o = shown.lots[l.n]; return o ? { id: l.n, x: l.x, z: l.z, r: thick(l) + 0.55, near: 5, auto: true, label: o.mine ? "🏠 우리 집에 들어가기" : "🏠 " + o.nick + "의 집에 놀러 가기" } : shown.canPick ? { id: l.n, x: l.x, z: l.z, r: 1, near: 3.2, label: "🏡 " + l.n + "번을 내 집터로 고르기" } : null; }).filter(Boolean)
       .concat([{ id: "gate", x: cur.layout.gate[0], z: cur.layout.gate[1] + 7.4, r: 1.3, near: 5, auto: true, label: "🌉 다리 건너 본도로 가기" }]),
+    paths: () => { const v = cur.layout, g = v.gate, on = v.lots.filter(l => shown.lots[l.n] || shown.canPick); return {
+      lines: [{ pts: v.loop.concat([v.loop[0]]), w: 1.05 }, { pts: [[g[0], g[1] + 7.4], [g[0], g[1] + 5], [g[0], g[1] + 2.5]].concat(v.spine), w: 0.95 }, { pts: v.cross, w: 0.95 }].concat(on.map(l => ({ pts: l.path, w: 0.7 }))),
+      rooms: on.map(l => ({ x: l.x, z: l.z, r: 2.9 })) }; },
     labels: () => lotGroup.children.filter(o => o.isSprite)
   }));
 }

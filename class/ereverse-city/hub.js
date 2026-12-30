@@ -324,19 +324,23 @@ function setData(d) {
   Object.keys(d.marks || {}).forEach(id => { if (!PLACES[id]) return; const p = bPos(id), sp = label("❗ 새 활동 " + d.marks[id], id === "command" ? 22.5 : [0, 13, 15, 13, 16, 18, 17, 17][lv[id] || 1], 7); sp.position.x = p[0]; sp.position.z = p[1]; sp.position.y += main.land.height(p[0], p[1]) + 2; marks.add(sp); });
 }
 /* ---------- 걸어서 구경하기 (조종은 walk.js) ---------- */
-const DOOR = { command: [6.9, 13], plaza: [3, 6] };         // 들어가지는 거리, 단추가 보이는 거리
+/* 건물 길의 끝이 문이다. 옆으로 지나가는 길에서 저절로 들어가지 않게 문 앞에서만 들어간다 */
+const doorOf = id => id === "command" ? [0, -1, 6.9, 13] : main.paths[id].pts.slice(-1)[0].concat([1.7, 5]);
+/* 건물마다 부딪히는 크기. 섬으로 가는 길이 바짝 지나가면 줄인다 */
+function bulk(id) { const p = SPOT[id]; return Math.max(1.5, Math.min(3.6, Math.min(...main.ring.concat(...Object.values(main.spokes).map(s => s.pts), ...Object.keys(main.paths).filter(o => o !== id).map(o => main.paths[o].pts)).map(q => Math.hypot(q[0] - p[0], q[1] - p[1]))) - 0.4)); }
 function toBridge(cls) { const s = spanList.find(b => b.cls === cls); if (s) W.put(s.line[Math.min(4, s.line.length - 2)], [0, 0]); else W.put([0, 13], SPOT.command); }
 function walker() {
   return W || (W = EreverseWalk.create({
     host: host, scene: scene, renderer: renderer, eye: 1.9, speed: 8, see: 60, far: 150, size: 0.95,
     height(x, z) {
-      let h = main.land.height(x, z); h = h < 0.02 ? null : h + 0.14;
-      for (const b of spanList) if (b.line.some(q => Math.abs(q[0] - x) < 1.2 && Math.abs(q[1] - z) < 1.2 && Math.hypot(q[0] - x, q[1] - z) < 1.2)) return Math.max(h || 0, b.deck(x, z) + 0.12);
+      const h = Math.max(0.08, main.land.height(x, z)) + 0.14;
+      for (const b of spanList) if (b.line.some(q => Math.hypot(q[0] - x, q[1] - z) < 1.6)) return Math.max(h, b.deck(x, z) + 0.12);
       return h;
     },
-    solids: () => Object.keys(SPOT).filter(id => id !== "plaza").map(id => ({ x: SPOT[id][0], z: SPOT[id][1], r: id === "command" ? 5.8 : 3.6, h: id === "command" ? 18 : 8 })).concat([{ x: -9, z: 27, r: 3.7, h: 0.5 }, { x: 9, z: 17, r: 1.4, h: 3 }], main.trees.map(p => ({ x: p[0], z: p[1], r: 0.5, h: 2 }))),
+    solids: () => Object.keys(SPOT).filter(id => id !== "plaza").map(id => ({ x: SPOT[id][0], z: SPOT[id][1], r: id === "command" ? 5.8 : bulk(id), h: id === "command" ? 18 : 8 })).concat([{ x: -9, z: 27, r: 3.7, h: 0.5 }, { x: 9, z: 17, r: 1.4, h: 3 }], main.trees.map(p => ({ x: p[0], z: p[1], r: 0.5, h: 2 }))),
+    paths: () => ({ lines: [{ pts: main.ring.concat([main.ring[0]]), w: 1.3 }].concat(Object.values(main.paths).map(p => ({ pts: p.pts, w: 1 })), Object.values(main.spokes).map(p => ({ pts: p.pts, w: 1.05 })), spanList.map(b => ({ pts: b.line, w: 1 }))), rooms: [{ x: 0, z: -1, r: 9.6 }] }),
     labels: () => { const out = []; [townG, islands, marks, towerG].forEach(g => g.traverse(o => { if (o.isSprite) out.push(o); })); return out; },
-    spots: () => Object.keys(SPOT).map(id => { const d = DOOR[id] || [5, 9]; return { id: id, x: SPOT[id][0], z: SPOT[id][1], r: d[0], near: d[1], auto: true, label: PLACES[id].i + " " + PLACES[id].n + " 들어가기" }; })
+    spots: () => Object.keys(SPOT).map(id => { const d = doorOf(id); return { id: id, x: d[0], z: d[1], r: d[2], near: d[3], auto: true, label: PLACES[id].i + " " + PLACES[id].n + " 들어가기" }; })
       .concat(spanList.map(b => ({ id: "isle" + b.cls, x: b.line[0][0], z: b.line[0][1], r: 1.8, near: 7, auto: true, label: "🏝 " + b.cls + "반 마을로 가기" })))
   }));
 }
