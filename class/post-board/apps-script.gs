@@ -11,10 +11,11 @@
 const BOARD_HEAD = ["판 코드", "제목", "반", "활동", "디자인", "만든 시각", "삭제됨"];
 const POST_HEAD = ["판 코드", "글 id", "원글 id", "닉네임", "제목", "내용", "색", "사진 파일", "사진 비율", "삭제 코드", "쓴 시각"];
 const MAX_POSTS = 1000;       // 판 하나에 붙일 수 있는 글+답글 수
+const KEEP = 600;             // 판 내용을 기억해 두는 시간(초)
 const MAX_PHOTO = 1500000;    // 사진 한 장(base64) 최대 길이
 const JPEG = "data:image/jpeg;base64,";
 
-function doGet() { return out({ ok: true, app: "post-board" }); }
+function doGet() { return out({ ok: true, app: "post-board", version: 2 }); }
 
 function doPost(e) {
   let b;
@@ -99,7 +100,7 @@ function findBoard(id) {
 // 판마다 "마지막으로 바뀐 표시"를 기억해, 바뀐 것이 없으면 시트를 읽지 않음
 function bump(id) {
   const rev = Utilities.getUuid();
-  CacheService.getScriptCache().put("rev_" + id, rev, 21600);
+  CacheService.getScriptCache().put("rev_" + id, rev, KEEP);
   return rev;
 }
 
@@ -108,10 +109,34 @@ function load(b) {
   if (!safeId(id)) return { ok: false, error: "noboard" };
   let rev = CacheService.getScriptCache().get("rev_" + id);
   if (rev && b.rev === rev) return { ok: true, same: true };
+  const kept = rev && recall(rev);
+  if (kept) return kept;
   const bd = findBoard(id);
   if (!bd) return { ok: false, error: "noboard" };
-  if (!rev) rev = bump(id);
-  return { ok: true, rev, board: bd.data, posts: postRows().filter(r => String(r[0]) === id).map(postOut) };
+  if (!rev) rev = bump(id); // 글을 읽기 전에 정해야, 읽는 사이 바뀐 것이 옛 내용으로 굳지 않음
+  const res = { ok: true, rev, board: bd.data, posts: postRows().filter(r => String(r[0]) === id).map(postOut) };
+  remember(rev, res);
+  return res;
+}
+
+// 시트를 여는 데 오래 걸려서, 읽은 판 내용을 "바뀐 표시"와 함께 잠시 기억해 둠.
+// 글이 바뀌면 표시도 바뀌어 옛 내용은 쓰이지 않음. 시트를 손으로 고친 것은 KEEP(초) 안에 반영됨
+const PIECE = 30000; // 캐시 한 칸은 100KB. 한글은 한 글자가 3바이트
+function remember(rev, res) {
+  // 이모지가 칸 사이에서 잘려도 깨지지 않게 \\u… 로 적음
+  const s = JSON.stringify(res).replace(/[\ud800-\udfff]/g, c => "\\u" + c.charCodeAt(0).toString(16));
+  const n = Math.ceil(s.length / PIECE), parts = {};
+  if (n > 20) return;
+  for (let i = 0; i < n; i++) parts["bd_" + rev + "_" + i] = (i ? "" : n + "|") + s.slice(i * PIECE, (i + 1) * PIECE);
+  try { CacheService.getScriptCache().putAll(parts, KEEP); } catch (e) {}
+}
+function recall(rev) {
+  const cache = CacheService.getScriptCache(), first = cache.get("bd_" + rev + "_0");
+  if (!first) return null;
+  const at = first.indexOf("|"), n = Number(first.slice(0, at));
+  const keys = Array.from({ length: n - 1 }, (_, i) => "bd_" + rev + "_" + (i + 1)), got = n > 1 ? cache.getAll(keys) : {};
+  if (!keys.every(k => got[k])) return null;
+  return JSON.parse(first.slice(at + 1) + keys.map(k => got[k]).join(""));
 }
 
 function listBoards() {

@@ -9,7 +9,7 @@ const mk = () => { const d = []; return { d, setFrozenRows() {}, getLastRow: () 
 const file = (id, bytes) => ({ getId: () => id, trashed: false, setTrashed(v) { this.trashed = v; }, getBlob: () => ({ getBytes: () => bytes }) });
 const g = vm.createContext({ console, Date, // instanceof Date 가 맞도록
   SpreadsheetApp: { flush() {}, getActiveSpreadsheet: () => ({ getSheetByName: n => sheets[n], insertSheet: n => (sheets[n] = mk()) }) },
-  CacheService: { getScriptCache: () => ({ get: k => cache[k] ?? null, put: (k, v) => { cache[k] = v; }, getAll: ks => Object.fromEntries(ks.filter(k => k in cache).map(k => [k, cache[k]])), putAll: o => Object.assign(cache, o) }) },
+  CacheService: { getScriptCache: () => ({ get: k => cache[k] ?? null, put: (k, v) => { if (Buffer.byteLength(v) > 1e5) throw new Error("캐시 한 칸이 너무 큼"); cache[k] = v; }, getAll: ks => Object.fromEntries(ks.filter(k => k in cache).map(k => [k, cache[k]])), putAll(o) { for (const k in o) this.put(k, o[k]); } }) },
   PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] ?? null, setProperty: (k, v) => { props[k] = v; } }) },
   LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
   Utilities: { sleep() {}, getUuid: () => String(Math.random()), base64Decode: s => Buffer.from(s, "base64"), base64Encode: b => b.toString("base64"), newBlob: b => b },
@@ -43,6 +43,16 @@ assert.equal(api({ action: "remove", board, id: "aaaaaa", del: "wrong1" }).error
 assert.equal(api({ action: "remove", board, id: "aaaaaa" }).error, "forbidden");
 assert(api({ action: "remove", board, id: "aaaaaa", del: "secret1" }).ok);
 assert.equal(api({ action: "load", board, rev: L.rev }).posts.length, 0); assert.equal(files.f0.trashed, true);
+// 판 내용 기억하기: 두 번째부터는 시트를 읽지 않고, 글이 바뀌면 바로 새로 읽음. 칸이 나뉘어도 이모지가 그대로
+const long = "가😀".repeat(330);
+for (let i = 0; i < 90; i++) assert(add({ id: "long" + String(i).padStart(3, "0"), title: "😀" + i, text: (i % 2 ? "나" : "") + long }).ok);
+const A = api({ action: "load", board }); reads = 0; const B = api({ action: "load", board });
+assert.equal(reads, 0); assert.deepEqual(B, A); assert.equal(B.posts.length, 90); assert(B.posts.every(p => p.text.includes(long)));
+assert(Object.keys(cache).filter(k => k.startsWith("bd_" + A.rev)).length > 1);
+assert(add({ id: "newone" }).ok); assert.equal(api({ action: "load", board }).posts.length, 91);
+delete cache["bd_" + api({ action: "load", board }).rev + "_1"]; assert.equal(api({ action: "load", board }).posts.length, 91); // 한 칸이 사라져도 다시 읽음
+for (const p of api({ action: "load", board }).posts) assert(api({ action: "remove", board, id: p.id, pw }).ok);
+assert.equal(api({ action: "load", board }).posts.length, 0);
 assert(add({ id: "dddddd" }).ok); assert(api({ action: "remove", board, id: "dddddd", pw }).ok);
 assert(api({ action: "editBoard", pw, id: board, title: "새", theme: "meadow.celadon.balloon" }).ok); assert.equal(api({ action: "load", board }).board.theme, "meadow.celadon.balloon");
 assert(api({ action: "editBoard", pw, id: board, deleted: true }).ok); assert.equal(api({ action: "load", board }).error, "noboard");
