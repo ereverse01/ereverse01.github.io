@@ -195,6 +195,8 @@ body.village main{max-width:1280px;gap:10px;padding-bottom:12px}
 .sub-text{background:rgba(255,255,255,.06);border-radius:12px;padding:10px 14px;white-space:pre-wrap;overflow-wrap:anywhere}
 
 .modal{position:fixed;inset:0;background:rgba(11,15,34,.72);backdrop-filter:blur(4px);z-index:50;display:grid;place-items:center;padding:16px;overflow:auto}
+.gobar{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:45;display:flex;gap:12px 18px;align-items:center;justify-content:center;flex-wrap:wrap;width:max-content;max-width:calc(100% - 24px);background:#141835;color:#fff;border:2px solid #ffd84d;border-radius:20px;padding:12px 18px;box-shadow:0 8px 28px rgba(0,0,0,.5);text-align:center}
+.pzpop p.go{font-size:20px;font-weight:700;color:#ffd84d}
 .pzpop{text-align:center;display:grid;gap:14px;justify-items:center;padding:26px 20px}
 .pzpop .big{font-size:64px;line-height:1.1}.pzpop h3{font-size:24px}.pzpop p{margin:0 0 10px}.pzpop .btn.primary{font-size:20px;padding:16px 26px}
 .modal .card{max-width:480px;width:100%;background:rgba(20,26,53,.96)}
@@ -433,7 +435,7 @@ function render(force){
   document.body.classList.toggle('hall',S.tab==='place');
   document.body.classList.toggle('walking',!!S.walk&&(S.tab==='village'||S.tab==='hub'));
   const bTop=cmdLive?cmdLive.board.scrollTop:0;
-  $app.innerHTML=header()+'<main>'+body()+'</main>'+(S.modal?modalHTML():'')+(S.toast?'<div class="toast" role="status">'+esc(S.toast)+'</div>':'');
+  $app.innerHTML=header()+'<main>'+body()+'</main>'+(S.modal?modalHTML():'')+goBar()+(S.toast?'<div class="toast" role="status">'+esc(S.toast)+'</div>':'');
   window.scrollTo(0,y);
   const top=$app.querySelector('.top');if(top)document.documentElement.style.setProperty('--top',top.offsetHeight+'px');
   syncWorld();syncExplore();syncVillage();syncHub();syncRoom();syncCmd();
@@ -854,10 +856,16 @@ function backFromBoard(){
   doorOut=false;const l=S.posts.filter(p=>p.board==='plaza'&&forMe(p)&&!S.mySubs[p.id]&&!newActs().includes(p));
   if(l.length){S.modal={type:'plaza',ids:l.map(p=>p.id)};render(true);}
 }
+/* 글이 확인됐는데 아직 안 고른 보상이 있으면, 광장을 떠날 때까지 아래에 계속 띄운다 */
+function goBar(){
+  if(S.tab!=='place'||S.place!=='plaza'||S.modal||S.toast||!me()||S.teacher)return '';
+  const l=S.posts.filter(p=>forMe(p)&&S.mySubs[p.id]&&plazaNow(p)).flatMap(prizesOf);
+  return l.length?'<div class="gobar" role="status"><span>🎉 글을 확인했어요!<br><b>집 짓기로 가서 보상('+esc(stepNames(l))+')을 받으세요!</b></span><button class="btn primary" data-act="go-pick">집 짓기로 가기</button></div>':'';
+}
 function plazaModal(ids){
   const l=ids.map(id=>S.posts.find(p=>p.id===id)).filter(Boolean), left=l.some(p=>!S.mySubs[p.id]);
   return '<div class="modal" data-act="modal-bg"><div class="card pzpop" role="dialog" aria-modal="true" aria-label="보상 받기"><div class="big" aria-hidden="true">🎁</div><h3>'+(left?'게시판에 글을 올렸나요?':'글을 확인했어요!')+'</h3>'+
-    l.map(p=>{const z=prizesOf(p), n=esc(stepNames(z)), done=S.mySubs[p.id];return '<div><p>「'+esc(p.title)+'」'+(z.length?' · 보상: <b>'+n+'</b>':'')+'</p>'+(done?(z.length?'<button class="btn primary" data-act="go-pick">'+n+' 고르러 가기</button>':'<span class="chip">확인 완료</span>'):'<button class="btn primary" data-act="plaza-check" data-id="'+esc(p.id)+'">글 올렸어요, 보상 받기</button>')+'</div>';}).join('')+
+    l.map(p=>{const z=prizesOf(p), n=esc(stepNames(z)), done=S.mySubs[p.id];return '<div><p>「'+esc(p.title)+'」'+(z.length?' · 보상: <b>'+n+'</b>':'')+'</p>'+(done?(z.length?'<p class="go">집 짓기로 가서 보상을 받으세요!</p><button class="btn primary" data-act="go-pick">집 짓기로 가기</button>':'<span class="chip">확인 완료</span>'):'<button class="btn primary" data-act="plaza-check" data-id="'+esc(p.id)+'">글 올렸어요, 보상 받기</button>')+'</div>';}).join('')+
     '<button class="btn sm" data-act="modal-close">'+(left?'아직 안 올렸어요':'닫기')+'</button></div></div>';
 }
 function plazaCard(p){
@@ -865,7 +873,7 @@ function plazaCard(p){
   let h='<article class="card post"><div class="post-h"><h3>'+esc(p.title)+'</h3><span class="muted small">'+fmt(p.at)+'</span></div>'+(p.body?'<div class="body">'+linkify(p.body)+'</div>':'')+(l.length?'<p class="small">🎁 글을 올리면 고를 수 있어요: <b>'+esc(stepNames(l))+'</b></p>':'');
   if(S.teacher)h+='<div class="row"><span class="chip">글 올림 '+roster().filter(s=>subOf(s.no,p.id)).length+' / '+roster().filter(s=>!p.cls||s.cls===p.cls).length+'</span><button class="btn sm" data-act="review" data-id="'+esc(p.id)+'">'+(S.openPost===p.id?'닫기':'누가 올렸는지 보기')+'</button><button class="btn sm danger" data-act="post-del" data-id="'+esc(p.id)+'">삭제</button></div>';
   else if(!me())h+='<p class="muted small">접속 코드로 들어오면 참여할 수 있어요.</p>';
-  else if(sub)h+='<div class="row"><span class="chip">글 확인 완료</span>'+(l.length?'<button class="btn primary" data-act="go-pick">'+esc(stepNames(l))+' 고르러 가기</button>':'')+'</div>';
+  else if(sub)h+='<div class="row"><span class="chip">글 확인 완료</span>'+(l.length?'<button class="btn primary" data-act="go-pick">집 짓기로 가서 '+esc(stepNames(l))+' 받기</button>':'')+'</div>';
   else h+='<p class="small">우리 반 문으로 들어가 닉네임 「'+esc(S.students[me()].nick)+'」 그대로 글을 올리고, 돌아와서 눌러요.</p><div><button class="btn primary" data-act="plaza-check" data-id="'+esc(p.id)+'">글 올렸어요, 보상 받기</button></div>';
   return h+'</article>';
 }
@@ -873,7 +881,7 @@ async function plazaCheck(id){
   toast('게시판에서 글을 찾고 있어요…');render(true);
   await call('plazaCheck',{postId:id});
   const p=S.posts.find(x=>x.id===id), l=p?prizesOf(p):[];
-  toast(l.length?'🎉 글을 확인했어요! '+stepNames(l)+'을(를) 골라 보세요.':'글을 확인했어요!');
+  toast(l.length?'':'글을 확인했어요!');   // 받을 보상이 있으면 goBar 가 계속 알려 준다
 }
 const schoolPosts=()=>S.posts.filter(p=>placeOf(p)==='school'&&forMe(p));
 /* 두루마리·스크린에 적히는 미션 한 줄 */
