@@ -115,7 +115,7 @@ function gate(msg) {
   const input = h("input", { type: "password", autocomplete: "current-password", required: true });
   app.replaceChildren(h("form.gate", { onsubmit: e => { e.preventDefault(); pw = input.value; store.set(sessionStorage, "pw", pw); home(); } },
     logo(), h("p", {}, "글을 쓰러 왔다면 선생님이 준 주소나 QR 코드로 들어오세요."),
-    field("선생님 비밀번호", input), msg && h("p.err", { role: "alert" }, msg), h("button.btn.main.new", {}, "내 판 보기")));
+    field("선생님 비밀번호", input), msg && h("p.err", { role: "alert" }, msg), h("button.btn.main", {}, "내 판 보기")));
 }
 const uniq = k => [...new Set(boards.map(b => b[k]).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ko", { numeric: true }));
 function drawHome() {
@@ -130,7 +130,7 @@ function drawHome() {
     h("header", {}, logo(), h("div.row", {},
       boards.length > 0 && h("button.btn", { onclick: e => exportXlsx(e.target, shown, NAME + "_모음") }, shown.length === boards.length ? "모든 판 엑셀로 받기" : "고른 판 엑셀로 받기"),
       h("button.btn", { onclick: homeLook }, "첫 화면 꾸미기"),
-      h("button.btn.main.new", { onclick: () => boardForm() }, "새 판 만들기"))),
+      h("button.btn.main", { onclick: () => boardForm() }, "새 판 만들기"))),
     boards.length > 0 && h("div.row.filters", {}, h("div.seg", {}, seg("klass", "반별"), seg("act", "활동별")),
       pick("반", uniq("klass"), fKlass, v => fKlass = v), pick("활동", uniq("act"), fAct, v => fAct = v)),
     !shown.length && h("p.empty", {}, boards.length ? "여기에 맞는 판이 없어요." : "아직 판이 없어요. ‘새 판 만들기’를 눌러 시작하세요."),
@@ -430,6 +430,7 @@ function route() {
   clearTimeout(timer); cur = null; if (dlg.open) dlg.close();
   const m = /^#b=([a-z0-9]+)$/.exec(location.hash);
   scrollTo(0, 0);
+  document.body.classList.toggle("in", !!m);
   m ? openBoard(m[1]) : home();
 }
 addEventListener("hashchange", route);

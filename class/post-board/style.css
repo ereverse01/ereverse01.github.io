@@ -14,7 +14,7 @@ h1,h2,h3,p { margin:0; }
 .btn:hover:not(:disabled) { filter:brightness(1.05); }
 .btn:active:not(:disabled) { transform:translateY(3px); box-shadow:0 0 0 2px var(--ink),0 2px 0 0 var(--ink); }
 .btn.main { background-color:var(--sticky); color:var(--on,var(--ink)); }
-.btn.new { --sticky:#b3cbdb; --on:#1b2e3a; } /* "새 판 만들기"와 "내 판 보기"는 어떤 배색에서도 하늘빛 물방울색 */
+.btn.main { --sticky:#b3cbdb; --on:#1b2e3a; } /* 중요한 단추는 어떤 배색에서도 하늘빛 물방울색 */
 :is(.btn,.seg button,.group h2,.bcard h3,.memo h3,.reply b,.board .top h1,.box h2) { -webkit-text-stroke:.45px currentColor; } /* 하이멜로디는 획이 얇아 살짝 굵게 */
 .btn.danger { background:#c9301c; color:#fff; }
 a.btn { text-decoration:none; display:inline-grid; place-items:center; }
@@ -110,6 +110,12 @@ legend { padding:0; margin-bottom:6px; }
 .board { isolation:isolate; position:relative; }
 .board::before,.thumb::before { content:""; position:absolute; inset:0; z-index:-1; background:var(--wall,none); pointer-events:none; }
 .thumb { isolation:isolate; }
+
+/* 판 안쪽(과 거기서 열리는 창, 미리보기)은 푸어스토리. 첫 화면은 하이멜로디 */
+body.in, .board { --title:"Poor Story","Gowun Dodum","Malgun Gothic",sans-serif; }
+body.in :is(.btn,.seg button,.memo h3,.reply b,.board .top h1,.box h2), .board :is(h1,h3) { -webkit-text-stroke:0; }
+body.in .btn { font-size:18px; } body.in .seg button { font-size:18px; } body.in .box h2 { font-size:32px; }
+body.in .board .top h1 { font-size:clamp(32px,5.4vw,54px); } body.in .memo h3 { font-size:23px; } body.in .reply b { font-size:17px; }
 
 /* 판 무늬. 색은 배색의 판 색(--wallc)과 글자 색에서 나옴 */
 .board,.thumb,.pat { color:var(--wallInk); background:var(--pat,linear-gradient(transparent,transparent)),linear-gradient(var(--wallc),var(--wallc)); --l:color-mix(in srgb,currentColor 13%,transparent); --w:#ffffff38; }
