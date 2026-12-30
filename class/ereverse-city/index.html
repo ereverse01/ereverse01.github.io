@@ -579,6 +579,7 @@ async function redeem(){
   const c=(S.draft.coupon||'').trim();if(!c)return toast('보상 코드를 입력하세요.');
   const r=await call('redeem',{coupon:c});
   S.draft.coupon='';const g=r.got, k=g.picks||[];
+  await wearGifts();
   toast(k.length?'🎉 '+g.title+' 보상이 열렸어요! '+k.map(x=>C.stepOf(x).n).join(', ')+'을(를) 골라 보세요.':'🎉 '+g.title+' 보상: '+prizeText({mats:g.mats,items:g.items})+' 받았어요!');
   if(k.length){const e=document.getElementById('newpick');if(e)e.scrollIntoView({block:'start',behavior:'smooth'});}
 }
@@ -681,6 +682,41 @@ function avatarView(){
   if(!no)return h+registerCard();
   if(S.kit!=='ready')return h+'<div class="card muted">'+(S.kit==='fail'?'이 기기에서는 3D 아바타를 볼 수 없어요.':'옷장을 여는 중…')+'</div>';
   return h+'<h2 class="sr">아바타 꾸미기</h2><div id="wslot" style="min-height:'+EreverseWardrobe.height()+'px"></div>';
+}
+/* 받은 코스튬을 바로 입힌다. 이제 내 것이 아닌 코스튬은 벗긴다(서버가 받아 주지 않아서) */
+const slotOf=id=>{for(const p in C.AV){const i=C.AV[p].findIndex(v=>v.sp===id);if(i>=0)return [p,i];}return null;};
+async function wear(ids){
+  if(!S.avatars[me()]&&S.kit!=='fail')await ensureKit();   // 아직 저장한 적 없는 학생은 지금 보이는 모습에 더한다
+  const base=lookOf(me()), k={};
+  for(const p in C.AV){const i=base&&C.AV[p][base[p]]!=null?base[p]:p==='hair'?1:0;k[p]=hasSp(C.AV[p][i])?i:0;}
+  ids.map(slotOf).forEach(x=>{if(x)k[x[0]]=x[1];});
+  if(S.avatars[me()]&&Object.keys(k).every(p=>k[p]===S.avatars[me()][p]))return;
+  await call('setLook',{look:k});S.look=null;
+}
+/* 선택판에서 고르면 그 자리에서 집에 달거나 입고, 달라진 모습이 보이는 쪽(바깥·안)을 보여 준다 */
+async function pickItem(boardId,id){
+  const it=C.itemOf(id), costume=it&&it.step==='costume';
+  await call('pick',{boardId:boardId,item:id});
+  const no=me(), got=S.picks.some(p=>p.no===no&&p.boardId===boardId&&p.item===id);
+  if(costume)await wear(got?[id]:[]);
+  if(!got)return toast('고른 것을 취소했어요.');
+  const st=C.stepOf(it.step), more=S.boards.some(b=>b.open&&!(b.postId&&!S.mySubs[b.postId])&&S.picks.filter(p=>p.boardId===b.id&&p.no===no).length<(b.per||1));
+  S.view3=costume||st.where!=='out'?'in':'out';
+  toast('「'+itName(id)+'」'+(costume?' 바로 입었어요!':' 우리 집에 바로 달았어요!')+(more?' 다음 보상도 골라 보세요.':''));
+  if(!more){const e=document.getElementById('rslot');if(e)e.scrollIntoView({block:'center',behavior:'smooth'});}
+}
+/* 선생님 선물이나 코드로 바로 받은 코스튬도 한 번 저절로 입는다. 이미 본 선물은 이 기기에 적어 두어, 갈아입은 뒤 다시 입히지 않는다 */
+const WORN_KEY='ereverse-worn';let wearing=false;
+async function wearGifts(){
+  const no=me();if(!no||S.teacher||wearing||S.oldSteps)return;
+  const key=S.students[no].nick, all=S.gifts.filter(g=>g.no===no&&slotOf(g.item)), tag=g=>g.item+'@'+(g.at||'');
+  let m={};try{m=JSON.parse(localStorage.getItem(WORN_KEY))||{};}catch(e){}
+  const seen=m[key], fresh=all.filter(g=>seen?!seen.includes(tag(g)):Date.now()-(g.at||0)<DAY);
+  if(!fresh.length&&seen&&seen.length===all.length)return;
+  const keep=v=>{if(v)m[key]=v;else delete m[key];try{localStorage.setItem(WORN_KEY,JSON.stringify(m));}catch(e){}};
+  wearing=true;keep(all.map(tag));   // 먼저 적어 둔다: 입히는 도중에 새로고침해도 두 번 입히지 않게
+  try{if(fresh.length){await wear(fresh.map(g=>g.item));toast('🎁 선물 받은 「'+itName(fresh[fresh.length-1].item)+'」 바로 입었어요!');}}catch(e){keep(seen);}
+  finally{wearing=false;}
 }
 function randomLook(){
   const k={};for(const p in C.AV){const ok=C.AV[p].map((v,i)=>i).filter(i=>hasSp(C.AV[p][i]));k[p]=ok[Math.floor(Math.random()*ok.length)];}
@@ -1353,6 +1389,7 @@ async function refresh(force){
     if(who!==S.cred)return;   // 기다리는 사이에 로그인하거나 나갔으면 옛 답은 버린다
     if(!res.ok){if(S.cred&&['badcode','badtpw'].includes(res.error))logout(true);return;}
     applyState(res);schedule();
+    if(!S.busy)wearGifts();
   }catch(e){S.offline=true;if(!S.loaded.data)S.timeout=true;schedule();}
 }
 async function loginStudent(){
@@ -1649,7 +1686,7 @@ $app.addEventListener('click',e=>{
     case 'walk':S.walk=true;S.tab='hub';S.walkAt='start';   /* 언제나 사령탑 앞에서 시작 */render(true);window.scrollTo(0,0);break;
     case 'act-add':guard(addAct);break;
     case 'tower':guard(()=>call('setTower',{tower:Number(d.n)}));break;
-    case 'pick':guard(()=>call('pick',{boardId:d.id,item:d.item}));break;
+    case 'pick':guard(()=>pickItem(d.id,d.item));break;
     case 'use-item':guard(()=>call('useItem',{item:d.item,on:!!d.on}));break;
     case 'step-pick':S.draft.bdStep=d.step;S.draft.bdItems=null;S.draft.bdBonus=null;render(true);break;
     case 'bd-item':{const o=C.itemOf(d.item),on=bdOn(o),p=S.draft.bdItems||(S.draft.bdItems={});p[o.id]=!on;render(true);break;}
