@@ -894,6 +894,8 @@
     if (raw) try { await apply(raw); } catch (e) { st = null; }
     render(); pull();
   })();
+  // 화면 파일을 이 PC에 저장해 두어, 컴퓨터를 막 켜서 인터넷이 없어도 빈 화면이 되지 않게 함 (sw.js)
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
 </script>
 </body>
