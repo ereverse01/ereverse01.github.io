@@ -1,6 +1,10 @@
 // 3학년 개인시간표 앱 저장소 (GitHub Pages 앱에서 fetch로 사용)
-// GET  ?a=load            → 저장된 data(3학년)/g12(1·2학년)/cal(특별한 날)/chg(수업 교체)/bell(교시 시각) 전부 (누구나)
-// GET  ?a=ver             → 마지막으로 바뀐 시각(updated)만. 여러 PC의 시간표 알리미가 5분마다 물어보므로 여기서 다른 속성을 읽지 말 것 (하루 읽기 한도)
+// 열람 암호: 담당자가 앱에서 정하면(setview) 그때부터 잠긴다. 스크립트 속성 vpw에 해시로만 저장. 정하지 않았으면 예전처럼 누구나 읽음
+// GET  ?a=load            → 저장된 data(3학년)/g12(1·2학년)/cal(특별한 날)/chg(수업 교체)/bell(교시 시각) 전부. 잠겨 있으면 글자 LOCKED만
+//                           (JSON으로 답하면 예전 화면이 저장해 둔 시간표를 빈 것으로 덮어쓰므로 꼭 JSON이 아닌 글자로 둘 것)
+// POST {a:'load',vp}       → 위와 같은 자료 (vp: 열람 암호 또는 담당자 암호). 틀리면 {ok:false, locked:true}
+// POST {a:'setview',pw,view} → 열람 암호 정하기·바꾸기, view가 비어 있으면 잠금 풀기 (담당자만)
+// GET  ?a=ver             → 마지막으로 바뀐 시각(updated)과 잠겼는지(locked)만. 여러 PC의 시간표 알리미가 5분마다 물어보므로 여기서 다른 속성을 읽지 말 것 (하루 읽기 한도)
 // POST {a:'setpw',pw}      → 담당자 암호가 없을 때만 처음 정하기
 // POST {a:'check',pw}      → 담당자 암호 확인
 // POST {a:'save',pw,set}   → set의 키들(data) 저장 (담당자만)
@@ -49,15 +53,25 @@ function readChg(all) {
 }
 
 function doGet(e) {
-  if (e && e.parameter && e.parameter.a === 'ver') return json({ ok: true, updated: props().getProperty('updated') || '' });
-  var all = props().getProperties(), r = { ok: true, hasPw: !!all.pw, updated: all.updated || '' };
+  if (e && e.parameter && e.parameter.a === 'ver') return json({ ok: true, updated: props().getProperty('updated') || '', locked: !!props().getProperty('vpw') });
+  var all = props().getProperties();
+  if (all.vpw) return ContentService.createTextOutput('LOCKED');
+  return json(everything(all));
+}
+function everything(all) {
+  var r = { ok: true, hasPw: !!all.pw, updated: all.updated || '', locked: !!all.vpw };
   KEYS.forEach(function (k) { r[k] = k === 'chg' ? readChg(all) : readKey(k, all); });
-  return json(r);
+  return r;
 }
 
 function doPost(e) {
   var b;
   try { b = JSON.parse(e.postData.contents); } catch (err) { return json({ ok: false, msg: '잘못된 요청' }); }
+  if (b.a === 'load') {
+    var all = props().getProperties(), h = hash(b.vp || '');
+    if (all.vpw && h !== all.vpw && h !== all.pw) return json({ ok: false, locked: true, msg: '열람 암호가 맞지 않아요.' });
+    return json(everything(all));
+  }
   var p = props(), pw = p.getProperty('pw');
   if (b.a === 'setpw') {
     if (pw) return json({ ok: false, msg: '이미 담당자 암호가 있어요.' });
@@ -68,6 +82,14 @@ function doPost(e) {
   if (!pw || hash(b.pw || '') !== pw) return json({ ok: false, msg: '담당자 암호가 틀려요.' });
   if (b.a === 'check') return json({ ok: true });
   if (b.a === 'roster') return json({ ok: true, roster: readKey('roster') });
+  if (b.a === 'setview') {
+    var view = String(b.view || '').trim();
+    if (!view) { p.deleteProperty('vpw'); return json({ ok: true, locked: false }); }
+    if (view.length < 6) return json({ ok: false, msg: '열람 암호는 6자 이상으로 해 주세요.' });
+    if (hash(view) === pw) return json({ ok: false, msg: '담당자 암호와 다르게 정해 주세요.' });
+    p.setProperty('vpw', hash(view));
+    return json({ ok: true, locked: true });
+  }
   if (b.a === 'chpw') {
     if (!b.newPw || String(b.newPw).length < 4) return json({ ok: false, msg: '암호는 4자 이상으로 해 주세요.' });
     p.setProperty('pw', hash(b.newPw));
