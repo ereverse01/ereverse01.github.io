@@ -57,7 +57,7 @@ async function call(body) {
   if (DEMO) r = await window.demoApi(body);
   else for (let i = 0; ; i++) {
     try {
-      const res = await fetch(API, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body) });
+      const res = await fetch(API, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body), signal: AbortSignal.timeout ? AbortSignal.timeout(70000) : undefined });
       r = await res.json();
       if (r.error !== "server") break;
     } catch (e) { r = null; }
@@ -246,8 +246,25 @@ let order = store.get(localStorage, "order") || "new", timer = 0;
 const photoCache = new Map(); // 글 id → data URL
 const photoKeep = new Set();  // 지금 받는 중인 사진
 
+// 보낼 글: 누르면 판에 바로 보여 주고 저장은 뒤에서 한다.
+// state: wait(저장 중) → sent(저장됨, 서버 목록에 나타날 때까지 보관) 또는 fail(다시 보내기)
+let outbox = [];
+const unsaved = () => outbox.some(o => o.state !== "sent");
+const shown = () => { const got = new Set(cur.posts.map(p => p.id)); return [...cur.posts, ...outbox.filter(o => o.board === cur.id && !got.has(o.id))]; };
+const looks = () => JSON.stringify([cur.board, shown().map(({ body, ...p }) => p)]); // 화면에 보일 내용. 마지막으로 그린 것과 다를 때만 다시 그림
+const redraw = o => { if (cur && cur.board && cur.id === o.board) drawBoard(); };
+async function send(o) {
+  o.state = "wait"; redraw(o);
+  try { await call({ action: "add", ...o.body }); o.state = "sent"; }
+  catch (e) { o.state = "fail"; o.why = e.message; }
+  if (!outbox.includes(o)) return; // 기다리는 사이 서버 목록에서 이미 확인됨
+  if (o.state === "fail") toast(`‘${o.title || o.text.slice(0, 12) || "사진"}’을 저장하지 못했어요. 판에서 다시 보내 주세요.`);
+  redraw(o);
+}
+addEventListener("beforeunload", e => { if (unsaved()) { e.preventDefault(); e.returnValue = ""; } });
+
 async function openBoard(id) {
-  const me = cur = { id, rev: "", board: null, posts: [], sig: "" };
+  const me = cur = { id, rev: "", board: null, posts: [], sig: "", asked: 0, got: 0 };
   app.replaceChildren(h("p.empty", {}, "판을 불러오는 중…"));
   await refresh(me);
 }
@@ -255,13 +272,16 @@ async function refresh(me = cur) {
   clearTimeout(timer);
   if (!me || me !== cur) return;
   if (!document.hidden || !me.board) {
+    const turn = ++me.asked, sent = outbox.filter(o => o.state === "sent");
     try {
       const r = await call({ action: "load", board: me.id, rev: me.rev });
-      if (me !== cur) return;
+      if (me !== cur || turn < me.got) return; // 늦게 온 옛 응답은 버림
+      me.got = turn;
       if (!r.same) {
-        const sig = JSON.stringify([r.board, r.posts]);
+        const ids = new Set(r.posts.map(p => p.id));
+        outbox = outbox.filter(o => o.board !== me.id || !(ids.has(o.id) || sent.includes(o)));
         Object.assign(me, { rev: r.rev, board: r.board, posts: r.posts });
-        if (sig !== me.sig) { me.sig = sig; drawBoard(); }
+        if (looks() !== me.sig) drawBoard();
       }
     } catch (e) {
       if (me !== cur) return;
@@ -278,7 +298,8 @@ async function refresh(me = cur) {
 document.addEventListener("visibilitychange", () => { if (!document.hidden && cur && cur.board) refresh(); });
 
 function drawBoard() {
-  const { board: b, posts } = cur, l = wear(b.theme);
+  cur.sig = looks();
+  const { board: b } = cur, posts = cur.view = shown(), l = wear(b.theme);
   document.title = b.title + " · " + NAME;
   const tops = posts.filter(p => !p.parent).sort((x, y) => order === "new" ? y.at - x.at : x.at - y.at);
   const seg = (k, s) => h("button", { type: "button", "aria-pressed": String(order === k), onclick: () => { order = k; store.set(localStorage, "order", k); drawBoard(); } }, s);
@@ -308,14 +329,18 @@ function layout(wall, tops) {
   }
 }
 function memo(p, own) {
-  const replies = cur.posts.filter(r => r.parent === p.id).sort((a, b) => a.at - b.at);
+  const replies = cur.view.filter(r => r.parent === p.id).sort((a, b) => a.at - b.at);
   const del = x => (pw || own[x.id]) && h("button.link", { "aria-label": `${x.name}의 ${x.parent ? "답글" : "글"} 지우기`, onclick: () => ask(x.parent ? "답글을 지울까요?" : "글을 지울까요?",
     x.parent || !replies.length ? "지우면 되돌릴 수 없어요." : `답글 ${replies.length}개도 함께 지워지고, 되돌릴 수 없어요.`, "지우기",
-    async () => { await call({ action: "remove", board: cur.id, id: x.id, del: own[x.id], pw: own[x.id] ? "" : pw }); cur.rev = ""; await refresh(); }) }, "지우기");
-  return h("article.memo", { style: "--c:" + hex(p.color) },
+    async () => { await call({ action: "remove", board: cur.id, id: x.id, del: own[x.id], pw: own[x.id] ? "" : pw }); outbox = outbox.filter(o => o.id !== x.id && o.parent !== x.id); cur.rev = ""; await refresh(); }) }, "지우기");
+  const state = o => o.state === "wait" ? h("span.state", {}, "저장 중…") : h("span.state.bad", {}, h("b", {}, o.why),
+    h("button.link", { onclick: () => send(o) }, "다시 보내기"),
+    h("button.link", { onclick: () => ask("보내지 못한 글을 버릴까요?", "버리면 되돌릴 수 없어요.", "버리기", () => { outbox = outbox.filter(x => x !== o); redraw(o); }) }, "버리기"));
+  const pending = x => x.state && x.state !== "sent";
+  return h("article.memo", { "data-post": p.id, style: "--c:" + hex(p.color) },
     h("h3", {}, p.title), h("p.by", {}, `${p.name} · ${ago(p.at)}`), photo(p), h("p.txt", {}, p.text),
-    replies.length > 0 && h("div.replies", {}, replies.map(r => h("div.reply", {}, h("b", {}, r.name), h("time", {}, ago(r.at)), del(r), photo(r), h("p.txt", {}, r.text)))),
-    h("div.acts", {}, h("button.link", { onclick: () => postForm(p) }, "답글 달기"), del(p)));
+    replies.length > 0 && h("div.replies", {}, replies.map(r => h("div.reply", { "data-post": r.id }, h("b", {}, r.name), h("time", {}, ago(r.at)), pending(r) ? state(r) : del(r), photo(r), h("p.txt", {}, r.text)))),
+    h("div.acts", {}, pending(p) ? state(p) : [h("button.link", { onclick: () => postForm(p) }, "답글 달기"), del(p)]));
 }
 const photo = p => p.ratio > 0 && h("button.photo", { type: "button", "data-id": p.id, "aria-label": `${p.name}의 사진 크게 보기`, style: `aspect-ratio:${Number(p.ratio)}`, onclick: () => {
   const src = photoCache.get(p.id); if (!src) return needPhoto(p.id);
@@ -383,12 +408,15 @@ function postForm(parent) {
     if (!name) throw new Error("닉네임을 적어 주세요.");
     if (!parent && !title) throw new Error("제목을 적어 주세요.");
     if (!text && !pic) throw new Error("내용을 적거나 사진을 골라 주세요.");
-    await call({ action: "add", board: me.id, id, del, parent: parent ? parent.id : "", name, title, text, color: v.color || "white", photo: pic ? pic.photo : "", ratio: pic ? pic.ratio : 0 });
+    const body = { board: me.id, id, del, parent: parent ? parent.id : "", name, title, text, color: v.color || "white", photo: pic ? pic.photo : "", ratio: pic ? pic.ratio : 0 };
     store.set(sessionStorage, "name", name); if (v.color) store.set(sessionStorage, "color", v.color);
     store.set(localStorage, "mine", JSON.stringify({ ...mine(), [id]: del }));
     if (pic) photoCache.set(id, pic.photo);
-    closeDlg(); toast(parent ? "답글을 달았어요." : "글을 붙였어요.");
-    if (me === cur) { cur.rev = ""; await refresh(); }
+    closeDlg();
+    // 기기 시계가 늦어도 새 글은 언제나 가장 최근 글로
+    const o = { board: me.id, id, parent: body.parent, name, title, text, color: body.color, ratio: body.ratio, at: Math.max(Date.now(), ...me.posts.map(p => p.at + 1)), body };
+    outbox.push(o); send(o);
+    const el = document.querySelector(`[data-post="${id}"]`); if (el) el.scrollIntoView({ block: "nearest" });
   });
   if (store.get(sessionStorage, "name")) form.querySelector(parent ? "textarea" : "[name=title]").focus();
 }
