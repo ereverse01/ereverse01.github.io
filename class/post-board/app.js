@@ -420,7 +420,7 @@ function postForm(parent) {
     w.then(r => { if (w === work) { pic = r; prev.src = r.photo; prev.hidden = drop.hidden = false; } }, e => { if (w === work) { work = null; file.value = ""; toast(e.message); } });
   });
   const form = formDlg(parent ? `‘${parent.title}’에 답글 달기` : "글 붙이기", [
-    field("닉네임", h("input", { name: "name", required: true, maxlength: 20, autocomplete: "off", value: store.get(sessionStorage, "name") })),
+    field("닉네임", h("input", { name: "name", required: true, maxlength: 20, autocomplete: "off", value: store.get(localStorage, "nick") || store.get(sessionStorage, "name") })),
     !parent && field("제목", h("input", { name: "title", required: true, maxlength: 60, autocomplete: "off" })),
     field("내용", h("textarea", { name: "text", maxlength: 1000 })),
     field("사진 (없어도 돼요)", file), prev, drop,
@@ -441,7 +441,7 @@ function postForm(parent) {
     outbox.push(o); send(o);
     const el = document.querySelector(`[data-post="${id}"]`); if (el) el.scrollIntoView({ block: "nearest" });
   });
-  if (store.get(sessionStorage, "name")) form.querySelector(parent ? "textarea" : "[name=title]").focus();
+  if (form.querySelector("[name=name]").value) form.querySelector(parent ? "textarea" : "[name=title]").focus();
 }
 
 /* ---------- 시작 ---------- */

@@ -1,6 +1,7 @@
 // core.js 를 읽어 구글 시트용 apps-script.gs 를 만든다.  사용: node build.js
 const fs = require("fs");
 const core = fs.readFileSync(__dirname + "/core.js", "utf8");
+const boardUrl = /"(https:\/\/script\.google\.com\/macros\/s\/\w[^"…]*\/exec)"/.exec(fs.readFileSync(__dirname + "/../post-board/config.js", "utf8"))[1];
 const head = `// eReverse (이레버스) — Apps Script
 //
 // 1) 새 구글 시트를 만들고 확장 프로그램 > Apps Script 에 이 파일 내용을 그대로 붙여넣고 저장
@@ -114,6 +115,25 @@ function _here(req) {
   return EreverseCore.meet(LIVE, id, req);
 }
 
+/* 광장게시판 글 읽기: 한 반이 한꺼번에 눌러도 괜찮게 10초 동안 기억하고, 자료를 잠그기(lock) 전에 읽는다 */
+var BOARD_URL = "${boardUrl}", BOARD = null;
+function _board(cls, fresh) {
+  var id = EreverseCore.PLAZA[cls - 1], c = CacheService.getScriptCache(), k = "B" + cls;
+  BOARD = null; if (!id) return false;
+  var kept = !fresh && c.get(k);
+  if (kept) { BOARD = JSON.parse(kept); return true; }
+  try {
+    var r = JSON.parse(UrlFetchApp.fetch(BOARD_URL, { method: "post", contentType: "text/plain;charset=utf-8", payload: JSON.stringify({ action: "load", board: id }), muteHttpExceptions: true }).getContentText());
+    if (!r.ok) return false;
+    BOARD = r.posts.filter(function (p) { return !p.parent; }).map(function (p) { return { id: p.id, name: p.name, title: p.title, at: p.at }; });
+    try { c.put(k, JSON.stringify(BOARD), 10); } catch (e) {}
+  } catch (e) { console.error("광장게시판을 읽지 못했어요: " + e); }
+  return false;
+}
+STORE.boardPosts = function () { return BOARD; };
+/* 처음 한 번: 위쪽 함수 고르는 칸에서 allowBoard 를 고르고 [실행]을 누르면 게시판을 읽는 권한을 물어봐요 */
+function allowBoard() { _board(1, true); console.log(BOARD ? "됐어요! 1반 게시판의 글 " + BOARD.length + "개를 읽었어요." : "읽지 못했어요. 위에 나온 오류를 확인하세요."); }
+
 function doGet() { return _out({ ok: true, app: "ereverse" }); }
 
 function doPost(e) {
@@ -122,9 +142,17 @@ function doPost(e) {
   _begin();
   if (req.action === "here") return _out(_here(req));
   if (!EreverseCore.isWrite(req.action)) { var seen = EreverseCore.handle(STORE, req); _keep(); return _out(seen); }
+  if (req.action === "plazaCheck") {
+    var cls = parseInt(req.code, 10), old = _board(cls, false), ans = _write(req);
+    if (old && ans.error === "noplazapost") { _board(cls, true); _begin(); ans = _write(req); }   // 기억해 둔 목록에 없으면 새로 읽는다
+    return _out(ans);
+  }
+  return _out(_write(req));
+}
+function _write(req) {
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
-  try { var done = EreverseCore.handle(STORE, req); if (!Object.keys(DIRTY).length || BUMPED) _keep(); return _out(done); }
+  try { var done = EreverseCore.handle(STORE, req); if (!Object.keys(DIRTY).length || BUMPED) _keep(); return done; }
   finally { try { if (Object.keys(DIRTY).length && !BUMPED) STORE.bump(); } finally { lock.releaseLock(); } }
 }
 

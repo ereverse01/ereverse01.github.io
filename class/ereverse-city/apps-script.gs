@@ -212,6 +212,9 @@ var EreverseCore = (function () {
   function boardOut(b) { return { id: S(b.id), title: S(b.title), limit: N(b.limit), postId: S(b.postId), open: S(b.open) === "1", at: N(b.at), step: S(b.step) || "wall", per: Math.max(1, N(b.per)), items: boardItems(b).map(function (o) { return o.id; }) }; }
   function rewardItems(r) { return S(r.items).split(",").map(itemOf).filter(Boolean); }
   var PLACES = { command: 1, school: 1, library: 1, plaza: 1, gym: 1, post: 1 }; // 본도의 건물
+  /* 반마다 있는 광장게시판(class/post-board)의 판 코드. 1반부터 차례로 */
+  var PLAZA = ["rkk5shatjqky", "vsp6sffguztr", "vff2e2jnwv7m", "xfzjdsb4ehaa", "kj45hjb6vwer", "nhztnry5xj3w"];
+  var sameName = function (x) { return S(x).replace(/\s/g, ""); };
   var LOTS = 36; // 반마다 있는 섬 마을의 집터 수
   function clsOf(no) { return parseInt(no, 10) || 0; }
   /* 학생의 접속 코드를 바꿀 때 모든 표를 함께 옮긴다 */
@@ -298,6 +301,7 @@ var EreverseCore = (function () {
     out.houses = {};
     st.rows("houses").forEach(function (h) { if (!idOf[S(h.no)]) return; var p = parseParts(h.parts); out.houses[idOf[S(h.no)]] = { wall: wallOf(S(h.wall)) ? S(h.wall) : "", u: p.u, m: p.m.filter(itemOf), p: p.p }; });
     /* 보상: 열쇠는 선생님에게만. 학생에게는 받은 것만 */
+    out.plaza = 1; // 광장게시판 글을 확인할 수 있는 서버
     out.coupon = 2; // 2: 보상에 선택권을 담을 수 있는 서버
     out.rewards = w.role !== "teacher" ? [] : rewards.map(function (r) { return { id: S(r.id), key: S(r.id) + S(r.secret), title: S(r.title), mats: { wood: N(r.wood), brick: N(r.brick), glass: N(r.glass), stone: N(r.stone) }, items: rewardItems(r).map(function (o) { return o.id; }), picks: rewardBoards(r).map(boardOut), open: S(r.open) === "1", at: N(r.at) }; }).sort(function (a, b) { return b.at - a.at; });
     out.claims = claims.filter(function (c) { return w.role === "teacher" || (mine && S(c.no) === mine); }).map(function (c) { return { rewardId: S(c.rewardId), title: S(c.title), no: idOf[S(c.no)] || "", at: N(c.at) }; });
@@ -329,7 +333,7 @@ var EreverseCore = (function () {
     return { o: o, any: any };
   }
 
-  var WRITES = { setTower: 1, setLot: 1, login: 1, newCode: 1, submit: 1, saveLand: 1, setHome: 1, addPost: 1, delPost: 1, addStudents: 1, reroll: 1, delStudent: 1, openLand: 1, grant: 1, addBoard: 1, setBoard: 1, delBoard: 1, gift: 1, pick: 1, setWall: 1, useItem: 1, placeItems: 1, setLook: 1, addReward: 1, setReward: 1, delReward: 1, redeem: 1 };
+  var WRITES = { setTower: 1, setLot: 1, login: 1, newCode: 1, submit: 1, saveLand: 1, setHome: 1, addPost: 1, delPost: 1, addStudents: 1, reroll: 1, delStudent: 1, openLand: 1, grant: 1, addBoard: 1, setBoard: 1, delBoard: 1, gift: 1, pick: 1, setWall: 1, useItem: 1, placeItems: 1, setLook: 1, addReward: 1, setReward: 1, delReward: 1, redeem: 1, plazaCheck: 1 };
   var TEACHER = { setTower: 1, newCode: 1, addPost: 1, delPost: 1, addStudents: 1, reroll: 1, delStudent: 1, openLand: 1, grant: 1, addBoard: 1, setBoard: 1, delBoard: 1, gift: 1, addReward: 1, setReward: 1, delReward: 1 };
 
   function route(st, req) {
@@ -361,6 +365,20 @@ var EreverseCore = (function () {
       var old = st.rows("subs").filter(function (s) { return S(s.postId) === S(post.id) && S(s.no) === w.stu.no; })[0];
       st.put("subs", ["postId", "no"], { postId: S(post.id), no: w.stu.no, nick: w.stu.nick, text: text, at: old ? N(old.at) : now, updatedAt: now, place: PLACES[S(post.place)] ? S(post.place) : "post" });
       ensureLand(st, w.stu, now);
+    } else if (a === "plazaCheck") {
+      /* 광장 활동: 우리 반 게시판에 내 닉네임으로 쓴 새 글이 있으면 제출로 친다. 글 하나는 활동 하나에만 쓴다 */
+      if (w.role !== "student") return fail("needstudent");
+      var pp = st.rows("posts").filter(function (p) { return S(p.id) === S(req.postId) && S(p.board) === "plaza"; })[0], cl = clsOf(w.stu.no);
+      if (!pp || (N(pp.cls) && N(pp.cls) !== cl)) return fail("nopost");
+      var ms = st.rows("subs").filter(function (s) { return S(s.no) === w.stu.no; });
+      if (ms.some(function (s) { return S(s.postId) === S(pp.id); })) return stateFor(st, w);
+      if (!PLAZA[cl - 1]) return fail("noplaza");
+      var bp = st.boardPosts ? st.boardPosts(cl, w.stu) : null;
+      if (!bp) return fail("plazadown");
+      var KST = 324e5, from = Math.floor((N(pp.at) + KST) / 864e5) * 864e5 - KST; // 활동을 연 날(한국 시간) 0시부터 쓴 글
+      var hit = bp.filter(function (p) { return !p.parent && sameName(p.name) === sameName(w.stu.nick) && N(p.at) >= from && !ms.some(function (s) { return S(s.text).indexOf("(글 번호 " + p.id + ")") >= 0; }); }).sort(function (x, y) { return N(x.at) - N(y.at); })[0];
+      if (!hit) return fail("noplazapost");
+      st.put("subs", ["postId", "no"], { postId: S(pp.id), no: w.stu.no, nick: w.stu.nick, text: "광장게시판에 올린 글: " + (S(hit.title).slice(0, 60) || "제목 없음") + " (글 번호 " + S(hit.id) + ")", at: now, updatedAt: now, place: "plaza" });
     } else if (a === "saveLand") {
       if (w.role !== "student") return fail("needstudent");
       var land = st.rows("lands").filter(function (l) { return S(l.no) === w.stu.no; })[0];
@@ -485,7 +503,7 @@ var EreverseCore = (function () {
       });
       st.bump(); var rs = stateFor(st, w); rs.got = { title: S(rw.title), mats: gm.o, items: gi.map(function (o) { return o.id; }), picks: rewardBoards(rw).map(function (b) { return b.step; }) }; return rs;
     } else if (a === "addPost") {
-      var board = S(req.board) === "homework" ? "homework" : "activity", title = S(req.title).trim().slice(0, LIM.title);
+      var board = S(req.board) === "homework" || S(req.board) === "plaza" ? S(req.board) : "activity", title = S(req.title).trim().slice(0, LIM.title);
       if (!title) return fail("empty");
       st.add("posts", { id: st.uid(), board: board, title: title, body: S(req.body).slice(0, LIM.body), due: /^\d{4}-\d{2}-\d{2}$/.test(S(req.due)) ? S(req.due) : "", at: now, place: PLACES[S(req.place)] ? S(req.place) : "", cls: Math.max(0, Math.min(20, Math.floor(N(req.cls)))) });
     } else if (a === "delPost") {
@@ -541,7 +559,7 @@ var EreverseCore = (function () {
     catch (e) { return { ok: false, error: "server", msg: String(e && e.message || e) }; }
   }
 
-  return { HOME_R: HOME_R, HOME_GAP: HOME_GAP, handle: handle, meet: meet, isWrite: function (a) { return !!WRITES[a]; }, TABLES: TABLES, MK: MK, BUILD: BUILD, WALLS: WALLS, wallOf: wallOf, STEPS: STEPS, EXTRA: EXTRA, LIST: LIST, itemOf: itemOf, stepOf: stepOf, AV: AV, LIM: LIM, enc: enc };
+  return { HOME_R: HOME_R, HOME_GAP: HOME_GAP, handle: handle, meet: meet, PLAZA: PLAZA, isWrite: function (a) { return !!WRITES[a]; }, TABLES: TABLES, MK: MK, BUILD: BUILD, WALLS: WALLS, wallOf: wallOf, STEPS: STEPS, EXTRA: EXTRA, LIST: LIST, itemOf: itemOf, stepOf: stepOf, AV: AV, LIM: LIM, enc: enc };
 })();
 
 
@@ -638,6 +656,25 @@ function _here(req) {
   return EreverseCore.meet(LIVE, id, req);
 }
 
+/* 광장게시판 글 읽기: 한 반이 한꺼번에 눌러도 괜찮게 10초 동안 기억하고, 자료를 잠그기(lock) 전에 읽는다 */
+var BOARD_URL = "https://script.google.com/macros/s/AKfycbz4ssayOuO9Kc3UbP7df7SnE84OeIj_8ElQ3XimEuP50APtX_iZY2sKiDRQLQOXaHnvxg/exec", BOARD = null;
+function _board(cls, fresh) {
+  var id = EreverseCore.PLAZA[cls - 1], c = CacheService.getScriptCache(), k = "B" + cls;
+  BOARD = null; if (!id) return false;
+  var kept = !fresh && c.get(k);
+  if (kept) { BOARD = JSON.parse(kept); return true; }
+  try {
+    var r = JSON.parse(UrlFetchApp.fetch(BOARD_URL, { method: "post", contentType: "text/plain;charset=utf-8", payload: JSON.stringify({ action: "load", board: id }), muteHttpExceptions: true }).getContentText());
+    if (!r.ok) return false;
+    BOARD = r.posts.filter(function (p) { return !p.parent; }).map(function (p) { return { id: p.id, name: p.name, title: p.title, at: p.at }; });
+    try { c.put(k, JSON.stringify(BOARD), 10); } catch (e) {}
+  } catch (e) { console.error("광장게시판을 읽지 못했어요: " + e); }
+  return false;
+}
+STORE.boardPosts = function () { return BOARD; };
+/* 처음 한 번: 위쪽 함수 고르는 칸에서 allowBoard 를 고르고 [실행]을 누르면 게시판을 읽는 권한을 물어봐요 */
+function allowBoard() { _board(1, true); console.log(BOARD ? "됐어요! 1반 게시판의 글 " + BOARD.length + "개를 읽었어요." : "읽지 못했어요. 위에 나온 오류를 확인하세요."); }
+
 function doGet() { return _out({ ok: true, app: "ereverse" }); }
 
 function doPost(e) {
@@ -646,9 +683,17 @@ function doPost(e) {
   _begin();
   if (req.action === "here") return _out(_here(req));
   if (!EreverseCore.isWrite(req.action)) { var seen = EreverseCore.handle(STORE, req); _keep(); return _out(seen); }
+  if (req.action === "plazaCheck") {
+    var cls = parseInt(req.code, 10), old = _board(cls, false), ans = _write(req);
+    if (old && ans.error === "noplazapost") { _board(cls, true); _begin(); ans = _write(req); }   // 기억해 둔 목록에 없으면 새로 읽는다
+    return _out(ans);
+  }
+  return _out(_write(req));
+}
+function _write(req) {
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
-  try { var done = EreverseCore.handle(STORE, req); if (!Object.keys(DIRTY).length || BUMPED) _keep(); return _out(done); }
+  try { var done = EreverseCore.handle(STORE, req); if (!Object.keys(DIRTY).length || BUMPED) _keep(); return done; }
   finally { try { if (Object.keys(DIRTY).length && !BUMPED) STORE.bump(); } finally { lock.releaseLock(); } }
 }
 

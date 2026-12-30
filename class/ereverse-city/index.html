@@ -511,13 +511,14 @@ const bonusOf=st=>S.draft.bdBonus!=null?S.draft.bdBonus:st.extra?'':st.where==='
 const bdLink=()=>S.draft.bdP!=null?S.draft.bdP:S.choose?'voca':'';
 const bdOn=o=>{const p=S.draft.bdItems||{};return p[o.id]!=null?p[o.id]:!o.special||o.step==='costume';};
 function boardForm(){
-  const st=C.stepOf(bdStep()), hw=S.posts.filter(p=>p.board==='homework'), items=C.LIST.filter(o=>o.step===st.id), n=items.filter(bdOn).length, bonus=bonusOf(st), link=bdLink();
+  const st=C.stepOf(bdStep()), hw=S.posts.filter(p=>p.board==='homework'||p.board==='plaza'), items=C.LIST.filter(o=>o.step===st.id), n=items.filter(bdOn).length, bonus=bonusOf(st), link=bdLink();
   const opt=(v,t,cur)=>'<option value="'+esc(v)+'"'+(cur===v?' selected':'')+'>'+t+'</option>';
   return '<div class="card"><div class="row"><h3 class="grow">'+st.e+' '+st.n+' 보상 만들기</h3>'+C.EXTRA.map(x=>'<button class="btn sm'+(st.id===x.id?' primary':'')+'" data-act="step-pick" data-step="'+x.id+'">'+x.e+' '+x.n+'</button>').join('')+'</div>'+
     '<p class="muted small">위의 순서에서 이번 차시에 줄 것을 누르고, 어떤 활동과 연결할지 고르세요. 활동을 마친 학생은 모두 똑같이 받고, 디자인은 각자 골라요.</p>'+
     '<div class="row"><div class="field grow"><label for="bdT">차시·제목</label><input type="text" id="bdT" data-draft="bdT" placeholder="예: 1차시" value="'+esc(S.draft.bdT||'')+'"></div>'+
-    '<div class="field grow"><label for="bdP">연결할 활동</label><select id="bdP" data-draft="bdP">'+(S.choose?opt('voca','Voca School: 단어장을 만든 학생',link):'')+hw.map(p=>opt(p.id,'과제: '+esc(p.title)+' 제출한 학생',link)).join('')+opt('','연결 없이 모두에게 바로',link)+'</select></div>'+
+    '<div class="field grow"><label for="bdP">연결할 활동</label><select id="bdP" data-draft="bdP">'+(S.choose?opt('voca','Voca School: 단어장을 만든 학생',link):'')+(S.plaza?opt('plaza','광장게시판: 새 활동을 열고, 글 올린 학생',link):'')+hw.map(p=>opt(p.id,p.board==='plaza'?'광장게시판: 「'+esc(p.title)+'」 글 올린 학생':'과제: '+esc(p.title)+' 제출한 학생',link)).join('')+opt('','연결 없이 모두에게 바로',link)+'</select></div>'+
     '<div class="field grow"><label for="bdB">함께 고를 특별 아이템</label><select id="bdB" data-draft="bdBonus">'+opt('','없음',bonus)+opt('costume','🎭 아바타 꾸미기 1개',bonus)+(st.id!=='furn'?opt('furn','🛋 집 안 가구 1개',bonus):'')+(st.id!=='appl'?opt('appl','📺 집 안 가전 1개',bonus):'')+(st.id!=='extra'?opt('extra','✨ 방 늘리기 1개',bonus):'')+'</select></div></div>'+
+    (link==='plaza'?'<div class="field"><label for="bdQ">게시판에 쓸 주제 (광장과 사령탑에 보여요)</label><input type="text" id="bdQ" data-draft="bdQ" placeholder="예: 내가 살고 싶은 마을을 소개해요" value="'+esc(S.draft.bdQ||'')+'"></div>':'')+
     (S.choose?'':'<p class="muted small">Voca School과 연결하려면 선생님이 새 Apps Script를 배포해야 해요.</p>')+
     '<div class="row"><b class="small grow">학생이 고를 디자인 '+n+'가지 (눌러서 빼거나 넣기)</b><button class="btn primary" data-act="board-add">'+st.e+' '+st.n+' 보상 열기</button></div>'+
     '<div class="walls mini">'+items.map(o=>'<button class="wcard'+(bdOn(o)?' on':'')+'" aria-pressed="'+bdOn(o)+'" data-act="bd-item" data-item="'+o.id+'">'+sw(o.id)+'<b>'+(bdOn(o)?'✓ ':'')+o.n+'</b>'+(o.special?'<span class="chip warn">특별</span>':'')+'</button>').join('')+'</div>'+
@@ -525,14 +526,21 @@ function boardForm(){
     (st.multi?'<div class="field" style="width:150px"><label for="bdN">한 사람이 고를 개수</label><select id="bdN" data-draft="bdN">'+[1,2,3,4,5].map(n=>'<option value="'+n+'"'+(Number(S.draft.bdN||1)===n?' selected':'')+'>'+n+'개</option>').join('')+'</select></div>':'')+(link==='voca'&&!st.multi?'<p class="muted small">이 보상은 더 정할 것이 없어요.</p>':'')+'</div></details></div>';
 }
 async function addBoard(){
-  const st=C.stepOf(bdStep()), all=C.LIST.filter(o=>o.step===st.id), items=all.filter(bdOn).map(o=>o.id), bonus=bonusOf(st), link=bdLink(), per=Number(S.draft.bdN||1), t=(S.draft.bdT||'').trim()||(HSTEPS.indexOf(st)+1?HSTEPS.indexOf(st)+1+'단계':'특별');
+  const st=C.stepOf(bdStep()), all=C.LIST.filter(o=>o.step===st.id), items=all.filter(bdOn).map(o=>o.id), bonus=bonusOf(st), per=Number(S.draft.bdN||1), t=(S.draft.bdT||'').trim()||(HSTEPS.indexOf(st)+1?HSTEPS.indexOf(st)+1+'단계':'특별');
   if(!items.length)return toast('내놓을 디자인을 하나 이상 고르세요.');
+  let link=bdLink();
+  if(link==='plaza'){   // 광장 활동을 먼저 열고 그 활동에 선택판을 잇는다
+    const had=new Set(S.posts.map(p=>p.id));
+    await call('addPost',{board:'plaza',place:'plaza',title:t,body:(S.draft.bdQ||'').trim()});
+    const p=S.posts.find(p=>p.board==='plaza'&&!had.has(p.id));if(!p)throw new Error('활동을 열지 못했어요. 다시 시도하세요.');
+    link=S.draft.bdP=p.id;   // 다음 저장이 실패해 다시 눌러도 활동이 두 번 열리지 않게
+  }
   if(link==='voca')await call('addReward',{title:t,mats:{},items:[],picks:[{step:st.id,per:per,items:items}].concat(bonus?[{step:bonus,per:1,items:[]}]:[])});
   else{
     if(bonus)await call('addBoard',{title:t+' · '+C.stepOf(bonus).n+' 고르기',limit:0,postId:link,step:bonus,per:1,items:[]});
     await call('addBoard',{title:t+' · '+st.n+' 고르기',limit:S.draft.bdL||0,postId:link,step:st.id,per:per,items:items});
   }
-  S.draft.bdT='';S.draft.bdItems=null;S.draft.bdStep='';S.draft.bdBonus=null;S.draft.bdN=1;
+  S.draft.bdT=S.draft.bdQ='';if(link!=='voca')S.draft.bdP=null;S.draft.bdItems=null;S.draft.bdStep='';S.draft.bdBonus=null;S.draft.bdN=1;
   toast(link==='voca'?'보상을 만들었어요. 어휘 앱의 지문에서 「'+t+'」를 고르면 연결돼요.':st.n+' 선택판을 열었어요.');
 }
 function boardCard(b){
@@ -540,7 +548,7 @@ function boardCard(b){
   const cls=viewCls(), picks=S.picks.filter(p=>p.boardId===b.id&&S.students[p.no]&&S.students[p.no].cls===cls), no=me(), mine=picks.filter(p=>p.no===no), people=new Set(picks.map(p=>p.no)).size, own=no?new Set(ownedItems(no).map(o=>o.id)):new Set();
   const post=S.posts.find(p=>p.id===b.postId), locked=!!(post&&no&&!S.mySubs[post.id]);
   let h='<div class="card"><div class="row"><h3 class="grow" style="min-width:min(100%,260px)">'+st.e+' '+esc(b.title)+'</h3><span class="chip'+(b.open?'':' gray')+'">'+(b.open?'열림':'마감')+'</span><span class="chip gray">'+(b.limit?'하나에 '+b.limit+'명까지':'인원 제한 없음')+'</span>'+(st.multi?'<span class="chip warn">'+(no&&!S.teacher?mine.length+'/'+per+'개 고름':'1인 '+per+'개')+'</span>':'')+'<span class="chip">'+people+'/'+classList(cls).length+'명 선택</span></div>';
-  if(post)h+='<p class="muted small">「'+esc(post.title)+'」 과제를 낸 학생만 고를 수 있어요.'+(locked?' <button class="btn sm" data-act="enter" data-place="'+placeOf(post)+'">과제 내러 가기</button>':'')+'</p>';
+  if(post)h+='<p class="muted small">'+(post.board==='plaza'?'광장게시판에 「'+esc(post.title)+'」 글을 올린 학생만 고를 수 있어요.':'「'+esc(post.title)+'」 과제를 낸 학생만 고를 수 있어요.')+(locked?' <button class="btn sm" data-act="enter" data-place="'+placeOf(post)+'">'+(post.board==='plaza'?'광장으로 가기':'과제 내러 가기')+'</button>':'')+'</p>';
   if(S.teacher)h+='<div class="row"><button class="btn sm" data-act="board-open" data-id="'+esc(b.id)+'" data-open="'+(b.open?'':'1')+'">'+(b.open?'마감하기':'다시 열기')+'</button><button class="btn sm danger" data-act="board-del" data-id="'+esc(b.id)+'">삭제</button></div>';
   const items=(b.items&&b.items.length?b.items.map(C.itemOf):C.LIST.filter(o=>o.step===st.id&&!o.special)).filter(Boolean);
   h+='<div class="walls">'+items.map(w=>{
@@ -729,7 +737,7 @@ const DAY=864e5;
 /* 아직 안 한 열린 활동: 제출할 것은 낼 때까지, 안내만 있는 것은 7일 동안 */
 function openActs(){
   const today=new Date().toLocaleDateString('sv-SE');
-  return S.posts.filter(p=>forMe(p)&&placeOf(p)!=='command'&&(p.board==='homework'?!S.mySubs[p.id]&&(!p.due||p.due>=today):Date.now()-p.at<7*DAY));
+  return S.posts.filter(p=>forMe(p)&&placeOf(p)!=='command'&&(p.board==='homework'||p.board==='plaza'?!S.mySubs[p.id]&&(!p.due||p.due>=today):Date.now()-p.at<7*DAY));
 }
 /* 문명 7단계: 건물별 누적 제출 수 ÷ 전체 학생 수(1인당 몇 번)가 아래 값을 넘으면 다음 단계. 사령탑은 다섯 건물의 합으로. */
 const STEPS=[0.5,1.5,3,5,7,9], TOWER_STEPS=[2,6,12,20,28,36];
@@ -822,15 +830,34 @@ function hubView(){
 /* Voca School(본도의 학교)은 지문 어휘 체크 앱으로 이어진다 */
 const VOCA_URL='../vocab-check/?from=city';
 /* 광장의 문 여섯 개: 반마다 자기 반 광장게시판(class/post-board)으로 이어진다. 문 모양은 게시판 디자인을 따른다(command.css 의 .door.dN) */
-const BOARD_URL='../post-board/#b=', BOARDS=['rkk5shatjqky','vsp6sffguztr','vff2e2jnwv7m','xfzjdsb4ehaa','kj45hjb6vwer','nhztnry5xj3w'];
+const BOARD_URL='../post-board/#b=', BOARDS=C.PLAZA;   // 판 코드는 core.js 의 PLAZA
 const doorsHTML=()=>'<nav class="doors" aria-label="반 게시판">'+BOARDS.map((b,i)=>'<a class="door d'+(i+1)+(myCls()===i+1?' mine':'')+'" target="_blank" rel="noopener" href="'+BOARD_URL+b+'" aria-label="'+(i+1)+'반 게시판 들어가기'+(myCls()===i+1?' (우리 반)':'')+'"><span class="leaf"><b>'+(i+1)+'반</b><i></i></span>'+(myCls()===i+1?'<em>우리 반</em>':'')+'</a>').join('')+'</nav>';
+/* 게시판의 닉네임 칸이 저절로 채워지게, 문을 열 때 이 기기에 닉네임을 적어 둔다(post-board/app.js 가 읽음) */
+function passNick(on){try{const n=on!==false&&me()&&!S.teacher&&S.students[me()];if(n)localStorage.setItem('postboard.nick',n.nick);else localStorage.removeItem('postboard.nick');}catch(e){}}
+/* 광장 활동: 게시판에 글을 올리고 돌아와 [보상 받기]를 누르면 서버가 글을 찾아 제출로 친다 */
+const prizesOf=p=>S.boards.filter(b=>b.postId===p.id&&b.open), stepNames=l=>[...new Set(l.map(b=>C.stepOf(b.step||'wall').n))].join(', ');
+function plazaCard(p){
+  const l=prizesOf(p), sub=S.mySubs[p.id];
+  let h='<article class="card post"><div class="post-h"><h3>'+esc(p.title)+'</h3><span class="muted small">'+fmt(p.at)+'</span></div>'+(p.body?'<div class="body">'+linkify(p.body)+'</div>':'')+(l.length?'<p class="small">🎁 글을 올리면 고를 수 있어요: <b>'+esc(stepNames(l))+'</b></p>':'');
+  if(S.teacher)h+='<div class="row"><span class="chip">글 올림 '+roster().filter(s=>subOf(s.no,p.id)).length+' / '+roster().filter(s=>!p.cls||s.cls===p.cls).length+'</span><button class="btn sm" data-act="review" data-id="'+esc(p.id)+'">'+(S.openPost===p.id?'닫기':'누가 올렸는지 보기')+'</button><button class="btn sm danger" data-act="post-del" data-id="'+esc(p.id)+'">삭제</button></div>';
+  else if(!me())h+='<p class="muted small">접속 코드로 들어오면 참여할 수 있어요.</p>';
+  else if(sub)h+='<div class="row"><span class="chip">글 확인 완료</span>'+(l.length?'<button class="btn primary" data-act="go-pick">'+esc(stepNames(l))+' 고르러 가기</button>':'')+'</div>';
+  else h+='<p class="small">우리 반 문으로 들어가 닉네임 「'+esc(S.students[me()].nick)+'」 그대로 글을 올리고, 돌아와서 눌러요.</p><div><button class="btn primary" data-act="plaza-check" data-id="'+esc(p.id)+'">글 올렸어요, 보상 받기</button></div>';
+  return h+'</article>';
+}
+async function plazaCheck(id){
+  toast('게시판에서 글을 찾고 있어요…');render(true);
+  await call('plazaCheck',{postId:id});
+  const p=S.posts.find(x=>x.id===id), l=p?prizesOf(p):[];
+  toast(l.length?'🎉 글을 확인했어요! '+stepNames(l)+'을(를) 골라 보세요.':'글을 확인했어요!');
+}
 const schoolPosts=()=>S.posts.filter(p=>placeOf(p)==='school'&&forMe(p));
 /* 두루마리·스크린에 적히는 미션 한 줄 */
 const mission=(icon,name,sub,btn,body)=>'<div class="mission"><span class="i" aria-hidden="true">'+icon+'</span><span class="grow"><b>'+name+'</b><br><span class="muted">'+sub+'</span></span>'+btn+(body?'<div class="body">'+linkify(body)+'</div>':'')+'</div>';
 function placeView(){
   const id=S.place, pl=PL[id], nick=me()&&S.students[me()]?S.students[me()].nick:'', go=(to,t)=>'<button class="btn primary" data-act="enter" data-place="'+to+'">'+t+'</button>';
   const all=S.posts.filter(p=>placeOf(p)===id&&forMe(p)), fresh=id==='command'?[]:newActs().filter(p=>placeOf(p)===id).map(p=>p.id), posts=all.filter(p=>!fresh.includes(p.id));
-  const cards=()=>posts.map(p=>p.board==='homework'?hwCard(p,true):actCard(p)).join('');
+  const cards=()=>posts.map(p=>p.board==='plaza'?plazaCard(p):p.board==='homework'?hwCard(p,true):actCard(p)).join('');
   let inner='', title=id==='plaza'?'광장 게시판':pl[1]+' 미션', lead=pl[2], tail='';
   if(id==='command'){
     inner+=cards();
@@ -851,7 +878,7 @@ function placeView(){
     '<button class="cmd-x back" data-act="tab" data-tab="hub">'+(S.walk?'밖으로 나가기':'지도로')+'</button>'+(S.walk&&id==='command'?'<button class="cmd-x out" data-act="tab" data-tab="hub">밖으로 나가 걸어서 가기</button>':'')+
     '<section class="cmd-board flat c'+g.lv+'"'+(S.cmd==='fail'?'':' hidden')+'><h3 class="st">'+title+'</h3><p class="lead">'+lead+'</p>'+inner+'</section></div><div class="cmd-more">'+registerCard();
   /* 선생님 도구는 칸이 넓어야 하니 방 아래에 둔다 */
-  if(S.teacher){const p=posts.find(p=>p.id===S.openPost&&p.board==='homework');if(p)tail+='<div class="card" id="review"><h3>'+esc(p.title)+' 제출 확인</h3>'+reviewPanel(p)+'</div>';}
+  if(S.teacher){const p=posts.find(p=>p.id===S.openPost&&p.board!=='activity');if(p)tail+='<div class="card" id="review"><h3>'+esc(p.title)+' 제출 확인</h3>'+reviewPanel(p)+'</div>';}
   if(S.teacher){
     const cl=classes(), c=Number(S.draft.pC||0);
     tail+='<div class="card"><h3>'+(id==='command'?'새 안내 올리기':'이 건물에 활동 열기')+'</h3>'+
@@ -1230,6 +1257,7 @@ const tiles0=no=>tilesOf(no);
 let localStore=null;
 function getLocal(){
   if(!localStore)localStore=EreverseLocal.create(()=>JSON.parse(localStorage.getItem(STORE_KEY)||'null'),db=>localStorage.setItem(STORE_KEY,JSON.stringify(db)),'teacher');
+  if(!localStore.boardPosts)localStore.boardPosts=(c,s)=>[{id:'demo'+Date.now(),name:s.nick,title:'연습으로 올린 글',at:Date.now()}];   // 시험·연습 모드에서는 글을 올린 것으로 친다
   return localStore;
 }
 function credBody(){const c=S.cred;if(!c)return {};return c.role==='teacher'?{tpw:c.tpw}:c.code?{code:c.code}:{};}
@@ -1239,7 +1267,7 @@ async function api(action,extra){
   const r=await fetch(SHEET_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)});
   return await r.json();
 }
-const ERR={badtpw:'선생님 비밀번호가 맞지 않아요.',setup:'선생님 비밀번호가 아직 정해지지 않았어요. Apps Script 위쪽의 TEACHER_PW를 정해 주세요.',nostudent:'명단에 없는 학번이에요. 학번을 다시 확인하세요.',pinformat:'비밀번호는 숫자 4자리로 정해 주세요.',claimed:'이미 등록된 학번이에요. 비밀번호가 다르거나 다른 사람이 먼저 등록했어요. 본인이 맞다면 선생님께 초기화를 부탁하세요.',badpin:'비밀번호가 맞지 않아요.',unclaimed:'아직 등록하지 않은 학번이에요.',needteacher:'선생님만 할 수 있어요.',needstudent:'학생으로 로그인해야 해요.',nopost:'이 과제를 찾을 수 없어요.',empty:'내용을 입력하세요.',toolong:'너무 길어요. 줄여서 다시 제출하세요.',noland:'아직 땅이 없어요.',lack:'재료가 부족해요.',badtiles:'땅 정보가 올바르지 않아요.',badspot:'집을 지을 수 없는 곳이에요. 대륙 안쪽의 평평한 땅을 골라 주세요.',spotTaken:'다른 친구의 집과 너무 가까워요. 조금 떨어진 곳을 골라 주세요.',badid:'학번에는 숫자와 영문자만 쓸 수 있어요.',server:'서버에서 문제가 생겼어요. 잠시 뒤에 다시 해 보세요.',bad:'요청이 올바르지 않아요.',action:'알 수 없는 요청이에요.',badcode:'접속 코드가 맞지 않아요. 다시 확인하세요.',lotTaken:'친구가 먼저 골랐어요. 다른 집터를 골라 주세요.',badclass:'반은 1~20, 인원은 1~40명으로 입력하세요.',closed:'지금은 마감된 선택판이에요.',baditem:'고를 수 없는 아이템이에요.',have:'이미 가지고 있어요.',permax:'이번에 고를 수 있는 개수를 다 골랐어요. 고른 것을 취소하면 바꿀 수 있어요.',needsub:'과제를 먼저 제출해야 고를 수 있어요.',full:'방금 다 찼어요. 다른 것을 골라 주세요.',notowned:'아직 받지 않은 아이템이에요.',badcoupon:'보상 코드가 맞지 않아요. 다시 확인하세요.',usedcoupon:'이미 쓴 코드예요. 코드는 한 번만 쓸 수 있어요.',gotreward:'이 차시의 보상은 이미 받았어요.',rewardoff:'지금은 마감된 보상이에요. 선생님께 물어보세요.'};
+const ERR={badtpw:'선생님 비밀번호가 맞지 않아요.',setup:'선생님 비밀번호가 아직 정해지지 않았어요. Apps Script 위쪽의 TEACHER_PW를 정해 주세요.',nostudent:'명단에 없는 학번이에요. 학번을 다시 확인하세요.',pinformat:'비밀번호는 숫자 4자리로 정해 주세요.',claimed:'이미 등록된 학번이에요. 비밀번호가 다르거나 다른 사람이 먼저 등록했어요. 본인이 맞다면 선생님께 초기화를 부탁하세요.',badpin:'비밀번호가 맞지 않아요.',unclaimed:'아직 등록하지 않은 학번이에요.',needteacher:'선생님만 할 수 있어요.',needstudent:'학생으로 로그인해야 해요.',nopost:'이 과제를 찾을 수 없어요.',empty:'내용을 입력하세요.',toolong:'너무 길어요. 줄여서 다시 제출하세요.',noland:'아직 땅이 없어요.',lack:'재료가 부족해요.',badtiles:'땅 정보가 올바르지 않아요.',badspot:'집을 지을 수 없는 곳이에요. 대륙 안쪽의 평평한 땅을 골라 주세요.',spotTaken:'다른 친구의 집과 너무 가까워요. 조금 떨어진 곳을 골라 주세요.',badid:'학번에는 숫자와 영문자만 쓸 수 있어요.',server:'서버에서 문제가 생겼어요. 잠시 뒤에 다시 해 보세요.',bad:'요청이 올바르지 않아요.',action:'알 수 없는 요청이에요.',badcode:'접속 코드가 맞지 않아요. 다시 확인하세요.',lotTaken:'친구가 먼저 골랐어요. 다른 집터를 골라 주세요.',badclass:'반은 1~20, 인원은 1~40명으로 입력하세요.',closed:'지금은 마감된 선택판이에요.',baditem:'고를 수 없는 아이템이에요.',have:'이미 가지고 있어요.',permax:'이번에 고를 수 있는 개수를 다 골랐어요. 고른 것을 취소하면 바꿀 수 있어요.',needsub:'과제를 먼저 제출해야 고를 수 있어요.',full:'방금 다 찼어요. 다른 것을 골라 주세요.',notowned:'아직 받지 않은 아이템이에요.',badcoupon:'보상 코드가 맞지 않아요. 다시 확인하세요.',usedcoupon:'이미 쓴 코드예요. 코드는 한 번만 쓸 수 있어요.',gotreward:'이 차시의 보상은 이미 받았어요.',noplazapost:'우리 반 게시판에서 내 닉네임으로 쓴 새 글을 찾지 못했어요. 닉네임이 이레버스와 똑같은지 확인하고 다시 눌러 주세요.',plazadown:'게시판을 읽지 못했어요. 잠시 뒤에 다시 눌러 주세요. 계속되면 선생님께 알려 주세요.',noplaza:'우리 반 게시판이 아직 없어요. 선생님께 물어보세요.',rewardoff:'지금은 마감된 보상이에요. 선생님께 물어보세요.'};
 const msg=code=>ERR[code]||'문제가 생겼어요. 다시 시도해 주세요.';
 function saveCred(){try{if(S.cred)localStorage.setItem(CRED_KEY,JSON.stringify(S.cred));else localStorage.removeItem(CRED_KEY);}catch(e){}}
 function loadCred(){try{return JSON.parse(localStorage.getItem(CRED_KEY)||'null');}catch(e){return null;}}
@@ -1262,7 +1290,7 @@ function applyState(res){
   const st={};
   res.students.forEach(x=>{st[x.id]={no:x.id,realNo:x.no||'',nick:x.nick,seed:x.seed,plot:x.plot,cls:x.cls||0,claimed:!!x.claimed};});
   S.students=st;S.posts=res.posts;S.lands=res.lands;S.homes=res.homes||{};S.grants=res.grants;
-  S.oldServer=!res.boards;S.boards=res.boards||[];S.picks=res.picks||[];S.gifts=res.gifts||[];S.houses=res.houses||{};S.avatars=res.avatars||{};S.oldSteps=!res.steps;S.config=res.config||{};S.progress=res.progress||{};S.oldHub=!res.config;S.lots=res.lots||{};S.oldLots=!res.lots;S.coupon=!!res.coupon;S.choose=res.coupon>=2;S.rewards=res.rewards||[];S.claims=res.claims||[];
+  S.oldServer=!res.boards;S.boards=res.boards||[];S.picks=res.picks||[];S.gifts=res.gifts||[];S.houses=res.houses||{};S.avatars=res.avatars||{};S.oldSteps=!res.steps;S.config=res.config||{};S.progress=res.progress||{};S.oldHub=!res.config;S.lots=res.lots||{};S.oldLots=!res.lots;S.coupon=!!res.coupon;S.plaza=!!res.plaza;S.choose=res.coupon>=2;S.rewards=res.rewards||[];S.claims=res.claims||[];
   S.mySubs={};S.subsAll={};
   res.subs.forEach(x=>{(S.subsAll[x.no]=S.subsAll[x.no]||{})[x.postId]=x;if(x.no===S.me)S.mySubs[x.postId]=x;});
   const l=S.me&&S.lands[S.me];
@@ -1313,6 +1341,7 @@ async function loginTeacher(){
   applyState(res);S.draft.tpw='';S.modal=null;toast('선생님으로 로그인했어요.');
 }
 function logout(forced){
+  passNick(false);
   S.cred=null;saveCred();dropSnap();S.v=null;S.me=null;S.landSeen=null;S.myTiles=null;S.celebrate=false;S.teacher=false;S.role='guest';S.visit=null;S.look=null;
   if(S.tab==='land'||S.tab==='roster')S.tab='hub';
   if(forced)toast('로그인 정보가 맞지 않아 로그아웃했어요. 다시 로그인해 주세요.');
@@ -1570,6 +1599,7 @@ $app.addEventListener('input',e=>{
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&S.modal){S.modal=null;render(true);}});
 $app.addEventListener('click',e=>{
+  if(e.target.closest('.door'))passNick();
   const el=e.target.closest('[data-act]');if(!el)return;
   const a=el.dataset.act,d=el.dataset;
   if(a==='modal-bg'){if(e.target!==el)return;S.modal=null;render(true);return;}
@@ -1596,6 +1626,8 @@ $app.addEventListener('click',e=>{
     case 'sim-next':guard(async()=>{simNext();await refresh(true);});break;
     case 'bd-more':S.draft.bdMore=!S.draft.bdMore;return;
     case 'done-open':S.draft.doneOpen=!S.draft.doneOpen;return;
+    case 'go-pick':S.walk=false;S.modal=S.visit=S.look=null;S.view3='';S.tab='house';render(true);{const e=document.getElementById('newpick');if(e)e.scrollIntoView({block:'start'});else window.scrollTo(0,0);}break;
+    case 'plaza-check':guard(()=>plazaCheck(d.id));break;
     case 'board-add':guard(addBoard);break;
     case 'board-open':guard(()=>call('setBoard',{id:d.id,open:!!d.open}));break;
     case 'board-del':if(confirm('이 선택판을 지울까요? 학생들이 이미 고른 아이템은 그대로 남아요.'))guard(()=>call('delBoard',{id:d.id}));break;
