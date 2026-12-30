@@ -139,7 +139,7 @@ function drawHome() {
     boards.length > 0 && h("div.row.filters", {}, h("div.seg", {}, seg("klass", "반별"), seg("act", "활동별")),
       pick("반", uniq("klass"), fKlass, v => fKlass = v), pick("활동", uniq("act"), fAct, v => fAct = v)),
     !shown.length && h("p.empty", {}, boards.length ? "여기에 맞는 판이 없어요." : "아직 판이 없어요. ‘새 판 만들기’를 눌러 시작하세요."),
-    names.map(n => h("section.group", {}, h("h2", {}, n || (groupBy === "klass" ? "반을 정하지 않은 판" : "활동을 정하지 않은 판")), h("div.boards", {}, groups.get(n).map(boardCard))))));
+    h("div.groups.by-" + groupBy, {}, names.map(n => h("section.group", {}, h("h2", {}, n || (groupBy === "klass" ? "반을 정하지 않은 판" : "활동을 정하지 않은 판")), h("div.boards", {}, groups.get(n).map(boardCard)))))));
 }
 function boardCard(b) {
   return h("article.bcard", {},
@@ -197,7 +197,7 @@ function box(s, cls, ...kids) {
   root.append(h("div.fill", { "data-pal": l.pal, "data-skin": l.skin }, h(`div.${cls}.t-${l.pat[0]}.fix-${l.pat[2]}`, {}, ...kids)));
   return host;
 }
-const thumb = s => { const p = look(s).pal, x = box(s, "thumb", ["yellow", "red", "blue", "mint"].map((c, i) => h("i", { style: `left:${7 + i * 22.5}%;--c:${hex(c, p)}` }))); x.style.height = "136px"; return x; };
+const thumb = s => { const p = look(s).pal, x = box(s, "thumb", ["yellow", "red", "blue", "mint"].map((c, i) => h("i", { style: `left:${7 + i * 22.5}%;--c:${hex(c, p)}` }))); x.className = "pic"; return x; };
 function lookPicker(s, noPattern) {
   const l = look(s), wrap = h("div", { style: "display:grid;gap:16px;grid-template-columns:minmax(0,1fr)" }), show = h("div.look");
   const face = (pic, name) => h("span.face", {}, pic, name);

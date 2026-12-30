@@ -20,25 +20,27 @@ a.btn { text-decoration:none; display:inline-grid; place-items:center; }
 .btn:disabled { opacity:.55; cursor:default; }
 
 /* 선생님 첫 화면 */
-.home { padding-bottom:80px; }
+.home { padding-bottom:24px; }
 .home > * { max-width:1180px; margin-left:auto; margin-right:auto; padding-left:20px; padding-right:20px; }
 .logo { font:700 54px/1.1 var(--title); color:var(--ink); letter-spacing:.02em; }
-.home header { max-width:none; background:#d3d3d0; padding:30px max(20px,calc((100% - 1140px)/2)) 34px; display:flex; flex-wrap:wrap; gap:20px; align-items:center; justify-content:space-between; margin-bottom:26px; }
+.home header { max-width:none; background:#d3d3d0; padding:18px max(20px,calc((100% - 1140px)/2)) 20px; display:flex; flex-wrap:wrap; gap:20px; align-items:center; justify-content:space-between; margin-bottom:16px; }
 .row { display:flex; flex-wrap:wrap; gap:12px; align-items:center; }
 .filters { margin-bottom:8px; }
 .filters select { min-height:46px; border:2px solid var(--ink); border-radius:14px; background:var(--btn); padding:6px 12px; }
-.group h2 { font:700 25px/1.2 var(--title); margin:30px 0 14px; }
-.boards { display:grid; grid-template-columns:repeat(auto-fill,minmax(270px,1fr)); gap:22px; }
+.boards { display:grid; gap:18px; }
+/* 한 줄에 3칸. 반별은 반마다 한 칸(판이 여럿이면 그 아래로), 활동별은 활동 안에서 3칸씩 */
+.by-klass,.by-act .boards { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); column-gap:22px; }
+.group h2 { font:700 22px/1.2 var(--title); margin:14px 0 8px; }
 .bcard { background:var(--card); border-radius:20px; overflow:hidden; box-shadow:0 10px 22px -12px #1d2b5366; display:flex; flex-direction:column; }
 .bcard > a { color:inherit; text-decoration:none; flex:1; }
 .bcard > a:hover h3 { text-decoration:underline; }
-.bcard .thumb { height:136px; position:relative; }
-.thumb i { background:var(--c); position:absolute; width:19%; height:58px; top:34px; border-radius:7px; box-shadow:0 4px 7px -3px #0006; transform:rotate(-4deg); }
-.thumb i:nth-child(even) { top:46px; transform:rotate(3deg); }
-.bcard .info { padding:16px 18px 6px; }
+.pic { height:clamp(64px,12vh,136px); }
+.thumb i { background:var(--c); position:absolute; width:19%; height:46%; top:22%; border-radius:7px; box-shadow:0 4px 7px -3px #0006; transform:rotate(-4deg); }
+.thumb i:nth-child(even) { top:32%; transform:rotate(3deg); }
+.bcard .info { padding:12px 18px 2px; }
 .bcard h3 { font:700 19px/1.3 var(--title); }
 .bcard small, .muted { color:var(--soft); font-size:14px; }
-.bcard .tools { display:flex; gap:4px; padding:0 10px 12px; }
+.bcard .tools { display:flex; gap:4px; padding:0 10px 6px; }
 .link { background:none; border:0; padding:8px; min-height:40px; text-decoration:underline; text-underline-offset:3px; font-size:15px; }
 .empty { padding:48px 20px; text-align:center; }
 .gate { max-width:420px; margin:12vh auto 0; padding:0 20px; display:grid; gap:18px; }
@@ -103,6 +105,22 @@ legend { padding:0; margin-bottom:6px; }
 #toast { position:fixed; left:50%; bottom:92px; transform:translateX(-50%); background:var(--bar); color:#fff; padding:12px 20px; border-radius:14px; opacity:0; pointer-events:none; transition:opacity .2s; z-index:9; width:max-content; max-width:90vw; }
 #toast.on { opacity:1; }
 @media (max-width:520px) { .logo { font-size:min(48px,13.5vw); } .two { grid-template-columns:1fr; } .board { padding:16px 14px 110px; } }
+@media (max-width:700px) { /* 좁은 화면에서도 3칸을 지키려고 모두 작게 */
+  .home > * { padding-left:12px; padding-right:12px; }
+  .home header { padding:14px 12px; gap:10px; margin-bottom:12px; }
+  .home .logo { font-size:34px; }
+  .home .row { gap:6px; }
+  .home :is(header .btn,.seg button,select) { font-size:13px; padding:6px 9px; min-height:40px; }
+  .boards { gap:10px; }
+  .by-klass,.by-act .boards { column-gap:10px; }
+  .group h2 { font-size:18px; margin:12px 0 6px; }
+  .pic { height:58px; }
+  .bcard .info { padding:8px 10px 0; }
+  .bcard h3 { font-size:15px; }
+  .bcard small { font-size:12px; display:block; }
+  .bcard .tools { flex-wrap:wrap; gap:0; padding:0 4px 4px; }
+  .bcard .link { font-size:13px; padding:4px 6px; min-height:34px; }
+}
 @media (prefers-reduced-motion:reduce) { * { transition:none !important; } }
 
 /* 스킨이 판 위에 덧씌우는 막 */
