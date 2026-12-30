@@ -1,14 +1,22 @@
 (() => {
 "use strict";
+const NAME = "붙임판"; // 앱 이름. 바꾸면 index.html 의 <title>도 함께
 const API = window.API_URL || "", DEMO = !API;
-const COLORS = [["yellow", "노랑", "#ffe873"], ["orange", "주황", "#ffc48a"], ["pink", "분홍", "#ffbdd0"], ["red", "다홍", "#ffa99b"],
-  ["green", "연두", "#cbee8b"], ["mint", "민트", "#a3ebd0"], ["blue", "하늘", "#acd8ff"], ["purple", "보라", "#d3c4ff"], ["white", "흰색", "#ffffff"], ["gray", "회색", "#dde3ee"]];
-const THEMES = [["cork", "코르크", "pin"], ["chalk", "칠판", "magnet"], ["night", "밤하늘", "tape"], ["grid", "모눈종이", "tape"], ["sky", "하늘", "pin"], ["meadow", "꽃밭", "pin"],
-  ["sea", "바다", "tape"], ["sunset", "노을", "tape"], ["hanji", "한지", "tape"], ["dots", "물방울", "pin"], ["wood", "나무", "pin"], ["stripe", "줄무늬", "tape"]];
-let pal = ""; // 고른 배색 (palettes.js). 비어 있으면 COLORS 의 색
-const colors = () => pal ? COLORS.map((x, i) => [x[0], `${i + 1}번 색`, PALETTES[pal].memo[i]]) : COLORS;
-const hex = c => (colors().find(x => x[0] === c) || colors()[0])[2];
-const theme = t => THEMES.find(x => x[0] === t) || THEMES[0];
+// 메모지 색 코드. 실제 색은 배색(palettes.js)의 memo 가 같은 순서로 정함
+const COLORS = ["yellow", "orange", "pink", "red", "green", "mint", "blue", "purple", "white", "gray"].map(c => [c]);
+// 무늬: [코드, 이름, 색종이 재질에서 메모지를 붙이는 방법]
+const PATTERNS = [["plain", "무늬 없음", "pin"], ["grid", "모눈", "tape"], ["dots", "점무늬", "pin"], ["stripe", "빗금", "tape"], ["sea", "물결", "tape"], ["meadow", "꽃", "pin"], ["night", "별", "tape"],
+  ["sky", "구름", "pin"], ["sunset", "그러데이션", "tape"], ["chalk", "칠판", "magnet"], ["cork", "코르크", "pin"], ["wood", "나뭇결", "pin"], ["hanji", "한지결", "tape"]];
+// 판의 꾸미기는 "무늬.배색.재질" 한 줄로 저장 (예: plain.sea.drop)
+const DEFAULT_LOOK = "plain.sea.drop";
+function look(s) {
+  const [t, p, k] = String(s || "").split("."), d = DEFAULT_LOOK.split(".");
+  return { pat: PATTERNS.find(x => x[0] === t) || PATTERNS[0], pal: PALETTES[p] ? p : d[1], skin: SKINS.some(x => x[0] === k) ? k : d[2] };
+}
+let pal = DEFAULT_LOOK.split(".")[1];
+const colorsOf = p => COLORS.map((x, i) => [x[0], `${i + 1}번 색`, PALETTES[p].memo[i]]);
+const hex = (c, p = pal) => (colorsOf(p).find(x => x[0] === c) || colorsOf(p)[0])[2];
+function wear(s) { const l = look(s); pal = l.pal; document.body.dataset.pal = l.pal; document.body.dataset.skin = l.skin; return l; }
 const ERR = { forbidden: "비밀번호가 맞지 않거나 권한이 없어요.", nopassword: "Apps Script의 스크립트 속성에 TEACHER_PASSWORD를 먼저 넣어 주세요.", noboard: "판을 찾을 수 없어요. 주소를 다시 확인해 주세요.",
   full: "이 판이 가득 찼어요.", gone: "답글을 달려던 글이 지워졌어요.", empty: "빈칸을 채워 주세요.", photo: "사진을 올릴 수 없어요. 다른 사진으로 해 보세요.", storage: "이 기기의 저장 공간이 가득 찼어요. 체험 모드에서는 사진을 많이 저장할 수 없어요." };
 
@@ -91,7 +99,7 @@ const radios = (cls, legend, name, list, picked, face) => h("fieldset", {}, h("l
 /* ---------- 선생님 첫 화면 ---------- */
 let boards = [], groupBy = "klass", fKlass = "", fAct = "";
 async function home() {
-  document.title = "붙임판";
+  document.title = NAME; wear(store.get(localStorage, "home"));
   if (!pw) return gate();
   app.replaceChildren(h("p.empty", {}, "판을 불러오는 중…"));
   try { boards = (await call({ action: "boards", pw })).boards; }
@@ -102,7 +110,7 @@ async function home() {
   }
   if (!location.hash.startsWith("#b=")) drawHome();
 }
-const logo = () => h("h1.logo", { "aria-label": "붙임판" }, [..."붙임판"].map(c => h("span", { "aria-hidden": "true" }, c)));
+const logo = () => h("h1.logo", { "aria-label": NAME }, [...NAME].map(c => h("span", { "aria-hidden": "true" }, c)));
 function gate(msg) {
   const input = h("input", { type: "password", autocomplete: "current-password", required: true });
   app.replaceChildren(h("form.gate", { onsubmit: e => { e.preventDefault(); pw = input.value; store.set(sessionStorage, "pw", pw); home(); } },
@@ -120,7 +128,8 @@ function drawHome() {
   const seg = (k, t) => h("button", { type: "button", "aria-pressed": String(groupBy === k), onclick: () => { groupBy = k; drawHome(); } }, t);
   app.replaceChildren(h("div.home", {},
     h("header", {}, logo(), h("div.row", {},
-      boards.length > 0 && h("button.btn", { onclick: e => exportXlsx(e.target, shown, "붙임판_모음") }, shown.length === boards.length ? "모든 판 엑셀로 받기" : "고른 판 엑셀로 받기"),
+      boards.length > 0 && h("button.btn", { onclick: e => exportXlsx(e.target, shown, NAME + "_모음") }, shown.length === boards.length ? "모든 판 엑셀로 받기" : "고른 판 엑셀로 받기"),
+      h("button.btn", { onclick: homeLook }, "첫 화면 꾸미기"),
       h("button.btn.main", { onclick: () => boardForm() }, "새 판 만들기"))),
     boards.length > 0 && h("div.row.filters", {}, h("div.seg", {}, seg("klass", "반별"), seg("act", "활동별")),
       pick("반", uniq("klass"), fKlass, v => fKlass = v), pick("활동", uniq("act"), fAct, v => fAct = v)),
@@ -129,7 +138,7 @@ function drawHome() {
 }
 function boardCard(b) {
   return h("article.bcard", {},
-    h("a", { href: "#b=" + b.id }, h("div.thumb.t-" + theme(b.theme)[0], {}, ["yellow", "pink", "blue", "green"].map((c, i) => h("i", { style: `left:${7 + i * 22.5}%;--c:${hex(c)}` }))),
+    h("a", { href: "#b=" + b.id }, thumb(b.theme),
       h("div.info", {}, h("h3", {}, b.title), h("small", {}, [b.klass, b.act, `글 ${b.count}개`].filter(Boolean).join(" · ")))),
     h("div.tools", {}, h("button.link", { onclick: () => share(b) }, "주소·QR"), h("button.link", { onclick: () => boardForm(b) }, "고치기"),
       h("button.link", { onclick: () => ask("판을 지울까요?", `‘${b.title}’ 판이 목록에서 사라지고 학생들도 들어올 수 없어요.`, "판 지우기", async () => { await call({ action: "editBoard", pw, id: b.id, deleted: true }); home(); }) }, "지우기")));
@@ -142,9 +151,9 @@ function boardForm(b, after) {
     h("div.two", {}, field("반", h("input", { name: "klass", maxlength: b ? 20 : 200, list: "dlK", value: b ? b.klass : "", placeholder: b ? "" : "예: 1반, 2반, 3반" })),
       field("활동", h("input", { name: "act", maxlength: 30, list: "dlA", value: b ? b.act : "", placeholder: "예: 생각 나누기" }))),
     !b && h("p.muted", {}, "반을 쉼표로 나눠 적으면 반마다 판이 하나씩 생겨요."),
-    radios("themes", "판 디자인", "theme", THEMES, b ? theme(b.theme)[0] : THEMES[boards.length % THEMES.length][0], x => h("span.t-" + x[0], {}, x[1])), lists,
+    lookPicker(b ? b.theme : store.get(localStorage, "look")), lists,
   ], b ? "저장" : "만들기", async f => {
-    const v = Object.fromEntries(new FormData(f)), base = { pw, title: v.title.trim(), act: v.act.trim(), theme: v.theme };
+    const v = Object.fromEntries(new FormData(f)), base = { pw, title: v.title.trim(), act: v.act.trim(), theme: `${v.pat}.${v.pal}.${v.skin}` };
     if (!base.title) throw new Error("판 제목을 적어 주세요.");
     if (b) await call({ ...base, action: "editBoard", id: b.id, klass: v.klass.trim() });
     else {
@@ -155,8 +164,60 @@ function boardForm(b, after) {
       }
       toast(ks.length > 1 ? `판 ${ks.length}개를 만들었어요.` : "판을 만들었어요.");
     }
+    store.set(localStorage, "look", base.theme);
     closeDlg(); after ? after() : home();
   });
+  dlg.className = "mid";
+}
+function homeLook() {
+  formDlg("첫 화면 꾸미기", [h("p.muted", {}, "이 기기의 판 목록 화면만 바뀌어요. 학생들이 보는 판은 판마다 ‘고치기’에서 바꿀 수 있어요."), lookPicker(store.get(localStorage, "home"), true)], "저장", async f => {
+    const v = Object.fromEntries(new FormData(f));
+    store.set(localStorage, "home", `plain.${v.pal}.${v.skin}`); wear(store.get(localStorage, "home")); closeDlg();
+  });
+  dlg.className = "mid";
+}
+
+/* ---------- 꾸미기 ---------- */
+// 미리보기는 지금 화면의 재질과 섞이지 않게 따로 떨어진 상자(shadow DOM) 안에 그림
+let boxCss;
+function box(s, cls, ...kids) {
+  if (!boxCss) {
+    let t = "";
+    for (const x of document.styleSheets) { try { for (const r of x.cssRules) t += r.cssText + "\n"; } catch (e) {} } // 다른 사이트의 글꼴 파일은 읽을 수 없어 건너뜀
+    boxCss = new CSSStyleSheet();
+    boxCss.replaceSync(t.replaceAll(":root", ":host") + ":host{display:block;line-height:1.5} .fill{height:100%;background:none} .fill > .thumb{height:100%;position:relative} .fill > .board{height:100%;min-height:0;padding:16px 18px;background-attachment:scroll;overflow:hidden;pointer-events:none} .fill .colm{grid-template-columns:minmax(0,1fr)} .fill .memo .txt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .one i{left:26%;width:48%;top:12px!important;height:38px}");
+  }
+  const l = look(s), host = h("div", { "aria-hidden": "true" }), root = host.attachShadow({ mode: "open" });
+  root.adoptedStyleSheets = [boxCss];
+  root.append(h("div.fill", { "data-pal": l.pal, "data-skin": l.skin }, h(`div.${cls}.t-${l.pat[0]}.fix-${l.pat[2]}`, {}, ...kids)));
+  return host;
+}
+const thumb = s => { const p = look(s).pal, x = box(s, "thumb", ["yellow", "red", "blue", "mint"].map((c, i) => h("i", { style: `left:${7 + i * 22.5}%;--c:${hex(c, p)}` }))); x.style.height = "136px"; return x; };
+function lookPicker(s, noPattern) {
+  const l = look(s), wrap = h("div", { style: "display:grid;gap:16px;grid-template-columns:minmax(0,1fr)" }), show = h("div.look");
+  const face = (pic, name) => h("span.face", {}, pic, name);
+  const group = (title, name, list, on, f) => { const g = h("fieldset", {}, h("legend", {}, title), h("div.opts", {}, list.map(x => h("label", {}, h("input", { type: "radio", name, value: x[0], checked: x[0] === on }), f(x))))); return g; };
+  const skins = p => group("재질", "skin", SKINS, now().skin, x => face(box(`plain.${p}.${x[0]}`, "thumb.one", h("i", { style: "--c:" + hex("red", p) })), x[1]));
+  const pats = p => group("판 무늬", "pat", PATTERNS, now().pat, x => face(h("span.pat.t-" + x[0], { style: `--wallc:${PALETTES[p].wall};--wallInk:${PALETTES[p].wallInk}` }), x[1]));
+  const val = n => (wrap.querySelector(`[name=${n}]:checked`) || {}).value;
+  const now = () => ({ skin: val("skin") || l.skin, pal: val("pal") || l.pal, pat: val("pat") || l.pat[0] });
+  let gs = skins(l.pal), gt = noPattern ? "" : pats(l.pal);
+  const gp = group("배색", "pal", Object.entries(PALETTES), l.pal, ([, p]) => face(h("span.sw", {}, [p.head, p.wall, p.memo[0], p.memo[3], p.memo[6], p.main].map(c => h("i", { style: "background:" + c }))), p.n));
+  const draw = () => {
+    const n = now(), m = (c, t, x) => h("article.memo", { style: "--c:" + hex(c, n.pal) }, h("h3", {}, t), h("p.txt", {}, x));
+    show.replaceChildren(box(`${n.pat}.${n.pal}.${n.skin}`, "board", h("h1", { style: "font:400 24px/1.2 var(--title);margin:0 0 20px" }, "미리보기"),
+      h("div.wall", {}, h("div.colm", {}, m("yellow", "찬성해요", "이유는 두 가지예요.")), h("div.colm", {}, m("red", "제 생각은요", "조금 달라요.")), innerWidth > 620 && h("div.colm", {}, m("blue", "궁금해요", "왜 그럴까요?")))));
+  };
+  wrap.append(show, gs, gp, gt);
+  wrap.addEventListener("change", e => {
+    if (e.target.name === "pal") { // 재질·무늬 조각도 고른 배색으로 다시 그림
+      const s2 = skins(e.target.value); gs.replaceWith(s2); gs = s2;
+      if (gt) { const t2 = pats(e.target.value); gt.replaceWith(t2); gt = t2; }
+    }
+    draw();
+  });
+  draw();
+  return wrap;
 }
 function share(b) {
   const url = location.href.split("#")[0] + "#b=" + b.id;
@@ -217,13 +278,13 @@ async function refresh(me = cur) {
 document.addEventListener("visibilitychange", () => { if (!document.hidden && cur && cur.board) refresh(); });
 
 function drawBoard() {
-  const { board: b, posts } = cur, t = theme(b.theme);
-  document.title = b.title + " · 붙임판";
+  const { board: b, posts } = cur, l = wear(b.theme);
+  document.title = b.title + " · " + NAME;
   const tops = posts.filter(p => !p.parent).sort((x, y) => order === "new" ? y.at - x.at : x.at - y.at);
   const seg = (k, s) => h("button", { type: "button", "aria-pressed": String(order === k), onclick: () => { order = k; store.set(localStorage, "order", k); drawBoard(); } }, s);
   const wall = h("div.wall");
   const y = scrollY;
-  app.replaceChildren(h(`div.board.t-${t[0]}.fix-${t[2]}`, {},
+  app.replaceChildren(h(`div.board.t-${l.pat[0]}.fix-${l.pat[2]}`, {},
     h("div.top", {}, h("div", {}, h("h1", {}, b.title), h("p", {}, [b.klass, b.act, `글 ${tops.length}개`].filter(Boolean).join(" · "))),
       h("div.row", {}, h("div.seg", {}, seg("new", "최신순"), seg("old", "오래된순")),
         pw && [h("button.btn", { onclick: () => share(b) }, "주소·QR"), h("button.btn", { onclick: () => boardForm(b, () => { cur.rev = ""; refresh(); }) }, "디자인·제목"),
@@ -315,7 +376,7 @@ function postForm(parent) {
     !parent && field("제목", h("input", { name: "title", required: true, maxlength: 60, autocomplete: "off" })),
     field("내용", h("textarea", { name: "text", maxlength: 1000 })),
     field("사진 (없어도 돼요)", file), prev, drop,
-    !parent && radios("colors", "메모지 색", "color", colors(), store.get(sessionStorage, "color") || "yellow", x => h("span", { style: "--c:" + x[2] })),
+    !parent && radios("colors", "메모지 색", "color", colorsOf(pal), store.get(sessionStorage, "color") || "yellow", x => h("span", { style: "--c:" + x[2] })),
   ], parent ? "답글 달기" : "붙이기", async f => {
     if (work) await work;
     const v = Object.fromEntries(new FormData(f)), name = v.name.trim(), title = (v.title || "").trim(), text = v.text.trim();
@@ -344,24 +405,6 @@ function route() {
   m ? openBoard(m[1]) : home();
 }
 addEventListener("hashchange", route);
-// 스킨과 배색은 아직 샘플 단계라 체험 모드에서만 바꿔 볼 수 있음
-if (DEMO) {
-  const q = new URLSearchParams(location.search), sp = $("skinPick"), pp = $("palPick");
-  const from = k => q.has(k) ? q.get(k) : store.get(localStorage, k);
-  sp.append(...SKINS.map(s => h("option", { value: s[0] }, s[1])));
-  pp.append(h("option", { value: "" }, "처음 배색"), ...Object.entries(PALETTES).map(([id, p]) => h("option", { value: id }, p.n)));
-  sp.value = SKINS.some(s => s[0] === from("skin")) ? from("skin") : "paper";
-  pp.value = PALETTES[from("pal")] ? from("pal") : "";
-  const wear = () => {
-    pal = pp.value; document.body.dataset.skin = sp.value; document.body.dataset.pal = pal;
-    store.set(localStorage, "skin", sp.value); store.set(localStorage, "pal", pal);
-  };
-  wear();
-  for (const el of [sp, pp]) el.addEventListener("change", () => {
-    wear(); history.replaceState(null, "", location.pathname + location.hash);
-    if (cur && cur.board) drawBoard(); else if (!cur) drawHome();
-  });
-}
 $("demoBar").hidden = !DEMO;
 route();
 })();

@@ -17,9 +17,9 @@ window.demoApi = (() => {
   };
   const seed = () => ({
     boards: [
-      { id: "sample01", title: "우리 동네의 좋은 점", klass: "1반", act: "생각 나누기", theme: "cork", at: ago(200) },
-      { id: "sample02", title: "우리 동네의 좋은 점", klass: "2반", act: "생각 나누기", theme: "chalk", at: ago(190) },
-      { id: "sample03", title: "오늘 배운 것 한 줄", klass: "1반", act: "수업 마무리", theme: "night", at: ago(90) },
+      { id: "sample01", title: "우리 동네의 좋은 점", klass: "1반", act: "생각 나누기", theme: "plain.sea.drop", at: ago(200) },
+      { id: "sample02", title: "우리 동네의 좋은 점", klass: "2반", act: "생각 나누기", theme: "grid.dawn.emboss", at: ago(190) },
+      { id: "sample03", title: "오늘 배운 것 한 줄", klass: "1반", act: "수업 마무리", theme: "night.dawn.neon", at: ago(90) },
     ],
     posts: [
       ["sample01", "p1aaaaaa", "", "초록우산", "공원이 가까워요", "학교 끝나고 10분만 걸으면 큰 나무가 있는 공원이 나와요. 여름에도 시원해요.", "green", 0, 60],
@@ -37,6 +37,8 @@ window.demoApi = (() => {
   let db;
   try { db = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
   if (!db) db = seed();
+  // 꾸미기가 생기기 전에 만들어 둔 샘플 판도 새 모습으로
+  for (const s of seed().boards) { const b = db.boards.find(x => x.id === s.id); if (b && !b.theme.includes(".")) b.theme = s.theme; }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); return true; } catch (e) { return false; } };
   const strip = p => { const { del, ...o } = p; return o; };
   const find = id => db.boards.find(b => b.id === id && !b.deleted);

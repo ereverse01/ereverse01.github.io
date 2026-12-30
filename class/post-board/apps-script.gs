@@ -132,7 +132,7 @@ function createBoard(b) {
   if (!safeId(b.id)) return { ok: false, error: "bad" };
   // 같은 요청이 두 번 와도 판은 하나만
   if (boardRows().some(r => String(r[0]) === b.id)) return { ok: true };
-  append(boardSheet(), [T(b.id), T(clip(b.title, 60) || "제목 없는 판"), T(clip(b.klass, 20)), T(clip(b.act, 30)), T(clip(b.theme, 20)), new Date(), ""]);
+  append(boardSheet(), [T(b.id), T(clip(b.title, 60) || "제목 없는 판"), T(clip(b.klass, 20)), T(clip(b.act, 30)), T(clip(b.theme, 40)), new Date(), ""]);
   return { ok: true };
 }
 
@@ -141,7 +141,7 @@ function editBoard(b) {
   if (!bd) return { ok: false, error: "noboard" };
   const sh = boardSheet();
   if (b.deleted) sh.getRange(bd.row, 7).setValue("삭제"); // 글은 시트에 그대로 남음
-  else sh.getRange(bd.row, 2, 1, 4).setValues([[T(clip(b.title, 60) || "제목 없는 판"), T(clip(b.klass, 20)), T(clip(b.act, 30)), T(clip(b.theme, 20))]]);
+  else sh.getRange(bd.row, 2, 1, 4).setValues([[T(clip(b.title, 60) || "제목 없는 판"), T(clip(b.klass, 20)), T(clip(b.act, 30)), T(clip(b.theme, 40))]]);
   SpreadsheetApp.flush();
   bump(b.id);
   return { ok: true };

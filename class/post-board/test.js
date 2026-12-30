@@ -44,7 +44,7 @@ assert.equal(api({ action: "remove", board, id: "aaaaaa" }).error, "forbidden");
 assert(api({ action: "remove", board, id: "aaaaaa", del: "secret1" }).ok);
 assert.equal(api({ action: "load", board, rev: L.rev }).posts.length, 0); assert.equal(files.f0.trashed, true);
 assert(add({ id: "dddddd" }).ok); assert(api({ action: "remove", board, id: "dddddd", pw }).ok);
-assert(api({ action: "editBoard", pw, id: board, title: "새", theme: "sea" }).ok); assert.equal(api({ action: "load", board }).board.theme, "sea");
+assert(api({ action: "editBoard", pw, id: board, title: "새", theme: "meadow.celadon.balloon" }).ok); assert.equal(api({ action: "load", board }).board.theme, "meadow.celadon.balloon");
 assert(api({ action: "editBoard", pw, id: board, deleted: true }).ok); assert.equal(api({ action: "load", board }).error, "noboard");
 assert.equal(add({ id: "eeeeee" }).error, "noboard");
 
