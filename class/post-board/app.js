@@ -185,7 +185,7 @@ function box(s, cls, ...kids) {
     let t = "";
     for (const x of document.styleSheets) { try { for (const r of x.cssRules) t += r.cssText + "\n"; } catch (e) {} } // 다른 사이트의 글꼴 파일은 읽을 수 없어 건너뜀
     boxCss = new CSSStyleSheet();
-    boxCss.replaceSync(t.replaceAll(":root", ":host") + ":host{display:block;line-height:1.5} .fill{height:100%;background:none} .fill > .thumb{height:100%;position:relative} .fill > .board{height:100%;min-height:0;padding:16px 18px;background-attachment:scroll;overflow:hidden;pointer-events:none} .fill .colm{grid-template-columns:minmax(0,1fr)} .fill .memo .txt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .one i{left:26%;width:48%;top:12px!important;height:38px}");
+    boxCss.replaceSync(t.replaceAll(":root", ":host") + ":host{display:block;line-height:1.5} .fill{height:100%;background:none} .fill > .thumb{height:100%;position:relative} .fill > .board{height:100%;min-height:0;padding:16px 18px;background-attachment:scroll;overflow:hidden;pointer-events:none} .fill .colm{grid-template-columns:minmax(0,1fr)} .fill .memo h3{white-space:nowrap;font-size:22px} .fill .memo .txt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .one i{left:26%;width:48%;top:12px!important;height:38px}");
   }
   const l = look(s), host = h("div", { "aria-hidden": "true" }), root = host.attachShadow({ mode: "open" });
   root.adoptedStyleSheets = [boxCss];
@@ -205,7 +205,7 @@ function lookPicker(s, noPattern) {
   const gp = group("배색", "pal", Object.entries(PALETTES), l.pal, ([, p]) => face(h("span.sw", {}, [p.head, p.wall, p.memo[0], p.memo[3], p.memo[6], p.main].map(c => h("i", { style: "background:" + c }))), p.n));
   const draw = () => {
     const n = now(), m = (c, t, x) => h("article.memo", { style: "--c:" + hex(c, n.pal) }, h("h3", {}, t), h("p.txt", {}, x));
-    show.replaceChildren(box(`${n.pat}.${n.pal}.${n.skin}`, "board", h("h1", { style: "font:400 24px/1.2 var(--title);margin:0 0 20px" }, "미리보기"),
+    show.replaceChildren(box(`${n.pat}.${n.pal}.${n.skin}`, "board", h("h1", { style: "font:400 28px/1.2 var(--title);margin:0 0 20px" }, "미리보기"),
       h("div.wall", {}, h("div.colm", {}, m("yellow", "찬성해요", "이유는 두 가지예요.")), h("div.colm", {}, m("red", "제 생각은요", "조금 달라요.")), innerWidth > 620 && h("div.colm", {}, m("blue", "궁금해요", "왜 그럴까요?")))));
   };
   wrap.append(show, gs, gp, gt);
