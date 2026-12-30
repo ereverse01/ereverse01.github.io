@@ -26,7 +26,7 @@ a.btn { text-decoration:none; display:inline-grid; place-items:center; }
 .logo span { display:grid; place-items:center; width:72px; height:72px; border-radius:6px; --c:#ffd43b; background:var(--c); transform:rotate(-5deg); }
 .logo span:nth-child(2) { --c:#ff9eb0; transform:translateY(5px) rotate(3deg); }
 .logo span:nth-child(3) { --c:#8fe3bd; transform:rotate(-2deg); }
-.home header { max-width:none; background:var(--blue); padding:30px max(20px,calc((100% - 1140px)/2)) 34px; display:flex; flex-wrap:wrap; gap:20px; align-items:center; justify-content:space-between; margin-bottom:26px; }
+.home header { max-width:none; background:#d3d3d0; padding:30px max(20px,calc((100% - 1140px)/2)) 34px; display:flex; flex-wrap:wrap; gap:20px; align-items:center; justify-content:space-between; margin-bottom:26px; }
 .row { display:flex; flex-wrap:wrap; gap:12px; align-items:center; }
 .filters { margin-bottom:8px; }
 .filters select { min-height:46px; border:2px solid var(--ink); border-radius:14px; background:var(--btn); padding:6px 12px; }
