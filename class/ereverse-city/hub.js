@@ -451,7 +451,7 @@ function towerPreviews(lv) {
   lv = lv || 1; if (previews && previews.lv === lv) return previews;
   const r = make({ preserveDrawingBuffer: true }); r.setSize(300, 380);
   previews = [1, 2, 3, 4].map(no => {
-    const sc = new THREE.Scene(); sc.background = new THREE.Color([0, 0x8fd0ee, 0xc98a72, 0x5a78b8, 0x3a2c8c, 0x8fe0ea, 0x33247a, 0xe6b8c8][lv]); sc.add(new THREE.HemisphereLight(0xffffff, 0x8aa86a, 0.8));
+    const sc = new THREE.Scene(); sc.background = new THREE.Color([0, 0x8fd0ee, 0xe0a488, 0x6f92d4, 0x5a48b8, 0x8fe0ea, 0x5644ac, 0xe6b8c8][lv]); sc.add(new THREE.HemisphereLight(0xffffff, 0x8aa86a, 0.8));
     const sun = new THREE.DirectionalLight(0xfff1d6, 0.8); sun.position.set(-20, 40, 25); sc.add(sun);
     const t = commandTower(no, lv); t.userData.anim.forEach(f => f(0.6)); sc.add(t); disc(sc, 8, 0.5, 0, 0x8fce5a);
     const cam = new THREE.OrthographicCamera(-9, 9, 12.5, -10.3, 1, 200); cam.position.set(30, 24, 40); cam.lookAt(0, 8, 0); r.render(sc, cam); return r.domElement.toDataURL("image/jpeg", 0.9);

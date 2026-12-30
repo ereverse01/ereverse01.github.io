@@ -200,7 +200,9 @@ function galaxy(s){const[W,H]=dim(),cy=2,tick=[];s.background=new T.Color(0x0203
   s.add(new T.HemisphereLight(0xa9a0ff,0x07050c,.35));const su=new T.DirectionalLight(0xfff0dc,1.7);su.position.set(-9,6,-2);s.add(su);lamp(s,0xa08cff,1.4,0,.9,1.2);lamp(s,0xffb060,1.2,3,1.6,.4,5);lamp(s,0x9f8cff,.9,-3,1.6,.4,5);dust(s,120,0xd8ccff,.025,tick);return{W:W+.1,H:H+.42,cy,fill:.86,scroll:sc,tick:t=>tick.forEach(f=>f(t))};}
 /* ---------- 화면에 붙이기 ---------- */
 boot();const ROOMS=[tower,steam,modern,neon,smart,galaxy,cloud],cache={};let raf=0,live=null;
-function room(lv){const key=lv+(tall?'t':'w');if(cache[key])return cache[key];const s=new T.Scene(),cam=new T.PerspectiveCamera(36,1,.1,80),b=ROOMS[lv-1](s);return cache[key]={s,cam,b};}
+/* 방마다 밝기 (2·3·4·6단계는 어두워서 올렸다) */
+const EXPO=[1,1.75,1.95,2.1,1,1.85,1],FILL=[0,0xffd8b0,0xdfe8ff,0xb8b0ff,0,0xd0c0ff,0];
+function room(lv){R3.toneMappingExposure=EXPO[lv-1];const key=lv+(tall?'t':'w');if(cache[key])return cache[key];const s=new T.Scene(),cam=new T.PerspectiveCamera(36,1,.1,80),b=ROOMS[lv-1](s);if(FILL[lv-1])s.add(new T.HemisphereLight(FILL[lv-1],FILL[lv-1],.4));return cache[key]={s,cam,b};}
 function size(r,w,h){R3.setSize(w,h,false);const c=r.cam,b=r.b,tn=Math.tan(18*Math.PI/180);c.aspect=w/h;r.d=Math.max(b.H/b.fill/2/tn,(b.W+(tall?.2:.62))/(tall?.98:.95)/2/tn/c.aspect);c.updateProjectionMatrix();}
 function look(r,x,y){r.cam.position.set(x*.5,r.b.cy+.05+y*.18,r.d);r.cam.lookAt(0,r.b.cy-.04,0);r.cam.updateMatrixWorld();}
 /* 네모 상자를 화면의 네 점에 맞추는 변환 */

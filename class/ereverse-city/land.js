@@ -50,12 +50,12 @@ const ORDER = [0, 1, 5, 2, 4, 3, 7, 6], ERAS = ["마을 시대", "산업 시대"
 const style = lv => ORDER[Math.max(1, Math.min(7, lv || 1))];
 const SKY = [0,
   { bg: 0x3fb0dd, sea: 0x2f9fd0, hemi: 0xfff4e2, gnd: 0x66805a, hi: 0.6, sun: 0xffeccb, si: 0.68 },
-  { bg: 0x24407a, sea: 0x234a86, hemi: 0xb4c8f6, gnd: 0x4a5878, hi: 0.66, sun: 0xd4e0ff, si: 0.5 },
+  { bg: 0x315596, sea: 0x2b5594, hemi: 0xcfdcff, gnd: 0x6f80a6, hi: 0.82, sun: 0xe6ecff, si: 0.66 },
   { bg: 0x3fc3d6, sea: 0x22a6c0, hemi: 0xf2ffff, gnd: 0x6f9088, hi: 0.6, sun: 0xffffff, si: 0.62 },
-  { bg: 0x2a1c70, sea: 0x2c2280, hemi: 0xcbbcff, gnd: 0x4a4090, hi: 0.68, sun: 0xe0ccff, si: 0.5 },
-  { bg: 0x5f6c8c, sea: 0x567294, hemi: 0xffdcc0, gnd: 0x7a5a58, hi: 0.6, sun: 0xffbe84, si: 0.7 },
+  { bg: 0x3c2c92, sea: 0x382c94, hemi: 0xdcd2ff, gnd: 0x7468c0, hi: 0.86, sun: 0xeee0ff, si: 0.66 },
+  { bg: 0xb08488, sea: 0x8a7c94, hemi: 0xffe6d0, gnd: 0xa88478, hi: 0.76, sun: 0xffcc98, si: 0.84 },
   { bg: 0xb4bce4, sea: 0xaab6e2, hemi: 0xfff0f2, gnd: 0xc09ab0, hi: 0.62, sun: 0xffdcb0, si: 0.6 },
-  { bg: 0x2a1c66, sea: 0x3a2c8c, hemi: 0xeadcff, gnd: 0x5a4a9a, hi: 0.72, sun: 0xffe8f4, si: 0.58 }];
+  { bg: 0x3e2c8c, sea: 0x43349a, hemi: 0xf0e6ff, gnd: 0x8472c8, hi: 0.9, sun: 0xffeef8, si: 0.72 }];
 const SOIL = [0, [0x6fae45, 0xa9d65f, 0x5f9a48, 0xf3dfa8, 0xcdb982], [0x68b04c, 0x94cf62, 0x4f9850, 0xeadfb8, 0xc8bd92], [0x4fb878, 0x8fe0a0, 0x3f9f80, 0xf6f1df, 0xcfd8c8], [0x2f9c96, 0x5fd0b8, 0x3f78a8, 0xcfd6f2, 0x8fa0d0], [0x7f9a48, 0xa8b45c, 0x7a8a50, 0xdcc79c, 0xb09a78], [0x7fce72, 0xb4e68a, 0xf3f0e4, 0xfff6e0, 0xc9e6f2], [0x4a3aa0, 0x7a5cc8, 0x3a6ac0, 0xe0c8ff, 0x8a78d8]];
 /* 하늘·바다·조명을 단계에 맞춘다. o: { scene, sea, hemi, sun } */
 function sky(o, era) { const k = SKY[era]; o.scene.userData.era = era; if (window.EreverseSky) EreverseSky.ground(o.scene, era); o.scene.background = new THREE.Color(k.bg); o.sea.material = mat(k.sea, { transparent: true, opacity: 0.86 }); o.hemi.color.set(k.hemi); o.hemi.groundColor.set(k.gnd); o.hemi.intensity = k.hi; o.sun.color.set(k.sun); o.sun.intensity = k.si; }

@@ -2,13 +2,13 @@
    번호는 디자인 번호(land.js 의 SKY 와 같다). 1(마을 시대)은 원래의 맑은 하늘을 그대로 쓴다. */
 var EreverseSky = (function () {
 "use strict";
-/* top→mid→low: 하늘색, haze: 멀리 흐려지는 색 */
+/* top→mid→low: 하늘색, haze: 멀리 흐려지는 색, gain: 분위기는 두고 전체를 밝히는 배수 */
 const LOOK = {
-  5: { sky: ["#3b3f63", "#a8606a", "#f0a064"], haze: 0xe39a68 },
-  2: { sky: ["#0b1430", "#1a2c5c", "#4a5f96"], haze: 0x3d5186 },
-  4: { sky: ["#0a0628", "#2a1464", "#7a35a0"], haze: 0x5b2c8a },
+  5: { sky: ["#3b3f63", "#a8606a", "#f0a064"], haze: 0xe39a68, gain: 1.22 },
+  2: { sky: ["#0b1430", "#1a2c5c", "#4a5f96"], haze: 0x3d5186, gain: 1.6 },
+  4: { sky: ["#0a0628", "#2a1464", "#7a35a0"], haze: 0x5b2c8a, gain: 1.5 },
   3: { sky: ["#1f64b4", "#63b2e4", "#dcf6fb"], haze: 0xc4eaf4 },
-  7: { sky: ["#07041c", "#251056", "#6a3aa6"], haze: 0x4f2d8c },
+  7: { sky: ["#07041c", "#251056", "#6a3aa6"], haze: 0x4f2d8c, gain: 1.5 },
   6: { sky: ["#6b78b8", "#d79ab8", "#ffd9a8"], haze: 0xf6cdb4 }
 };
 const W = 2048, H = 1024, HZ = 520, cache = {};
@@ -48,6 +48,7 @@ function paint(era) {
     for (let i = 0; i < 60; i++) puff(r() * W, 430 + r() * 100, 180 + r() * 220, i % 3 ? "rgba(255,240,236,.5)" : "rgba(240,176,186,.45)");
   }
   const f = x.createLinearGradient(0, HZ - 26, 0, HZ + 4), c = "#" + new THREE.Color(k.haze).getHexString(); f.addColorStop(0, c + "00"); f.addColorStop(1, c); x.fillStyle = f; x.fillRect(0, HZ - 26, W, 30); x.fillStyle = c; x.fillRect(0, HZ + 3, W, H - HZ);
+  if (k.gain) { const v = Math.round(255 * (1 - 1 / k.gain)); x.globalCompositeOperation = "color-dodge"; x.fillStyle = "rgb(" + v + "," + v + "," + v + ")"; x.fillRect(0, 0, W, H); }
   return cv;
 }
 function dome(era) {
@@ -75,5 +76,5 @@ function pool(era) {
   if (!spot) { const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d"), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, "rgba(255,255,255,.75)"); g.addColorStop(0.4, "rgba(255,255,255,.3)"); g.addColorStop(1, "rgba(255,255,255,0)"); x.fillStyle = g; x.fillRect(0, 0, 64, 64); spot = new THREE.CanvasTexture(c); }
   const m = new THREE.MeshBasicMaterial({ map: spot, color: POOL[era], transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }); EreverseModels.SHARED.add(m); return pools[era] = m;
 }
-return { dome, ground, pool, haze: era => LOOK[era] && LOOK[era].haze };
+return { dome, ground, pool, haze: era => LOOK[era] && new THREE.Color(LOOK[era].haze).multiplyScalar(LOOK[era].gain || 1) };
 })();
