@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>광장게시판 글꼴 샘플</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Jua&family=Dongle:wght@700&family=Bagel+Fat+One&family=Sunflower:wght@500&family=Single+Day&family=Gaegu:wght@700&family=Gamja+Flower&family=Hi+Melody&family=Poor+Story&family=Nanum+Pen+Script&family=Yeon+Sung&family=Gowun+Batang:wght@700&display=swap">
+<link rel="stylesheet" href="style.css?v=14">
+<link rel="stylesheet" href="skins.css?v=14">
+<style>
+.page { max-width:1300px; margin:0 auto; padding:26px 18px 60px; }
+.page > h1 { font:400 32px/1.2 "Gowun Dodum"; }
+#out h2 { font:400 23px/1.2 "Gowun Dodum"; margin:0; padding:34px 0 14px; }
+.list { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,390px),1fr)); gap:22px; }
+.s { border-radius:16px; overflow:hidden; box-shadow:0 0 0 1px #0002; }
+.s .cap { background:#fff; padding:10px 18px; font-size:16px; } .s .cap span { color:#5c6a74; }
+.s .home { padding:0; }
+.s .home header { padding:20px 18px 22px; margin:0; gap:12px; box-shadow:none; }
+.s .logo { font-size:calc(52px*var(--k)); line-height:62px; font-weight:var(--w); white-space:nowrap; }
+.s .btn { font-size:calc(17px*var(--k)); font-weight:var(--w); line-height:28px; }
+.s .board { min-height:0; padding:20px 18px 24px; background-attachment:scroll; }
+.s .memo h3 { font-size:calc(22px*var(--k)); font-weight:var(--w); line-height:30px; }
+</style>
+</head>
+<body data-pal="sea" data-skin="drop">
+<div class="page"><h1>글꼴 샘플</h1><p>제목, 단추, 메모지 제목에 쓰는 글꼴이에요. 본문 글씨는 모두 지금과 같아요.</p><div id="out"></div></div>
+<script src="palettes.js?v=14"></script>
+<script>
+// [번호 이름, 느낌, 글꼴, 굵기, 크기 배율]. 글꼴마다 같은 크기라도 작거나 크게 보여 배율로 맞춤
+const G = [["둥글고 부드러운 글꼴", [
+  ["동글", "가늘고 동그란 끝, 가볍고 귀여움", "Dongle", 700, 1.55], ["베이글", "통통하고 폭신함", "Bagel Fat One", 400, 1], ["해바라기", "반듯하지만 끝이 부드러움", "Sunflower", 500, 1], ["싱글데이", "살짝 기울고 경쾌함", "Single Day", 400, 1.12]]],
+["손글씨 글꼴", [
+  ["개구", "연필로 또박또박 쓴 느낌", "Gaegu", 700, 1.15], ["감자꽃", "납작하고 포근한 손글씨", "Gamja Flower", 400, 1.12], ["하이멜로디", "얇고 다정한 펜글씨", "Hi Melody", 400, 1.18], ["푸어스토리", "아이가 쓴 듯 순한 글씨", "Poor Story", 400, 1.08], ["나눔펜", "빠르게 쓴 자연스러운 펜글씨", "Nanum Pen Script", 400, 1.35]]],
+["차분하고 감성적인 글꼴", [
+  ["연성", "붓으로 쓴 옛 간판 느낌", "Yeon Sung", 400, 1.08], ["고운바탕", "부드러운 책 글씨", "Gowun Batang", 700, .95], ["고운돋움", "본문과 같은 글꼴, 가장 담백함", "Gowun Dodum", 400, 1]]]];
+let n = 0;
+document.getElementById("out").innerHTML = G.map(([g, list]) => `<h2>${g}</h2><div class="list">${list.map(([name, d, f, w, k]) => `<section class="s" style="--title:'${f}','Gowun Dodum',sans-serif;--k:${k};--w:${w}">
+<div class="cap">${++n}. ${name} <span>· ${d}</span></div>
+<div class="home"><header><div class="logo">광장게시판</div><div class="row"><span class="btn">첫 화면 꾸미기</span><span class="btn main new">새 판 만들기</span></div></header></div>
+<div class="board t-plain"><div class="wall"><div class="colm"><article class="memo" style="--c:#ebe6d6"><h3>찬성해요</h3><p class="txt">급식을 고르면 덜 남겨요.</p></article></div><div class="colm"><article class="memo" style="--c:#d0a99f"><h3>제 생각은요</h3><p class="txt">일주일에 하루만요.</p></article></div></div></div></section>`).join("")}</div>`).join("");
+</script>
+</body>
+</html>

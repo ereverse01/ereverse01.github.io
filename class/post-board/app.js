@@ -130,7 +130,7 @@ function drawHome() {
     h("header", {}, logo(), h("div.row", {},
       boards.length > 0 && h("button.btn", { onclick: e => exportXlsx(e.target, shown, NAME + "_모음") }, shown.length === boards.length ? "모든 판 엑셀로 받기" : "고른 판 엑셀로 받기"),
       h("button.btn", { onclick: homeLook }, "첫 화면 꾸미기"),
-      h("button.btn.main", { onclick: () => boardForm() }, "새 판 만들기"))),
+      h("button.btn.main.new", { onclick: () => boardForm() }, "새 판 만들기"))),
     boards.length > 0 && h("div.row.filters", {}, h("div.seg", {}, seg("klass", "반별"), seg("act", "활동별")),
       pick("반", uniq("klass"), fKlass, v => fKlass = v), pick("활동", uniq("act"), fAct, v => fAct = v)),
     !shown.length && h("p.empty", {}, boards.length ? "여기에 맞는 판이 없어요." : "아직 판이 없어요. ‘새 판 만들기’를 눌러 시작하세요."),
