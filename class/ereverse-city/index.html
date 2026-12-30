@@ -195,6 +195,8 @@ body.village main{max-width:1280px;gap:10px;padding-bottom:12px}
 .sub-text{background:rgba(255,255,255,.06);border-radius:12px;padding:10px 14px;white-space:pre-wrap;overflow-wrap:anywhere}
 
 .modal{position:fixed;inset:0;background:rgba(11,15,34,.72);backdrop-filter:blur(4px);z-index:50;display:grid;place-items:center;padding:16px;overflow:auto}
+.pzpop{text-align:center;display:grid;gap:14px;justify-items:center;padding:26px 20px}
+.pzpop .big{font-size:64px;line-height:1.1}.pzpop h3{font-size:24px}.pzpop p{margin:0 0 10px}.pzpop .btn.primary{font-size:20px;padding:16px 26px}
 .modal .card{max-width:480px;width:100%;background:rgba(20,26,53,.96)}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:rgba(20,26,53,.94);color:var(--paper);border:1px solid rgba(255,255,255,.22);padding:10px 22px;border-radius:999px;z-index:70;max-width:90vw;font-family:var(--font-display);font-size:17px;box-shadow:0 6px 22px rgba(0,0,0,.4)}
 .banner{border-radius:12px;padding:12px 16px;background:rgba(246,201,69,.1);border-left:4px solid var(--star);color:var(--paper)}
@@ -844,6 +846,20 @@ const doorsHTML=()=>'<nav class="doors" aria-label="반 게시판">'+BOARDS.map(
 function passNick(on){try{const n=on!==false&&me()&&!S.teacher&&S.students[me()];if(n)localStorage.setItem('postboard.nick',n.nick);else localStorage.removeItem('postboard.nick');}catch(e){}}
 /* 광장 활동: 게시판에 글을 올리고 돌아와 [보상 받기]를 누르면 서버가 글을 찾아 제출로 친다 */
 const prizesOf=p=>S.boards.filter(b=>b.postId===p.id&&b.open), stepNames=l=>[...new Set(l.map(b=>C.stepOf(b.step||'wall').n))].join(', ');
+const plazaNow=p=>p.board==='plaza'&&!!me()&&!S.teacher&&(S.mySubs[p.id]?prizesOf(p).some(b=>S.picks.filter(x=>x.boardId===b.id&&x.no===me()).length<(b.per||1)):true);
+/* 반 문으로 나갔다 광장으로 돌아오면 [보상 받기] 버튼을 팝업으로 크게 띄운다. 확인은 학생이 직접 누른다 */
+let doorOut=false;
+function backFromBoard(){
+  if(!doorOut||S.modal||S.tab!=='place'||S.place!=='plaza'||!me()||S.teacher)return;
+  doorOut=false;const l=S.posts.filter(p=>p.board==='plaza'&&forMe(p)&&!S.mySubs[p.id]&&!newActs().includes(p));
+  if(l.length){S.modal={type:'plaza',ids:l.map(p=>p.id)};render(true);}
+}
+function plazaModal(ids){
+  const l=ids.map(id=>S.posts.find(p=>p.id===id)).filter(Boolean), left=l.some(p=>!S.mySubs[p.id]);
+  return '<div class="modal" data-act="modal-bg"><div class="card pzpop" role="dialog" aria-modal="true" aria-label="보상 받기"><div class="big" aria-hidden="true">🎁</div><h3>'+(left?'게시판에 글을 올렸나요?':'글을 확인했어요!')+'</h3>'+
+    l.map(p=>{const z=prizesOf(p), n=esc(stepNames(z)), done=S.mySubs[p.id];return '<div><p>「'+esc(p.title)+'」'+(z.length?' · 보상: <b>'+n+'</b>':'')+'</p>'+(done?(z.length?'<button class="btn primary" data-act="go-pick">'+n+' 고르러 가기</button>':'<span class="chip">확인 완료</span>'):'<button class="btn primary" data-act="plaza-check" data-id="'+esc(p.id)+'">글 올렸어요, 보상 받기</button>')+'</div>';}).join('')+
+    '<button class="btn sm" data-act="modal-close">'+(left?'아직 안 올렸어요':'닫기')+'</button></div></div>';
+}
 function plazaCard(p){
   const l=prizesOf(p), sub=S.mySubs[p.id];
   let h='<article class="card post"><div class="post-h"><h3>'+esc(p.title)+'</h3><span class="muted small">'+fmt(p.at)+'</span></div>'+(p.body?'<div class="body">'+linkify(p.body)+'</div>':'')+(l.length?'<p class="small">🎁 글을 올리면 고를 수 있어요: <b>'+esc(stepNames(l))+'</b></p>':'');
@@ -865,10 +881,10 @@ const mission=(icon,name,sub,btn,body)=>'<div class="mission"><span class="i" ar
 function placeView(){
   const id=S.place, pl=PL[id], nick=me()&&S.students[me()]?S.students[me()].nick:'', go=(to,t)=>'<button class="btn primary" data-act="enter" data-place="'+to+'">'+t+'</button>';
   const all=S.posts.filter(p=>placeOf(p)===id&&forMe(p)), fresh=id==='command'?[]:newActs().filter(p=>placeOf(p)===id).map(p=>p.id), posts=all.filter(p=>!fresh.includes(p.id));
-  const cards=()=>posts.map(p=>p.board==='plaza'?plazaCard(p):p.board==='homework'?hwCard(p,true):actCard(p)).join('');
+  const cards=l=>l.map(p=>p.board==='plaza'?plazaCard(p):p.board==='homework'?hwCard(p,true):actCard(p)).join('');
   let inner='', title=id==='plaza'?'광장 게시판':pl[1]+' 미션', lead=pl[2], tail='';
   if(id==='command'){
-    inner+=cards();
+    inner+=cards(posts);
     const acts=openActs();
     inner+=acts.map(p=>mission(PL[placeOf(p)][0],esc(titleOf(p)),PL[placeOf(p)][1]+(p.due?' · 마감 '+esc(p.due):''),go(placeOf(p),'출발하기'),p.body)).join('');
     if(!acts.some(p=>placeOf(p)==='school'))inner+=mission('🏫','지문 단어 확인하고 단어장 만들기','Voca School · 언제나 열려 있어요',go('school','출발하기'));
@@ -876,8 +892,9 @@ function placeView(){
   }else{
     if(id==='school')inner+=mission('🔤','지문 어휘 체크','모르는 단어로 단어장 시트를 만들면 보상 코드를 받아요. 코드를 집 짓기에 넣으면 집 디자인과 아이템을 고를 수 있어요.','<div class="row wide"><a class="btn primary" href="'+VOCA_URL+'">Voca School 수업 시작하기</a><button class="btn" data-act="tab" data-tab="house">보상 코드 입력하러 가기</button></div>');
     if(fresh.length)inner+=mission('📢','새 활동이 열렸어요','먼저 사령탑에서 안내를 받아 오세요!',go('command','사령탑 가기'));
-    inner+=cards();
-    if(id==='plaza'){inner=doorsHTML()+inner;lead='우리 반 문을 열고 들어가 게시판에 글을 올려요.';}
+    if(id==='plaza'){   // 지금 할 일(보상 받기·고르러 가기)은 내리지 않아도 보이게 문보다 위에 둔다
+      const now=posts.filter(plazaNow);inner+=now.map(plazaCard).join('')+doorsHTML()+cards(posts.filter(p=>!now.includes(p)));lead=now.length?'지금 할 일이 있어요!':'우리 반 문을 열고 들어가 게시판에 글을 올려요.';
+    }else inner+=cards(posts);
     if(!inner)lead='아직 열린 활동이 없어요.';
   }
   /* 건물마다 자기 발전 단계에 맞는 3D 방(command.js)이 열린다. 글은 .flat에 써 두고 3D가 켜지면 두루마리·스크린 위로 옮긴다 */
@@ -953,12 +970,14 @@ function openPlace(id){if(id==='command')takeBrief();S.tab='place';S.place=id;S.
 function enterPlace(id){
   const H=window.EreverseHub;
   if(!me()||S.teacher||S.hub!=='ready'||!H)return openPlace(id);
-  if(S.walk)return arrive(id);
-  if(S.tab!=='hub'){S.tab='hub';render(true);}
+  const from=S.tab==='place'&&S.place!==id&&PL[S.place]?S.place:'';   // 건물 안에서 [출발하기]를 누르면 밖으로 나와 그 건물 앞에서 날아간다
+  if(S.walk&&S.tab==='hub')return H.busy()||arrive(id);
+  if(S.tab!=='hub'){S.tab='hub';S.modal=null;render(true);}
   if(H.busy())return;
+  if(S.walk){const f=S.went[id];S.went[id]=true;window.scrollTo(0,0);if(!H.fly(id,f?3:5))arrive(id);return;}
   const slot=document.getElementById('hslot');if(slot)slot.scrollIntoView({block:'center'});
   const sec=S.went[id]?1.8:5;S.went[id]=true;
-  H.travel(myCls(),S.lots[me()]||0,id,sec,()=>arrive(id),lookOf(me()));
+  H.travel(myCls(),S.lots[me()]||0,id,sec,()=>arrive(id),lookOf(me()),from);
 }
 function syncHub(){
   const H=window.EreverseHub;
@@ -1235,6 +1254,7 @@ function landView(){
 
 function modalHTML(){
   const m=S.modal;
+  if(m.type==='plaza')return plazaModal(m.ids);
   if(m.type==='plot'){
     const s=S.students[m.no]; if(!s)return '';
     const l=landOf(m.no), tiles=(l&&tiles0(m.no))||{};
@@ -1608,7 +1628,7 @@ $app.addEventListener('input',e=>{
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&S.modal){S.modal=null;render(true);}});
 $app.addEventListener('click',e=>{
-  if(e.target.closest('.door'))passNick();
+  if(e.target.closest('.door')){passNick();doorOut=true;}
   const el=e.target.closest('[data-act]');if(!el)return;
   const a=el.dataset.act,d=el.dataset;
   if(a==='modal-bg'){if(e.target!==el)return;S.modal=null;render(true);return;}
@@ -1701,8 +1721,9 @@ async function init(){
   if(SIM){await simSeed();if(!S.cred){S.cred={role:'teacher',tpw:SIMPW};saveCred();}if(!cp&&!go)S.tab='hub';}
   setTimeout(()=>{if(!ready()){S.timeout=true;render();}},12000);
   await refresh(!had);
+  if(go==='plaza'){doorOut=true;backFromBoard();}
   setInterval(()=>{if(document.visibilityState==='visible'&&!S.busy&&!saving)refresh(false);},20000);
-  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refresh(false);});
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){refresh(false);backFromBoard();}});
 }
 init();
 })();

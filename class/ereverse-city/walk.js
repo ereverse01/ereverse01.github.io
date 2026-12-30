@@ -13,7 +13,7 @@ const CSS = `.wk{position:absolute;inset:0;touch-action:none;user-select:none;-w
 .wk-menu{position:absolute;right:12px;top:64px;background:rgba(20,24,44,.8);color:#ffd84d}
 .wk-menu[hidden]{display:none}
 .wk .wk-goal{position:absolute;left:12px;top:12px;max-width:calc(100% - 150px);display:flex;gap:8px;align-items:center;background:rgba(20,24,44,.8);color:#fff;border-radius:999px;padding:9px 16px 9px 11px;font-weight:700;font-size:14px;text-align:left}
-.wk-goal[hidden],.wk-in[hidden],.wk-tip[hidden]{display:none}
+.wk-goal[hidden],.wk-in[hidden],.wk-tip[hidden],.wk-joy[hidden]{display:none}
 .wk-goal i{font-style:normal;display:inline-block;color:#ffd84d;font-size:20px;line-height:1}
 .wk .wk-in{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);background:#ffd84d;color:#22284a;font-size:17px;padding:14px 24px;box-shadow:0 6px 20px rgba(0,0,0,.35);max-width:calc(100% - 150px)}
 .wk-tip{position:absolute;left:50%;top:118px;transform:translateX(-50%);width:max-content;max-width:calc(100% - 24px);background:rgba(20,24,44,.8);color:#fff;border-radius:14px;padding:9px 16px;font-size:14px;text-align:center;pointer-events:none}
@@ -86,9 +86,29 @@ function create(W) {
     yaw = Math.atan2(-ux, -uz); pitch = 0; to = null; armed = false; stopJoy(); for (const k in keys) keys[k] = false;
     opts.onEnter(s.id);
   }
+  /* 건물 앞까지 저절로 날아간다: 문 앞에서 떠올라 길 위를 날고 내려앉으면 들어간다. 화면을 누르면 바로 도착 */
+  let wing = null; const p3 = new THREE.Vector3();
+  function fly(id, sec, note) {
+    const s = spots.find(q => q.id === id); if (!on || !s) return false; if (wing) return true;
+    const road = [[x, z]].concat(route(s.x, s.z) || [[s.x, s.z]]).filter((q, i, l) => !i || Math.hypot(q[0] - l[i - 1][0], q[1] - l[i - 1][1]) > 0.05);
+    const far = q => Math.hypot(q[0] - s.x, q[1] - s.z), rim = s.r > 3 ? s.r + 0.5 : 0; let q = null; while (rim && road.length > 1 && far(road[road.length - 1]) < rim) q = road.pop(); if (q) { const o = road[road.length - 1], k = (far(o) - rim) / ((far(o) - far(q)) || 1); road.push([o[0] + (q[0] - o[0]) * k, o[1] + (q[1] - o[1]) * k]); }   // 사령탑은 문 자리가 탑 한가운데라 그 앞에서 멈춘다
+    if (reduce || road.length < 2) { land(s, road); return true; }
+    wing = { s: s, road: road, line: new THREE.CatmullRomCurve3(road.map(q => new THREE.Vector3(q[0], 0, q[1])), false, "centripetal"), t: 0, sec: sec };
+    to = null; near = null; inEl.hidden = goalEl.hidden = joyEl.hidden = true; beam.visible = false; stopJoy(); tip.textContent = note; tip.hidden = false; tipT = 0; return true;
+  }
+  function land(s, road) { wing = null; joyEl.hidden = false; tip.hidden = true; goalAt = 0; eyeAt = null; const q = road[road.length - 2] || road[0]; x = q[0]; z = q[1]; y = W.height(x, z) || 0; if (Math.hypot(x - s.x, z - s.z) < 0.05) z += 0.1; enter(s); }
+  function alight() { if (!wing) return; wing = null; joyEl.hidden = false; tip.hidden = true; pitch = 0; eyeAt = null; [x, z] = onRoad(x, z); }   // 도중에 그만두면 그 자리 길 위에 선다
+  function glide(ms) {
+    wing.t += ms / 1000 / wing.sec; const u = wing.t; if (u >= 1) return land(wing.s, wing.road);
+    const ease = v => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); }, v = ease((u - 0.14) / 0.82), up = Math.min(ease(u / 0.3), ease((1 - u) / 0.22));
+    wing.line.getPointAt(v, p3); x = p3.x; z = p3.z; const g = W.height(x, z); if (g !== null) y += (g - y) * Math.min(1, ms * 0.004);
+    wing.line.getPointAt(Math.min(1, v + 0.12), p3); if (Math.hypot(p3.x - x, p3.z - z) > 0.6) { let a = Math.atan2(-(p3.x - x), -(p3.z - z)) - yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); yaw += a * Math.min(1, ms * 0.004); }
+    pitch = -0.28 * up; cam.position.set(x, y + W.eye + 7 * up, z); cam.rotation.set(pitch, yaw, 0, "YXZ"); if (dome) dome.position.copy(cam.position);
+  }
   let pace = 1 / 60, eyeAt = null;
   function step(now) {
-    if (!on) return; const ms = Math.min(100, now - (last || now)), raw = Math.min(0.05, ms / 1000); last = now; pace += (raw - pace) * 0.2; const dt = raw ? pace : 0;   // 그림 간격이 들쭉날쭉해도 걸음은 고르게
+    if (!on) return; const gone = now - (last || now), ms = Math.min(100, gone), raw = Math.min(0.05, ms / 1000); last = now; pace += (raw - pace) * 0.2; const dt = raw ? pace : 0;   // 그림 간격이 들쭉날쭉해도 걸음은 고르게
+    if (wing) { if (W.scene.userData.era !== airEra) { keep[0] = W.scene.background; air(); } glide(Math.min(300, gone)); return movePeers(now, dt); }
     if (ms > 40) { if (++slow > 45) { slow = 0; const r = W.renderer.getPixelRatio(); if (r > 0.8) { W.renderer.setPixelRatio(Math.max(0.75, r * 0.75)); resize(); } } } else if (slow) slow -= 0.5;   // 느린 기기에서는 그림을 조금 거칠게
     let f = (keys.f ? 1 : 0) - (keys.b ? 1 : 0) - joy.z, side = Math.max(0, Math.abs(joy.x) - 0.3) / 0.7; const turn = (keys.tl ? 1 : 0) - (keys.tr ? 1 : 0) - Math.sign(joy.x) * side * side;   // 곧장 밀 때 손가락이 조금 흔들려도 고개는 돌지 않는다
     yaw += turn * dt * 1.8; if (f || turn) to = null;
@@ -153,8 +173,8 @@ function create(W) {
     }
   }
   ui.addEventListener("pointerdown", e => { if (e.target.closest("button,.wk-joy") || drag) return; drag = { id: e.pointerId, x: e.clientX, y: e.clientY, m: 0, t: performance.now() }; ui.setPointerCapture(e.pointerId); });
-  ui.addEventListener("pointermove", e => { if (!drag || drag.id !== e.pointerId) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY; drag.m += Math.abs(dx) + Math.abs(dy); if (drag.m > 8) to = null; yaw += dx * 0.0045; pitch = Math.max(-1, Math.min(1, pitch + dy * 0.0035)); });
-  const end = e => { if (!drag || drag.id !== e.pointerId) return; const q = drag; drag = null; if (e.type === "pointerup" && q.m < 8 && performance.now() - q.t < 600) tap(e.clientX, e.clientY); };
+  ui.addEventListener("pointermove", e => { if (!drag || drag.id !== e.pointerId) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY; drag.m += Math.abs(dx) + Math.abs(dy); if (wing) return; if (drag.m > 8) to = null; yaw += dx * 0.0045; pitch = Math.max(-1, Math.min(1, pitch + dy * 0.0035)); });
+  const end = e => { if (!drag || drag.id !== e.pointerId) return; const q = drag; drag = null; if (e.type === "pointerup" && q.m < 8 && performance.now() - q.t < 600) wing ? land(wing.s, wing.road) : tap(e.clientX, e.clientY); };
   ["pointerup", "pointercancel", "lostpointercapture"].forEach(n => ui.addEventListener(n, end));
   function stopJoy() { joyId = null; joy.x = joy.z = 0; knob.style.transform = ""; }
   const jm = e => { const r = joyEl.getBoundingClientRect(); let a = (e.clientX - r.left) / r.width * 2 - 1, b = (e.clientY - r.top) / r.height * 2 - 1; const l = Math.hypot(a, b); if (l > 1) { a /= l; b /= l; } joy.x = Math.abs(a) < 0.12 ? 0 : a; joy.z = Math.abs(b) < 0.12 ? 0 : b; knob.style.transform = "translate(calc(-50% + " + a * 34 + "px),calc(-50% + " + b * 34 + "px))"; };
@@ -170,9 +190,9 @@ function create(W) {
     airEra = W.scene.userData.era; const S = window.EreverseSky, h = S && S.haze(airEra), c = new THREE.Color(h || 0xbfe4f7); if (!h && keep[0] && keep[0].isColor) c.lerp(keep[0], 0.35);
     if (dome) W.scene.remove(dome); dome = (S && S.dome(airEra)) || null; if (dome) W.scene.add(dome); W.scene.background = c; W.scene.fog = new THREE.Fog(c, W.see * (h ? 0.8 : 1.2), W.see * 5);
   }
-  function refresh() { const was = to && dest; spots = W.spots(); solids = W.solids(); pave(); if (placed) [x, z] = onRoad(x, z); near = null; inEl.hidden = true; goalAt = 0; const p = was && spots.find(q => q.id === was); if (p) toSpot(p); }
+  function refresh() { const was = to && dest; spots = W.spots(); solids = W.solids(); pave(); if (placed && !wing) [x, z] = onRoad(x, z); near = null; inEl.hidden = true; goalAt = 0; const p = was && spots.find(q => q.id === was); if (p) toSpot(p); }
   return {
-    camera: cam, step, resize, refresh, setPeers, walkTo(p) { walkTo(p[0], p[1]); }, goTo(id) { const p = spots.find(q => q.id === id); if (p) toSpot(p); return !!p; }, onRoad, get walking() { return !!to; },
+    camera: cam, step, fly, alight, get flying() { return !!wing; }, resize, refresh, setPeers, walkTo(p) { walkTo(p[0], p[1]); }, goTo(id) { const p = spots.find(q => q.id === id); if (p) toSpot(p); return !!p; }, onRoad, get walking() { return !!to; },
     get on() { return on; }, get placed() { return placed; }, pos: () => ({ x, z, yaw }),
     /* 어디에 서서 어디를 볼지 */
     put(p, look) { pave(); [x, z] = onRoad(p[0], p[1]); y = W.height(x, z) || 0; if (look) yaw = Math.atan2(-(look[0] - x), -(look[1] - z)); pitch = 0; to = null; armed = false; placed = true; eyeAt = null; },
@@ -181,7 +201,7 @@ function create(W) {
       air();
       tip.textContent = o.note || (coarse ? "왼쪽 동그라미를 위로 밀면 길을 따라 걸어요. 바닥이나 건물을 누르면 그리로 걸어가요." : "↑(W) 키를 누르면 길을 따라 걸어요. ←→로 방향을 바꾸고, 바닥이나 건물을 누르면 그리로 걸어가요."); tip.hidden = told > 1; told++; tipT = performance.now() + 7000; crowd.visible = true; resize();
     },
-    stop() { if (!on) return; on = false; live.delete(ui); ui.hidden = true; beam.visible = crowd.visible = false; setPeers([]); stopJoy(); drag = to = null; for (const k in keys) keys[k] = false; if (dome) W.scene.remove(dome); dome = null; W.scene.background = keep[0]; W.scene.fog = keep[1]; W.renderer.setPixelRatio(keep[2]); if (W.labels) W.labels().forEach(o => { o.visible = !o.userData.near; if (o.userData.flat) o.material.depthTest = o.userData.flat = false; }); }
+    stop() { if (!on) return; on = false; alight(); live.delete(ui); ui.hidden = true; beam.visible = crowd.visible = false; setPeers([]); stopJoy(); drag = to = null; for (const k in keys) keys[k] = false; if (dome) W.scene.remove(dome); dome = null; W.scene.background = keep[0]; W.scene.fog = keep[1]; W.renderer.setPixelRatio(keep[2]); if (W.labels) W.labels().forEach(o => { o.visible = !o.userData.near; if (o.userData.flat) o.material.depthTest = o.userData.flat = false; }); }
   };
 }
 return { create };

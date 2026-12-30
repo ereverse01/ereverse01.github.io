@@ -377,9 +377,15 @@ function walker() {
   }));
 }
 /* ---------- 우주선 이동 ---------- */
-function route(cls, lot, place) {
+function route(cls, lot, place, from) {
   let pts = [];
   const ring = main.ring, n = ring.length, along = (i, j) => { const out = [], step = (j - i + n) % n <= n / 2 ? 1 : -1; for (let k = i; k !== j; k = (k + step + n) % n) out.push(ring[k]); out.push(ring[j]); return out; };
+  if (from && from !== place) {                              // 건물에서 건물로: 나온 문 앞에서 탄다
+    const door = [SPOT.command[0], SPOT.command[1] + 7], at = from === "command" ? ring.reduce((b, q, i) => Math.hypot(q[0] - door[0], q[1] - door[1]) < Math.hypot(ring[b][0] - door[0], ring[b][1] - door[1]) ? i : b, 0) : main.paths[from].at;
+    pts = from === "command" ? [door] : main.paths[from].pts.slice().reverse();
+    if (place !== "command") return pts.concat(along(at, main.paths[place].at), main.paths[place].pts);
+    return pts.concat([ring[at], door]);
+  }
   const home = cls && classesShown.includes(cls), spoke = main.spokes[home ? (cls - 1) % 6 : 0];
   if (home) pts = L().routeToGate(cls, lot).map(p => toWorld(cls, p)).concat(bridge(cls), spoke.pts.slice().reverse());
   if (place === "command") pts = pts.concat([ring[spoke.at], [SPOT.command[0], SPOT.command[1] + 7]]);
@@ -392,11 +398,11 @@ function ground(x, z) {
   for (const c of classesShown) { const o = center(c); if (Math.hypot(x - o[0], z - o[1]) < 36 * S) return 1.4; }
   return 2;
 }
-function travel(cls, lot, place, seconds, done, look) {
+function travel(cls, lot, place, seconds, done, look, from) {
   if (!built || reduce) return done();
   if (trip) return;
   dress(look);
-  const pts = route(cls, lot, place), len = [0]; for (let i = 1; i < pts.length; i++) len.push(len[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  const pts = route(cls, lot, place, from), len = [0]; for (let i = 1; i < pts.length; i++) len.push(len[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
   const keep = [cx, cz, zoom]; ship.visible = true; ship.userData.y = 0;
   const finish = () => { if (!trip) return; trip = null; ship.visible = false; cx = keep[0]; cz = keep[1]; zoom = keep[2]; place_(); done(); };
   trip = { t0: performance.now(), dur: seconds * 1000, pts: pts, len: len, finish: finish };
@@ -472,8 +478,10 @@ return {
     el.appendChild(renderer.domElement); title = document.createElement("div"); title.className = "htitle"; title.innerHTML = "<small>Welcome to</small><b>e</b>Reverse"; el.appendChild(title); build(); built = true; wire(); new ResizeObserver(resize).observe(el); return true;
   },
   start() { if (!built || running) return; running = true; resize(); raf = requestAnimationFrame(frame); },
-  stop() { running = false; cancelAnimationFrame(raf); if (trip) trip.finish(); },
-  busy: () => !!trip,
+  stop() { running = false; cancelAnimationFrame(raf); if (trip) trip.finish(); if (W) W.alight(); },
+  busy: () => !!trip || !!(W && W.flying),
+  /* 걷는 중에 건물 앞까지 날아가 들어간다 (walk.js) */
+  fly: (id, sec) => !!(W && W.on && W.fly(id, sec, PLACES[id].i + " " + PLACES[id].n + "(으)로 날아가요! 화면을 누르면 바로 도착해요.")),
   _screen(id) { const p = bPos(id), v = new THREE.Vector3(p[0], main.land.height(p[0], p[1]) + (id === "command" ? 5 : 2), p[1]).project(camera), r = renderer.domElement.getBoundingClientRect(); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height }; }
 };
 })();
