@@ -5,7 +5,7 @@
 window.EreverseCommand = (() => {
 "use strict";
 let kit=null;
-const NAMES=["돌탑 관측실","증기 기관실","도시 상황실","첨단 관제실","구름 위 전망실","홀로그램 사령실","은하 사령부"];
+const NAMES=["돌탑 관측실","증기 기관실","도시 상황실","홀로그램 사령실","첨단 관제실","은하 사령부","구름 위 전망실"];
 function make(){
 const T=window.THREE,still=matchMedia('(prefers-reduced-motion:reduce)').matches;
 /* ---------- 무늬 만들기 ---------- */
@@ -199,7 +199,7 @@ function galaxy(s){const[W,H]=dim(),cy=2,tick=[];s.background=new T.Color(0x0203
   const sc=holo(W,H,{bar:0xe9e0ff,glow:0x9f8cff,a:'rgba(42,32,88,.92)',b:'rgba(18,16,48,.88)',line:'rgba(214,190,255,.6)'},gold);sc.g.position.set(0,cy,0);s.add(sc.g);
   s.add(new T.HemisphereLight(0xa9a0ff,0x07050c,.35));const su=new T.DirectionalLight(0xfff0dc,1.7);su.position.set(-9,6,-2);s.add(su);lamp(s,0xa08cff,1.4,0,.9,1.2);lamp(s,0xffb060,1.2,3,1.6,.4,5);lamp(s,0x9f8cff,.9,-3,1.6,.4,5);dust(s,120,0xd8ccff,.025,tick);return{W:W+.1,H:H+.42,cy,fill:.86,scroll:sc,tick:t=>tick.forEach(f=>f(t))};}
 /* ---------- 화면에 붙이기 ---------- */
-boot();const ROOMS=[tower,steam,modern,smart,cloud,neon,galaxy],cache={};let raf=0,live=null;
+boot();const ROOMS=[tower,steam,modern,neon,smart,galaxy,cloud],cache={};let raf=0,live=null;
 function room(lv){const key=lv+(tall?'t':'w');if(cache[key])return cache[key];const s=new T.Scene(),cam=new T.PerspectiveCamera(36,1,.1,80),b=ROOMS[lv-1](s);return cache[key]={s,cam,b};}
 function size(r,w,h){R3.setSize(w,h,false);const c=r.cam,b=r.b,tn=Math.tan(18*Math.PI/180);c.aspect=w/h;r.d=Math.max(b.H/b.fill/2/tn,(b.W+(tall?.2:.62))/(tall?.98:.95)/2/tn/c.aspect);c.updateProjectionMatrix();}
 function look(r,x,y){r.cam.position.set(x*.5,r.b.cy+.05+y*.18,r.d);r.cam.lookAt(0,r.b.cy-.04,0);r.cam.updateMatrixWorld();}

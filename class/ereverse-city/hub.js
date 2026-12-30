@@ -13,8 +13,13 @@ const ISL = 76, MR = 36, S = 0.52;                      // 섬까지 거리, 본
 const ang = i => -Math.PI / 2 + i * Math.PI / 3 + [0.05, -0.1, 0.08, -0.04, 0.1, -0.07][((i % 6) + 6) % 6];
 const polar = (r, a) => [Math.cos(a) * r, Math.sin(a) * r];
 /* 본도 건물 자리: 반듯하지 않게 */
-const SPOT = { command: [0, -1], school: [17, -13], library: [20, 9], plaza: [-2, 16], gym: [-20, 7], post: [-16, -15] };
+/* 활동 건물은 반 섬으로 가는 길 사이사이에 사령탑에서 같은 거리로 둔다 */
+const SPOT = { command: [0, -1], school: [10.5, -19.8], library: [10.6, 18.3], plaza: [-11.6, 18], gym: [-22, -0.8], post: [-11.2, -19.2] };
+const POND = [20.5, -27.5], FARM = [24.5, -2.5], WELL = [-24, 19], GATE = 5.3;
+/* 건물에서 사령탑 쪽으로 d 만큼 떨어진 곳 */
+const toward = (id, d) => { const p = SPOT[id], c = SPOT.command, l = Math.hypot(c[0] - p[0], c[1] - p[1]); return [p[0] + (c[0] - p[0]) / l * d, p[1] + (c[1] - p[1]) / l * d]; };
 const bPos = id => SPOT[id];
+let clear = () => true;
 let main = null;                                          // 본도 지형과 길
 
 let host, renderer, scene, camera, built = false, running = false, raf = 0, islands, marks, towerG, ship, rider, hits = [], movers = [], spin = [], townSpin = [], cityMove = [], era = 0, look = null, opts = {}, sig = "";
@@ -178,21 +183,26 @@ function buildCity(lv) {
   if (era === 3) for (let i = 0; i < 4; i++) { const m = EreverseCivic.drone(mainG, 0x46b07c); m.scale.setScalar(1.6); cityMove.push(t => { const a = t * 0.2 + i * 1.57; m.position.set(Math.cos(a) * 24, 13 + Math.sin(t + i), Math.sin(a) * 22); }); }
 }
 function buildMain() {
-  const k = K(), r = k.rng(4242), pond = [-9, 27], farm = [27, -4], well = [9, 17], others = Object.keys(SPOT).filter(id => id !== "command");
-  const land = k.island({ seed: 17, R: MR, hill: 7, pads: [{ x: 0, z: -1, r: 11 }, { x: pond[0], z: pond[1], r: 4 }, { x: farm[0], z: farm[1], r: 4.5 }].concat(others.map(id => ({ x: SPOT[id][0], z: SPOT[id][1], r: 7.5 }))) });
+  const k = K(), r = k.rng(4242), pond = POND, farm = FARM, well = WELL, others = Object.keys(SPOT).filter(id => id !== "command");
+  const land = k.island({ seed: 17, R: MR, hill: 7, level: 0.6,   /* 사령탑·건물 입구·길의 높이를 모두 같게 */ pads: [{ x: 0, z: -1, r: 11 }, { x: pond[0], z: pond[1], r: 4 }, { x: farm[0], z: farm[1], r: 4.5 }].concat(others.map(id => ({ x: SPOT[id][0], z: SPOT[id][1], r: 7.5 }))) });
   const H = land.height;
-  mainG = new THREE.Group(); scene.add(mainG); mainG.add(k.terrain(land, coarse ? 110 : 150, era));
+  mainG = new THREE.Group(); scene.add(mainG);
   /* 광장 둘레를 도는 일그러진 길 */
   const ringPts = []; for (let i = 0; i < 12; i++) ringPts.push(polar(11.5 + [0.5, -1, 1.2, 0, -0.8, 1.5, -0.5, 0.8, -1.2, 1, 0, -0.6][i], i / 12 * 6.283));
-  const ring = k.curve(ringPts, true); k.road(mainG, ring.concat([ring[0]]), 2.4, H, era);
+  const ring = k.curve(ringPts, true);
   const nearRing = p => ring.reduce((b, q, i) => Math.hypot(q[0] - p[0], q[1] - p[1]) < Math.hypot(ring[b][0] - p[0], ring[b][1] - p[1]) ? i : b, 0);
   const paths = {}, spokes = {};
   others.forEach(id => {
-    const p = SPOT[id], door = [p[0] * 0.86, p[1] * 0.86 + 3.4 * (p[1] < 6 ? 1 : 0.2)], at = nearRing(door), from = ring[at];
-    paths[id] = { at: at, pts: k.curve([from, [(from[0] + door[0]) / 2 + (r() - 0.5) * 5, (from[1] + door[1]) / 2 + (r() - 0.5) * 5], door], false) };
-    k.road(mainG, paths[id].pts, 1.8, H, era);
+    const p = SPOT[id], door = toward(id, GATE + 0.5), at = nearRing(door), from = ring[at];
+    paths[id] = { at: at, pts: k.curve([from, [(from[0] + door[0]) / 2 + (r() - 0.5) * 0.8, (from[1] + door[1]) / 2 + (r() - 0.5) * 0.8], door], false) };
   });
-  for (let i = 0; i < 6; i++) { const a = ang(i), at = nearRing(polar(11.5, a)); spokes[i] = { at: at, pts: k.curve([ring[at], polar(19, a + (r() - 0.5) * 0.3), polar(land.radius(a) * 0.9, a)], false) }; k.road(mainG, spokes[i].pts, 2, H, era); }
+  for (let i = 0; i < 6; i++) { const a = ang(i), at = nearRing(polar(11.5, a)); spokes[i] = { at: at, pts: k.curve([ring[at], polar(19, a + (r() - 0.5) * 0.3), polar(land.radius(a) * 0.9, a)], false) }; }
+  land.level([ring.concat([ring[0]])].concat(Object.values(paths).map(p => p.pts), Object.values(spokes).map(p => p.pts)));   // 길을 다진 다음에 땅과 길을 만든다
+  mainG.add(k.terrain(land, coarse ? 110 : 150, era)); k.road(mainG, ring.concat([ring[0]]), 2.4, H, era);
+  Object.values(paths).forEach(p => k.road(mainG, p.pts, 1.8, H, era)); Object.values(spokes).forEach(p => k.road(mainG, p.pts, 2, H, era));
+  /* 시작 자리·건물 입구·섬으로 가는 갈림길은 나무가 가리지 않게 비워 둔다 */
+  const open = [[0, 9.8, 6.5]].concat(others.map(id => toward(id, GATE + 2).concat(4.5)), ...Object.values(spokes).map(s => [0.05, 0.16, 0.35, 0.55].map(u => s.pts[Math.round((s.pts.length - 1) * u)].concat(3.6))));
+  clear = (x, z) => !open.some(p => Math.hypot(p[0] - x, p[1] - z) < p[2]);
   if (era === 1) {
     /* 광장: 돌바닥과 깃발, 가로등 */
     const stones = [0xd9d2c3, 0xcfc6b6, 0xe6e0d3, 0xc9a99a];
@@ -216,7 +226,7 @@ function buildMain() {
   }
   /* 나무, 풀꽃 */
   const trees = [], roadPts = ring.concat(...Object.values(paths).map(p => p.pts), ...Object.values(spokes).map(p => p.pts));
-  const free = (x, z) => Math.hypot(x, z + 1) > 10.5 && !Object.keys(SPOT).some(id => Math.hypot(SPOT[id][0] - x, SPOT[id][1] - z) < 9) && Math.hypot(x - pond[0], z - pond[1]) > 5 && Math.hypot(x - farm[0], z - farm[1]) > 6 && Math.hypot(x - well[0], z - well[1]) > 2.5 && !roadPts.some(p => Math.hypot(p[0] - x, p[1] - z) < 2.1);
+  const free = (x, z) => clear(x, z) && Math.hypot(x, z + 1) > 10.5 && !Object.keys(SPOT).some(id => Math.hypot(SPOT[id][0] - x, SPOT[id][1] - z) < 9) && Math.hypot(x - pond[0], z - pond[1]) > 5 && Math.hypot(x - farm[0], z - farm[1]) > 6 && Math.hypot(x - well[0], z - well[1]) > 2.5 && !roadPts.some(p => Math.hypot(p[0] - x, p[1] - z) < 2.1);
   for (let i = 0, made = 0; i < 2500 && made < [0, 150, 110, 90, 90, 120, 100, 95][era]; i++) { const x = (r() - 0.5) * MR * 2.2, z = (r() - 0.5) * MR * 2.2, y = H(x, z); if (y < 0.3 || !free(x, z)) continue; made++; trees.push([x, z]); const s = 1.1 + r() * 0.8; k.tree(mainG, x, y - 0.1, z, s, k.treeKind(era, r(), r())); }
   k.scatter(mainG, land, coarse ? 700 : 1400, 8, free, era);
   const floats = mainG.userData.floats || []; floats.forEach(f => mainG.remove(f)); k.bake(mainG);      // 떠 있는 것은 따로 합쳐 움직인다
@@ -243,7 +253,7 @@ function cityScape(k, H, pond, farm, well, ring, ways) {
   /* 길가 가로등과 가로수: 길을 따라 고르게 */
   const near = (x, z) => Object.keys(SPOT).some(id => id !== "command" && Math.hypot(SPOT[id][0] - x, SPOT[id][1] - z) < 8), all = ways.map(w => w.pts);
   const line2 = (pts, step, off, fn) => { for (let i = 2; i < pts.length - 1; i += step) { const a = pts[i], b = pts[i - 1], l = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1; [1, -1].forEach(s => { const x = a[0] - (a[1] - b[1]) / l * off * s, z = a[1] + (a[0] - b[0]) / l * off * s, y = H(x, z); if (y > 0.3 && !near(x, z) && Math.hypot(x, z + 1) > 10 && !all.concat([ring]).some(q => q.some(e => Math.hypot(e[0] - x, e[1] - z) < 1.5))) fn(x, y, z, (i + (s > 0 ? 1 : 0)) % 2); }); } };
-  all.concat([ring]).forEach(p => line2(p, 3, 2, (x, y, z, odd) => odd ? k.lamp(mainG, x, y, z, era) : k.tree(mainG, x, y, z, 0.95, k.treeKind(era, 0, 0.5))));
+  all.concat([ring]).forEach(p => line2(p, 3, 2, (x, y, z, odd) => odd ? k.lamp(mainG, x, y, z, era) : clear(x, z) && k.tree(mainG, x, y, z, 0.95, k.treeKind(era, 0, 0.5))));
   const py = H(pond[0], pond[1]), fy = H(farm[0], farm[1]), wy = H(well[0], well[1]);
   if (more) { mainG.userData.floats = []; more.park(k, m, { g: mainG, pond: pond, farm: farm, well: well, py: py, fy: fy, wy: wy, move: cityMove, floats: mainG.userData.floats }); }
   else if (era === 2) {
@@ -270,6 +280,27 @@ function bridge(cls) {
   const a = ang(cls - 1), i = (cls - 1) % 6, start = toWorld(cls, L().layout(cls).gate), spoke = main.spokes[i].pts, end = spoke[spoke.length - 1], bend = i % 2 ? 4 : -4;
   return L().curve([start, [(start[0] + end[0]) / 2 - Math.sin(a) * bend, (start[1] + end[1]) / 2 + Math.cos(a) * bend], end], false, 1.6);
 }
+/* 건물 입구: 늘 사령탑 쪽(+z)을 보는 빛나는 문. 어느 시대, 어느 건물이든 여기로 들어간다 */
+function gate(g, era, z, s) {
+  const k = K(), c = [0, [0x8a5a32, 0xffc65a], [0xe6eaef, 0x5fc8ff], [0xffffff, 0x3fe0f0], [0x2b2464, 0xff6ad8], [0x3a4350, 0xffa53c], [0xfdfbf6, 0xffcf5a], [0x2d1f5e, 0xb98aff]][era], q = new THREE.Group(); q.position.z = z; q.scale.setScalar(s); g.add(q);
+  const m = (geo, col, x, y, o) => k.mesh(q, geo, k.mat(col, o), x, y, 0);
+  [-1.25, 1.25].forEach(x => { m(k.box(0.42, 3.4, 0.5), c[0], x, 1.7); m(k.box(0.1, 3, 0.54), c[1], x, 1.7, k.glow(c[1], 0.7)); }); m(k.box(3.3, 0.5, 0.6), c[0], 0, 3.6); m(k.box(2.9, 0.12, 0.64), c[1], 0, 3.6, k.glow(c[1], 0.7));
+  m(k.box(2.1, 3.2, 0.06), c[1], 0, 1.75, { emissive: c[1], emissiveIntensity: 0.5, transparent: true, opacity: 0.42, depthWrite: false }).castShadow = false;
+}
+/* 반 섬으로 가는 길의 푯말과 떠 있는 투명 간판. 걸을 때만 보인다 */
+function signs(cls, line, deck, bg) {
+  const k = K(), H = main.land.height, pts = main.spokes[(cls - 1) % 6].pts, wood = era === 1 || era === 5;
+  const float = (p, y, text, w) => { const sp = label(text, y, w); sp.material.opacity = 0.82; sp.position.x = p[0]; sp.position.z = p[1]; sp.userData.near = 42; sp.visible = false; islands.add(sp); };
+  [0.16, 0.55, 0.92].forEach((u, j) => {
+    const i = Math.max(1, Math.round((pts.length - 1) * u)), a = pts[i - 1], b = pts[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, dx = (b[0] - a[0]) / l, dz = (b[1] - a[1]) / l, x = b[0] - dz * 1.75, z = b[1] + dx * 1.75, y = H(x, z);
+    k.mesh(bg, k.cyl(0.08, 0.1, 2.1, 8), k.mat(wood ? 0x6b4428 : 0xdfe6f0), x, y + 1.05, z);
+    /* 섬 쪽을 가리키는 화살 모양 판 */
+    const s = new THREE.Shape(); [[-0.8, -0.26], [0.55, -0.26], [0.95, 0], [0.55, 0.26], [-0.8, 0.26]].forEach((q, n) => n ? s.lineTo(q[0], q[1]) : s.moveTo(q[0], q[1]));
+    k.mesh(bg, new THREE.ExtrudeGeometry(s, { depth: 0.12, bevelEnabled: false }).translate(0, 0, -0.06), k.mat(wood ? 0xf0d59a : 0x7fe6f6, wood ? undefined : k.glow(0x2ab4d0, 0.5)), x, y + 1.75, z, -Math.atan2(dz, dx));
+    float([x, z], y + 2.55, "🏝 " + cls + "반 마을" + (j < 2 ? " →" : ""), 2.7);
+  });
+  [0.75, 0.45, 0.18].forEach(u => { const p = line[Math.round((line.length - 1) * u)]; float(p, deck(p[0], p[1]) + 3.7, "🏝 " + cls + "반 마을 가는 길", 3.8); });
+}
 /* 반 섬: 우리 섬과 같은 지형·길을 줄여서 그린다 */
 function buildIslands() {
   const k = K(), spans = []; spanList = [];
@@ -286,6 +317,7 @@ function buildIslands() {
     const bg = new THREE.Group(); islands.add(bg); spans.push(bg);
     const line = bridge(cls), n = line.length - 1, deck = (x, z) => { let b = 0, bd = 1e9; line.forEach((q, i) => { const d = (q[0] - x) ** 2 + (q[1] - z) ** 2; if (d < bd) { bd = d; b = i; } }); return Math.max(0.3 + Math.sin(b / n * Math.PI) * 1.7, main.land.height(x, z)); };
     spanList.push({ cls: cls, line: line, deck: deck });
+    signs(cls, line, deck, bg);
     /* 다리: 나무다리 → 콘크리트 아치교 → 하얀 사장교 → 빛의 고리 다리 */
     const at = (i, s) => { const q = line[i], o = line[Math.min(n, i + 1)], p = line[Math.max(0, i - 1)], a = Math.atan2(o[1] - p[1], o[0] - p[0]); return [q[0] - Math.sin(a) * s, q[1] + Math.cos(a) * s, a]; }, put = (geo, c, x, y, z, o) => k.mesh(bg, geo, k.mat(c, o), x, y, z), C = EreverseCivic;
     if (era === 1) {
@@ -314,18 +346,18 @@ function setData(d) {
   const ik = JSON.stringify([era, classesShown, lotsData]); if (ik !== islandKey) { islandKey = ik; buildIslands(); }   // 달라졌을 때만 섬을 다시 만든다
   if (townKey !== JSON.stringify(lv)) {
     townKey = JSON.stringify(lv); EreverseModels.dispose(townG); townG.clear(); townSpin = [];
-    Object.keys(SPOT).filter(id => id !== "command").forEach(id => { const n = lv[id] || 1, p = bPos(id), g = evolved(id, n); g.position.set(p[0], main.land.height(p[0], p[1]), p[1]); g.rotation.y = -p[0] * 0.014; g.scale.setScalar(1.25); if (n > 1) g.rotation.y += Math.PI / 5; g.userData.place = id; g.add(label(PLACES[id].i + " " + PLACES[id].n + " Lv." + n, [0, 9.8, 11.6, 9.8, 11.6, 13.8, 12.4, 12.6][n], 11)); townSpin.push(...g.userData.anim); townG.add(g); });
+    Object.keys(SPOT).filter(id => id !== "command").forEach(id => { const n = lv[id] || 1, p = bPos(id), g = evolved(id, n); g.position.set(p[0], main.land.height(p[0], p[1]), p[1]); g.scale.setScalar(1.25); g.rotation.y = Math.atan2(SPOT.command[0] - p[0], SPOT.command[1] - p[1]); gate(g, L().style(n), GATE / 1.25, 0.8); g.userData.place = id; g.add(label(PLACES[id].i + " " + PLACES[id].n + " Lv." + n, [0, 9.8, 11.6, 9.8, 11.6, 13.8, 12.4, 12.6][n], 11)); townSpin.push(...g.userData.anim); townG.add(g); });
   }
   hits = hits.filter(h => !h.userData.place); townG.children.forEach(g => hits.push(g));
   const tl = lv.command || 1;
-  if (towerKey !== d.tower + "-" + tl) { towerKey = d.tower + "-" + tl; if (towerG) scene.remove(towerG); towerG = commandTower(d.tower, tl); towerG.position.set(SPOT.command[0], main.land.height(SPOT.command[0], SPOT.command[1]), SPOT.command[1]); towerG.userData.place = "command"; towerG.add(label("🗼 사령탑 Lv." + tl, 20, 12)); scene.add(towerG); spin = towerG.userData.anim; }
+  if (towerKey !== d.tower + "-" + tl) { towerKey = d.tower + "-" + tl; if (towerG) scene.remove(towerG); towerG = commandTower(d.tower, tl); towerG.position.set(SPOT.command[0], main.land.height(SPOT.command[0], SPOT.command[1]), SPOT.command[1]); gate(towerG, L().style(tl), 6.1, 1); towerG.userData.place = "command"; towerG.add(label("🗼 사령탑 Lv." + tl, 20, 12)); scene.add(towerG); spin = towerG.userData.anim; }
   hits.push(towerG);
   EreverseModels.dispose(marks); marks.clear();
   Object.keys(d.marks || {}).forEach(id => { if (!PLACES[id]) return; const p = bPos(id), sp = label("❗ 새 활동 " + d.marks[id], id === "command" ? 22.5 : [0, 13, 15, 13, 16, 18, 17, 17][lv[id] || 1], 7); sp.position.x = p[0]; sp.position.z = p[1]; sp.position.y += main.land.height(p[0], p[1]) + 2; marks.add(sp); });
 }
 /* ---------- 걸어서 구경하기 (조종은 walk.js) ---------- */
 /* 건물 길의 끝이 문이다. 옆으로 지나가는 길에서 저절로 들어가지 않게 문 앞에서만 들어간다 */
-const doorOf = id => id === "command" ? [0, -1, 6.9, 13] : main.paths[id].pts.slice(-1)[0].concat([1.7, 5]);
+const doorOf = id => id === "command" ? [0, -1, 6.9, 13] : main.paths[id].pts.slice(-1)[0].concat([1.3, 6]);
 /* 건물마다 부딪히는 크기. 섬으로 가는 길이 바짝 지나가면 줄인다 */
 function bulk(id) { const p = SPOT[id]; return Math.max(1.5, Math.min(3.6, Math.min(...main.ring.concat(...Object.values(main.spokes).map(s => s.pts), ...Object.keys(main.paths).filter(o => o !== id).map(o => main.paths[o].pts)).map(q => Math.hypot(q[0] - p[0], q[1] - p[1]))) - 0.4)); }
 function toBridge(cls) { const s = spanList.find(b => b.cls === cls); if (s) W.put(s.line[Math.min(4, s.line.length - 2)], [0, 0]); else W.put([0, 13], SPOT.command); }
@@ -337,7 +369,7 @@ function walker() {
       for (const b of spanList) if (b.line.some(q => Math.hypot(q[0] - x, q[1] - z) < 1.6)) return Math.max(h, b.deck(x, z) + 0.12);
       return h;
     },
-    solids: () => Object.keys(SPOT).filter(id => id !== "plaza").map(id => ({ x: SPOT[id][0], z: SPOT[id][1], r: id === "command" ? 5.8 : bulk(id), h: id === "command" ? 18 : 8 })).concat([{ x: -9, z: 27, r: 3.7, h: 0.5 }, { x: 9, z: 17, r: 1.4, h: 3 }], main.trees.map(p => ({ x: p[0], z: p[1], r: 0.5, h: 2 }))),
+    solids: () => Object.keys(SPOT).filter(id => id !== "plaza").map(id => ({ x: SPOT[id][0], z: SPOT[id][1], r: id === "command" ? 5.8 : bulk(id), h: id === "command" ? 18 : 8 })).concat([{ x: POND[0], z: POND[1], r: 3.7, h: 0.5 }, { x: WELL[0], z: WELL[1], r: 1.4, h: 3 }], main.trees.map(p => ({ x: p[0], z: p[1], r: 0.5, h: 2 }))),
     paths: () => ({ lines: [{ pts: main.ring.concat([main.ring[0]]), w: 1.3 }].concat(Object.values(main.paths).map(p => ({ pts: p.pts, w: 1 })), Object.values(main.spokes).map(p => ({ pts: p.pts, w: 1.05 })), spanList.map(b => ({ pts: b.line, w: 1 }))), rooms: [{ x: 0, z: -1, r: 9.6 }] }),
     labels: () => { const out = []; [townG, islands, marks, towerG].forEach(g => g.traverse(o => { if (o.isSprite) out.push(o); })); return out; },
     spots: () => Object.keys(SPOT).map(id => { const d = doorOf(id); return { id: id, x: d[0], z: d[1], r: d[2], near: d[3], auto: true, label: PLACES[id].i + " " + PLACES[id].n + " 들어가기" }; })
@@ -419,7 +451,7 @@ function towerPreviews(lv) {
   lv = lv || 1; if (previews && previews.lv === lv) return previews;
   const r = make({ preserveDrawingBuffer: true }); r.setSize(300, 380);
   previews = [1, 2, 3, 4].map(no => {
-    const sc = new THREE.Scene(); sc.background = new THREE.Color([0, 0x8fd0ee, 0xa9ccd4, 0x8fd0ee, 0x8fe0ea, 0xa8dcf8, 0x3a5cb0, 0x33247a][lv]); sc.add(new THREE.HemisphereLight(0xffffff, 0x8aa86a, 0.8));
+    const sc = new THREE.Scene(); sc.background = new THREE.Color([0, 0x8fd0ee, 0xc98a72, 0x5a78b8, 0x3a2c8c, 0x8fe0ea, 0x33247a, 0xe6b8c8][lv]); sc.add(new THREE.HemisphereLight(0xffffff, 0x8aa86a, 0.8));
     const sun = new THREE.DirectionalLight(0xfff1d6, 0.8); sun.position.set(-20, 40, 25); sc.add(sun);
     const t = commandTower(no, lv); t.userData.anim.forEach(f => f(0.6)); sc.add(t); disc(sc, 8, 0.5, 0, 0x8fce5a);
     const cam = new THREE.OrthographicCamera(-9, 9, 12.5, -10.3, 1, 200); cam.position.set(30, 24, 40); cam.lookAt(0, 8, 0); r.render(sc, cam); return r.domElement.toDataURL("image/jpeg", 0.9);
@@ -429,7 +461,7 @@ function towerPreviews(lv) {
 return {
   PLACES, TOWERS, towerPreviews, setData, travel, resize,
   /* cls: 그 반 마을에서 건너온 다리 위에서 시작. 없으면 서 있던 자리(처음이면 사령탑 앞) */
-  walk(o, cls) { if (!built || !main) return; if (trip) trip.finish(); walker(); if (cls) toBridge(cls); else if (!W.placed) { const p = main.spokes[((o.cls || 1) - 1) % 6].pts; W.put(p[Math.floor(p.length * 0.8)], SPOT.command); } W.refresh(); W.start(o); title.hidden = true; },
+  walk(o, cls) { if (!built || !main) return; if (trip) trip.finish(); walker(); if (cls === "start") W.put([0, 9.8], SPOT.command); else if (cls) toBridge(cls); else if (!W.placed) { const p = main.spokes[((o.cls || 1) - 1) % 6].pts; W.put(p[Math.floor(p.length * 0.8)], SPOT.command); } W.refresh(); W.start(o); title.hidden = true; },
   walkOff() { if (W && W.on) { W.stop(); title.hidden = false; resize(); } },
   walker: () => W, trail: () => main.ring, _bridge: c => (spanList.find(b => b.cls === c) || {}).line,
   mount(el, o) {

@@ -45,20 +45,20 @@ function bake(group) {
   out.forEach(o => group.add(o));
 }
 /* ---------- 디자인 번호별 하늘·바다·빛·땅 색: 1 마을, 2 현대, 3 첨단, 4 미래, 5 산업, 6 하늘, 7 은하 ---------- */
-/* 문명 단계(1~7) → 디자인 번호. 마을 → 산업 → 현대 → 첨단 → 하늘 → 미래 → 은하 */
-const ORDER = [0, 1, 5, 2, 3, 6, 4, 7], ERAS = ["마을 시대", "산업 시대", "현대 도시", "첨단 도시", "하늘 도시", "미래 도시", "은하 문명"];
+/* 문명 단계(1~7) → 디자인 번호. 마을 → 산업 → 현대 → 미래 → 첨단 → 은하 → 하늘 */
+const ORDER = [0, 1, 5, 2, 4, 3, 7, 6], ERAS = ["마을 시대", "산업 시대", "현대 도시", "미래 도시", "첨단 도시", "은하 문명", "하늘 도시"];
 const style = lv => ORDER[Math.max(1, Math.min(7, lv || 1))];
 const SKY = [0,
   { bg: 0x3fb0dd, sea: 0x2f9fd0, hemi: 0xfff4e2, gnd: 0x66805a, hi: 0.6, sun: 0xffeccb, si: 0.68 },
-  { bg: 0x4aa9dc, sea: 0x2b93c9, hemi: 0xffffff, gnd: 0x6d7f74, hi: 0.6, sun: 0xfff3dc, si: 0.66 },
+  { bg: 0x24407a, sea: 0x234a86, hemi: 0xb4c8f6, gnd: 0x4a5878, hi: 0.66, sun: 0xd4e0ff, si: 0.5 },
   { bg: 0x3fc3d6, sea: 0x22a6c0, hemi: 0xf2ffff, gnd: 0x6f9088, hi: 0.6, sun: 0xffffff, si: 0.62 },
-  { bg: 0x3566c0, sea: 0x2a62b8, hemi: 0xdfe8ff, gnd: 0x5f70a4, hi: 0.68, sun: 0xeef0ff, si: 0.62 },
-  { bg: 0x7fb4c4, sea: 0x4a93ab, hemi: 0xfff0dc, gnd: 0x7d7160, hi: 0.6, sun: 0xffe2b4, si: 0.68 },
-  { bg: 0x8fd4f7, sea: 0x74c4ee, hemi: 0xffffff, gnd: 0x9fb8c8, hi: 0.62, sun: 0xfff2d0, si: 0.6 },
+  { bg: 0x2a1c70, sea: 0x2c2280, hemi: 0xcbbcff, gnd: 0x4a4090, hi: 0.68, sun: 0xe0ccff, si: 0.5 },
+  { bg: 0x5f6c8c, sea: 0x567294, hemi: 0xffdcc0, gnd: 0x7a5a58, hi: 0.6, sun: 0xffbe84, si: 0.7 },
+  { bg: 0xb4bce4, sea: 0xaab6e2, hemi: 0xfff0f2, gnd: 0xc09ab0, hi: 0.62, sun: 0xffdcb0, si: 0.6 },
   { bg: 0x2a1c66, sea: 0x3a2c8c, hemi: 0xeadcff, gnd: 0x5a4a9a, hi: 0.72, sun: 0xffe8f4, si: 0.58 }];
 const SOIL = [0, [0x6fae45, 0xa9d65f, 0x5f9a48, 0xf3dfa8, 0xcdb982], [0x68b04c, 0x94cf62, 0x4f9850, 0xeadfb8, 0xc8bd92], [0x4fb878, 0x8fe0a0, 0x3f9f80, 0xf6f1df, 0xcfd8c8], [0x2f9c96, 0x5fd0b8, 0x3f78a8, 0xcfd6f2, 0x8fa0d0], [0x7f9a48, 0xa8b45c, 0x7a8a50, 0xdcc79c, 0xb09a78], [0x7fce72, 0xb4e68a, 0xf3f0e4, 0xfff6e0, 0xc9e6f2], [0x4a3aa0, 0x7a5cc8, 0x3a6ac0, 0xe0c8ff, 0x8a78d8]];
 /* 하늘·바다·조명을 단계에 맞춘다. o: { scene, sea, hemi, sun } */
-function sky(o, era) { const k = SKY[era]; o.scene.background = new THREE.Color(k.bg); o.sea.material = mat(k.sea, { transparent: true, opacity: 0.86 }); o.hemi.color.set(k.hemi); o.hemi.groundColor.set(k.gnd); o.hemi.intensity = k.hi; o.sun.color.set(k.sun); o.sun.intensity = k.si; }
+function sky(o, era) { const k = SKY[era]; o.scene.userData.era = era; if (window.EreverseSky) EreverseSky.ground(o.scene, era); o.scene.background = new THREE.Color(k.bg); o.sea.material = mat(k.sea, { transparent: true, opacity: 0.86 }); o.hemi.color.set(k.hemi); o.hemi.groundColor.set(k.gnd); o.hemi.intensity = k.hi; o.sun.color.set(k.sun); o.sun.intensity = k.si; }
 /* ---------- 섬 지형 ---------- */
 /* opt: seed, R(평균 반지름), hill(언덕 높이), pads:[{x,z,r}] 평평하게 다질 곳 */
 function island(opt) {
@@ -70,13 +70,17 @@ function island(opt) {
     const edge = smooth(0.6, 1, d);
     return (0.45 + Math.max(0, hills) * (1 - edge)) * (1 - smooth(0.9, 1.1, d)) - 1.5 * smooth(0.93, 1.12, d);
   };
-  const pads = (opt.pads || []).map(p => ({ x: p.x, z: p.z, r: p.r, h: Math.max(0.3, raw(p.x, p.z)) }));
+  const pads = (opt.pads || []).map(p => ({ x: p.x, z: p.z, r: p.r, h: opt.level || Math.max(0.3, raw(p.x, p.z)) }));
   const height = (x, z) => {
     let h = raw(x, z);
     for (const p of pads) { const d = Math.hypot(x - p.x, z - p.z); if (d < p.r + 3) h += (p.h - h) * (1 - smooth(p.r, p.r + 3, d)); }
+    if (flat) { let b = 99; const i = Math.floor(x / 5), j = Math.floor(z / 5); for (let a = i - 1; a <= i + 1; a++) for (let c = j - 1; c <= j + 1; c++) for (const p of flat[a + "," + c] || []) b = Math.min(b, Math.hypot(x - p[0], z - p[1])); if (b < 5) h += (opt.level - h) * (1 - smooth(1.9, 5, b)); }
     return h;
   };
-  return { R: R, radius: radius, height: height, pads: pads, noise: n2 };
+  /* 길을 opt.level 높이로 평평하게 다진다. 언덕은 길 바깥에만 남는다 */
+  let flat = null;
+  const level = lines => { flat = {}; lines.forEach(l => l.forEach((p, i) => { const q = l[i + 1] || p; [0, 0.5].forEach(u => { const x = p[0] + (q[0] - p[0]) * u, z = p[1] + (q[1] - p[1]) * u, k = Math.floor(x / 5) + "," + Math.floor(z / 5); (flat[k] = flat[k] || []).push([x, z]); }); })); };
+  return { R: R, radius: radius, height: height, level: level, pads: pads, noise: n2 };
 }
 function terrain(land, seg, era) {
   const size = land.R * 2.7, g = new THREE.PlaneGeometry(size, size, seg, seg); g.rotateX(-Math.PI / 2);
@@ -155,6 +159,7 @@ function fence(parent, pts, height) {
   });
 }
 function lamp(parent, x, y, z, era) {
+  const pool = window.EreverseSky && EreverseSky.pool(era); if (pool) { const q = mesh(parent, new THREE.PlaneGeometry(7, 7).rotateX(-Math.PI / 2), pool, x, y + 0.36, z); q.castShadow = false; }
   if (era === 5) { mesh(parent, cyl(0.16, 0.24, 0.3, 8), mat(0x3a4350), x, y + 0.15, z); mesh(parent, cyl(0.06, 0.08, 2.4, 8), mat(0x3a4350), x, y + 1.3, z); [-0.38, 0.38].forEach(d => { mesh(parent, box(0.4, 0.06, 0.06), mat(0x3a4350), x + d / 2, y + 2.35, z); mesh(parent, new THREE.SphereGeometry(0.2, 10, 8), mat(0xfff0b8, glow(0xffb83d)), x + d, y + 2.55, z); }); return; }
   if (era === 6) { mesh(parent, cyl(0.1, 0.14, 2.2, 10), mat(0xfdfbf6), x, y + 1.1, z); mesh(parent, cyl(0.28, 0.14, 0.2, 10), mat(0xf0bf4a, glow(0x9a6a10, 0.5)), x, y + 2.25, z); mesh(parent, new THREE.SphereGeometry(0.28, 12, 8), mat(0xffffff, glow(0xffe0a0, 0.6)), x, y + 2.6, z); return; }
   if (era === 7) { mesh(parent, cyl(0.05, 0.2, 1.7, 5), mat(0x2d1f5e), x, y + 0.85, z); [0, 1].forEach(i => { const s = mesh(parent, new THREE.OctahedronGeometry(0.42), mat(0xffe9a8, glow(0xffb020, 0.95)), x, y + 2.3, z); s.scale.set(i ? 0.35 : 1, i ? 1.25 : 0.35, 0.35); }); return; }

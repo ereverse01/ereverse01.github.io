@@ -659,7 +659,7 @@ function houseView(){
 }
 /* 집·아바타 3D 꾸러미. 집 짓기나 아바타 화면을 열 때, 또는 지도를 여는 김에 불러온다 */
 let roomHost=null, kitWait=null;
-const LIBS=[['EreverseModels','models.js'],['EreverseAvatar','avatar.js'],['EreverseLand','land.js']];
+const LIBS=[['EreverseModels','models.js'],['EreverseAvatar','avatar.js'],['EreverseLand','land.js'],['EreverseSky','sky.js']];
 async function loadLibs(more){
   await Promise.all((window.THREE?[]:['https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js']).concat(LIBS.concat(more||[]).filter(x=>!window[x[0]]).map(x=>x[1])).map(loadScript));   // 한꺼번에 받되 적은 순서대로 실행된다
 }
@@ -768,7 +768,7 @@ function openActs(){
 }
 /* 문명 7단계: 건물별 누적 제출 수 ÷ 전체 학생 수(1인당 몇 번)가 아래 값을 넘으면 다음 단계. 사령탑은 다섯 건물의 합으로. */
 const STEPS=[0.5,1.5,3,5,7,9], TOWER_STEPS=[2,6,12,20,28,36];
-const ERA=['마을 시대','산업 시대','현대 도시','첨단 도시','하늘 도시','미래 도시','은하 문명'], TOP=ERA.length;
+const ERA=['마을 시대','산업 시대','현대 도시','미래 도시','첨단 도시','은하 문명','하늘 도시'], TOP=ERA.length;
 function growth(id){
   const n=Math.max(1,roster().length), steps=id==='command'?TOWER_STEPS:STEPS;
   const have=id==='command'?Object.values(S.progress).reduce((a,b)=>a+b,0):(S.progress[id]||0);
@@ -800,7 +800,7 @@ function actMenu(){
   return '<div class="card"><b>지금 열린 활동</b>'+rows.slice(0,4).join('')+(rows.length>4?'<button class="btn sm" data-act="enter" data-place="command">모두 보기 ('+rows.length+')</button>':'')+'</div>';
 }
 /* ---------- 걸어서 구경하기 ---------- */
-const walkBtn=st=>st==='ready'&&!S.walk?'<button class="btn primary walkbtn" data-act="walk">🚶 걸어서 구경하기</button>':'';
+const walkBtn=st=>st==='ready'&&!S.walk?'<button class="btn primary walkbtn" data-act="walk">🚪 이레버스 들어가기</button>':'';
 function walkOpts(where){
   return {cls:myCls(),onExit:()=>{S.walk=false;render(true);},
     menu:where==='hub'?()=>{const s=document.querySelector('.vslot'),n=s&&s.offsetHeight;window.scrollTo({top:n||0,behavior:'smooth'});}:null,
@@ -846,7 +846,7 @@ function hubView(){
   if(S.oldHub)return '<div class="card muted">아직 구글 시트 쪽이 예전 버전이에요. 선생님이 새 Apps Script를 배포하면 열려요.</div>'+registerCard();
   let h=ready()&&me()?(needBrief()?'<div class="banner row"><span class="grow">📢 <b>먼저 사령탑에서 오늘의 안내를 받아요!</b>'+(newActs().length?' 새 활동 '+newActs().length+'개가 기다려요.':'')+'</span><button class="btn primary sm" data-act="enter" data-place="command">사령탑 가기</button></div>':actMenu()):'';
   h+=ready()?registerCard()+(S.walk?'':growthHTML('command')):(S.cred?'':registerCard())+'<div class="card muted" role="status">'+(S.timeout?'데이터를 아직 불러오지 못했어요. 네트워크를 확인하고 잠시 기다려 주세요.':'마을 소식을 불러오는 중…')+'</div>';
-  h+='<div class="row">'+(ready()&&S.hub==='ready'&&!S.walk?'<button class="btn primary sm" data-act="walk">🚶 걸어서 구경하기</button>':'')+Object.keys(PL).map(id=>'<button class="btn sm" data-act="enter" data-place="'+id+'">'+PL[id][0]+' '+PL[id][1]+'</button>').join('')+'</div>';
+  h+='<div class="row">'+(ready()&&S.hub==='ready'&&!S.walk?'<button class="btn primary sm" data-act="walk">🚪 이레버스 들어가기</button>':'')+Object.keys(PL).map(id=>'<button class="btn sm" data-act="enter" data-place="'+id+'">'+PL[id][0]+' '+PL[id][1]+'</button>').join('')+'</div>';
   h+='<div class="vslot" id="hslot">'+(S.hub==='fail'?'<div class="center">이 기기에서는 3D 지도를 열 수 없어요. 위의 건물 단추로 들어가세요.</div>':S.hub==='ready'?'':'<div class="center">지도를 불러오는 중…</div>')+walkBtn(ready()&&S.hub)+'</div>';
   if(S.teacher&&S.hub==='ready'){
     const cur=Number(S.config.tower)||1, pics=window.EreverseHub.towerPreviews(growth('command').lv);
@@ -901,7 +901,7 @@ async function addAct(){
 }
 let hubHost=null;
 /* 사령탑 실내: 단계가 오르면 방도 새로 만든다. 다시 그릴 때는 3D를 그대로 두고 글만 바꾼다 */
-const CMD_ROOMS=['돌탑 관측실','증기 기관실','도시 상황실','첨단 관제실','구름 위 전망실','홀로그램 사령실','은하 사령부'];
+const CMD_ROOMS=['돌탑 관측실','증기 기관실','도시 상황실','홀로그램 사령실','첨단 관제실','은하 사령부','구름 위 전망실'];
 let cmdHost=null,cmdLive=null,cmdKey='';
 async function ensureCmd(){
   S.cmd='loading';
@@ -1609,7 +1609,7 @@ $app.addEventListener('click',e=>{
   switch(a){
     case 'cls':S.viewCls=Number(d.cls);render(true);break;
     case 'enter':enterPlace(d.place);break;
-    case 'walk':S.walk=true;S.walkAt=S.tab==='village'?'home':'';render(true);window.scrollTo(0,0);break;
+    case 'walk':S.walk=true;S.tab='hub';S.walkAt='start';   /* 언제나 사령탑 앞에서 시작 */render(true);window.scrollTo(0,0);break;
     case 'act-add':guard(addAct);break;
     case 'tower':guard(()=>call('setTower',{tower:Number(d.n)}));break;
     case 'pick':guard(()=>call('pick',{boardId:d.id,item:d.item}));break;

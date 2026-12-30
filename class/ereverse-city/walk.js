@@ -101,7 +101,7 @@ function create(W) {
     }
     if (tipT && now > tipT) { tip.hidden = true; tipT = 0; }
     const h = W.height(x, z), ty = h === null ? y : h; y += (ty - y) * Math.min(1, dt * 12);
-    cam.position.set(x, y + W.eye + (moving && !reduce ? Math.sin(bob) * 0.045 : 0), z); cam.rotation.set(pitch, yaw, 0, "YXZ");
+    cam.position.set(x, y + W.eye + (moving && !reduce ? Math.sin(bob) * 0.045 : 0), z); cam.rotation.set(pitch, yaw, 0, "YXZ"); if (W.scene.userData.era !== airEra) { keep[0] = W.scene.background; air(); } if (dome) dome.position.copy(cam.position);
     /* 문 앞 */
     let best = null, bd = 1e9; for (const p of spots) { const d = Math.hypot(p.x - x, p.z - z); if (d < p.near && d < bd) { bd = d; best = p; } }
     if (best !== near) { near = best; inEl.hidden = !near; if (near) inEl.textContent = near.label; }
@@ -161,6 +161,12 @@ function create(W) {
   $(".wk-exit").addEventListener("click", () => opts.onExit()); goalEl.addEventListener("click", () => { if (goal) toSpot(goal); }); $(".wk-menu").addEventListener("click", () => opts.menu()); inEl.addEventListener("click", () => { if (near) enter(near); });
 
   function resize() { const w = W.host.clientWidth, h = W.host.clientHeight; if (w && h) { W.renderer.setSize(w, h, false); cam.aspect = w / h; cam.fov = w < h ? 78 : 66; cam.updateProjectionMatrix(); } }
+  /* 시대에 맞는 하늘과 먼 풍경 (sky.js) */
+  let dome = null, airEra = 0;
+  function air() {
+    airEra = W.scene.userData.era; const S = window.EreverseSky, h = S && S.haze(airEra), c = new THREE.Color(h || 0xbfe4f7); if (!h && keep[0] && keep[0].isColor) c.lerp(keep[0], 0.35);
+    if (dome) W.scene.remove(dome); dome = (S && S.dome(airEra)) || null; if (dome) W.scene.add(dome); W.scene.background = c; W.scene.fog = new THREE.Fog(c, W.see * (h ? 0.8 : 1.2), W.see * 5);
+  }
   function refresh() { const was = to && dest; spots = W.spots(); solids = W.solids(); pave(); if (placed) [x, z] = onRoad(x, z); near = null; inEl.hidden = true; goalAt = 0; const p = was && spots.find(q => q.id === was); if (p) toSpot(p); }
   return {
     camera: cam, step, resize, refresh, setPeers, walkTo(p) { walkTo(p[0], p[1]); }, goTo(id) { const p = spots.find(q => q.id === id); if (p) toSpot(p); return !!p; }, onRoad, get walking() { return !!to; },
@@ -169,10 +175,10 @@ function create(W) {
     put(p, look) { pave(); [x, z] = onRoad(p[0], p[1]); y = W.height(x, z) || 0; if (look) yaw = Math.atan2(-(look[0] - x), -(look[1] - z)); pitch = 0; to = null; armed = false; placed = true; },
     start(o) {
       opts = o; if (on) return; on = true; live.add(ui); refresh(); last = 0; keep = [W.scene.background, W.scene.fog, W.renderer.getPixelRatio()]; ui.hidden = false; $(".wk-menu").hidden = !o.menu;
-      const c = new THREE.Color(0xbfe4f7); if (keep[0] && keep[0].isColor) c.lerp(keep[0], 0.35); W.scene.background = c; W.scene.fog = new THREE.Fog(c, W.see * 1.2, W.see * 5);
+      air();
       tip.textContent = o.note || (coarse ? "왼쪽 동그라미를 위로 밀면 길을 따라 걸어요. 바닥이나 건물을 누르면 그리로 걸어가요." : "↑(W) 키를 누르면 길을 따라 걸어요. ←→로 방향을 바꾸고, 바닥이나 건물을 누르면 그리로 걸어가요."); tip.hidden = told > 1; told++; tipT = performance.now() + 7000; crowd.visible = true; resize();
     },
-    stop() { if (!on) return; on = false; live.delete(ui); ui.hidden = true; beam.visible = crowd.visible = false; setPeers([]); stopJoy(); drag = to = null; for (const k in keys) keys[k] = false; W.scene.background = keep[0]; W.scene.fog = keep[1]; W.renderer.setPixelRatio(keep[2]); if (W.labels) W.labels().forEach(o => { o.visible = !o.userData.near; if (o.userData.flat) o.material.depthTest = o.userData.flat = false; }); }
+    stop() { if (!on) return; on = false; live.delete(ui); ui.hidden = true; beam.visible = crowd.visible = false; setPeers([]); stopJoy(); drag = to = null; for (const k in keys) keys[k] = false; if (dome) W.scene.remove(dome); dome = null; W.scene.background = keep[0]; W.scene.fog = keep[1]; W.renderer.setPixelRatio(keep[2]); if (W.labels) W.labels().forEach(o => { o.visible = !o.userData.near; if (o.userData.flat) o.material.depthTest = o.userData.flat = false; }); }
   };
 }
 return { create };

@@ -21,17 +21,17 @@
 .cmd-board.c1 .btn.btn{width:68px;height:68px;padding:0;font-size:15px;line-height:1.15;border-radius:47% 53% 50% 50%/52% 47% 53% 48%;background:radial-gradient(circle at 38% 30%,#c0402f,#8c1f18 55%,#5f100d);box-shadow:inset 0 0 0 6px rgba(80,8,6,.35),inset 0 2px 4px rgba(255,190,160,.5),0 3px 6px rgba(50,15,0,.45)}
 .cmd-board.c2{--ink:#2a1c12;--dim:#5d4633;--btn:#7a3c1c;--on:#ffe9cf}
 .cmd-board.c2 .btn.btn{border-radius:3px;background:linear-gradient(#a65a2e,#7a3c1c);border-color:#4c230e;box-shadow:inset 0 1px 0 rgba(255,220,180,.45),0 2px 4px rgba(40,20,5,.4)}
-.cmd-board.c3,.cmd-board.c4,.cmd-board.c6,.cmd-board.c7{--f:"IBM Plex Sans KR","Noto Sans KR",sans-serif}
+.cmd-board.c3,.cmd-board.c5,.cmd-board.c4,.cmd-board.c6{--f:"IBM Plex Sans KR","Noto Sans KR",sans-serif}
 .cmd-board.c3{--ink:#17202b;--dim:#4d5966;--line:rgba(23,32,43,.22);--btn:#17202b;--on:#fff}
-.cmd-board.c4{--ink:#0d3047;--dim:#3f6178;--line:rgba(13,80,115,.28);--btn:#0b7fae;--on:#fff}
-.cmd-board.c4 .btn.btn{border-radius:22px}
-.cmd-board.c5{--ink:#4a3413;--dim:#75592c;--line:rgba(176,130,48,.5);--btn:#93691f;--on:#fff8e6}
-.cmd-board.c5 .btn.btn{border-radius:2px;background:linear-gradient(#ab7d2a,#86601a)}
-.cmd-board.c6{--ink:#e9fbff;--dim:#a5d9ea;--line:rgba(130,220,255,.35);--btn:rgba(120,220,255,.16);--on:#e4faff}
-.cmd-board.c7{--ink:#f6f0ff;--dim:#c9bdea;--line:rgba(214,190,255,.32);--btn:rgba(255,213,154,.16);--on:#ffe7c2}
-.cmd-board.c6 .btn,.cmd-board.c7 .btn.btn{border:1px solid #9fe8ff;border-radius:0;clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px)}
-.cmd-board.c7 .btn.btn{border-color:#ffd59a}
-.cmd-board.c6 .btn.btn:hover{background:#9fe8ff;color:#06202e}.cmd-board.c7 .btn.btn:hover{background:#ffd59a;color:#241a08}
+.cmd-board.c5{--ink:#0d3047;--dim:#3f6178;--line:rgba(13,80,115,.28);--btn:#0b7fae;--on:#fff}
+.cmd-board.c5 .btn.btn{border-radius:22px}
+.cmd-board.c7{--ink:#4a3413;--dim:#75592c;--line:rgba(176,130,48,.5);--btn:#93691f;--on:#fff8e6}
+.cmd-board.c7 .btn.btn{border-radius:2px;background:linear-gradient(#ab7d2a,#86601a)}
+.cmd-board.c4{--ink:#e9fbff;--dim:#a5d9ea;--line:rgba(130,220,255,.35);--btn:rgba(120,220,255,.16);--on:#e4faff}
+.cmd-board.c6{--ink:#f6f0ff;--dim:#c9bdea;--line:rgba(214,190,255,.32);--btn:rgba(255,213,154,.16);--on:#ffe7c2}
+.cmd-board.c4 .btn,.cmd-board.c6 .btn.btn{border:1px solid #9fe8ff;border-radius:0;clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px)}
+.cmd-board.c6 .btn.btn{border-color:#ffd59a}
+.cmd-board.c4 .btn.btn:hover{background:#9fe8ff;color:#06202e}.cmd-board.c6 .btn.btn:hover{background:#ffd59a;color:#241a08}
 .cmd-board>:first-child{margin-top:auto}.cmd-board>:last-child{margin-bottom:auto}
 /* 방 전체: 3D가 준비되기 전에는 같은 방의 사진이 보이고, 3D를 못 쓰는 기기에서는 그 사진 위에 평평한 두루마리가 놓인다 */
 .cmdroom{position:relative;overflow:hidden;height:calc(100vh - var(--top,64px));height:calc(100dvh - var(--top,64px));min-height:460px;background:#07090d center/cover}
@@ -44,7 +44,7 @@
 .cmd-x.back{right:12px;top:12px}.cmd-x.out{left:50%;bottom:12px;transform:translateX(-50%);white-space:nowrap}
 .cmd-board.flat{left:50%;top:50%;transform:translate(-50%,-50%);width:min(720px,calc(100% - 28px));max-height:calc(100% - 180px);padding:26px clamp(18px,4vw,44px);pointer-events:auto;background:#e3c896;box-shadow:0 20px 50px rgba(0,0,0,.55)}
 .cmd-board.flat[hidden]{display:none}
-.cmd-board.flat.c2{background:#e6d6b4}.cmd-board.flat.c3{background:#ecece6}.cmd-board.flat.c4{background:#e4eff5}.cmd-board.flat.c5{background:#f6eedb;outline:2px solid #b98a35;outline-offset:-10px}
-.cmd-board.flat.c6{background:rgba(6,34,54,.93);outline:1px solid #9fe8ff}.cmd-board.flat.c7{background:rgba(26,20,62,.94);outline:1px solid #d6beff}
+.cmd-board.flat.c2{background:#e6d6b4}.cmd-board.flat.c3{background:#ecece6}.cmd-board.flat.c5{background:#e4eff5}.cmd-board.flat.c7{background:#f6eedb;outline:2px solid #b98a35;outline-offset:-10px}
+.cmd-board.flat.c4{background:rgba(6,34,54,.93);outline:1px solid #9fe8ff}.cmd-board.flat.c6{background:rgba(26,20,62,.94);outline:1px solid #d6beff}
 .cmd-more{width:min(860px,100%);margin:0 auto;padding:16px 14px 40px;display:grid;gap:16px}.cmd-more:empty{display:none}
 @media(max-width:700px){.cmd-plate{width:auto;font-size:0;padding:9px 12px;top:9px;left:8px}.cmd-plate h2{font-size:15px}.cmdroom .cmd-x.back{top:9px;right:8px}.cmd-board .st{font-size:26px}.cmd-board .mission b{font-size:17px}.cmd-board .btn.btn{padding:0 13px;font-size:15px}.cmd-board{padding:4px 0}}
