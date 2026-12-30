@@ -26,4 +26,4 @@
 
 ## 스킨과 배색 (고르는 중)
 
-`samples.html`에서 스킨(질감) 12가지, `colors.html`에서 배색 10가지를 비교한다. 배색은 `palettes.js`. 스킨 목록은 `skins.js`, 모양은 `skins.css`. 아직 체험 모드에서만 바꿔 볼 수 있고, 연결된 판에서는 기본(색종이)으로 나온다.
+`samples.html`에서 스킨(질감) 16가지, `colors.html`에서 배색 10가지, `materials.html`에서 바탕으로 정한 두 배색(안개 낀 바다 `sea`, 새벽 하늘 `dawn`)의 재질 10가지를 비교한다. 배색은 `palettes.js`. 스킨 목록은 `skins.js`, 모양은 `skins.css`. 아직 체험 모드에서만 바꿔 볼 수 있고, 연결된 판에서는 기본(색종이)으로 나온다.
