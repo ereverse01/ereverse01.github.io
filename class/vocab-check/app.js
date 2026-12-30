@@ -113,8 +113,8 @@ async function home(tk) {
   app.innerHTML = `<div class="card"><h1>${esc(me.sid)}</h1>
     <div class="row"><a class="btn" href="#book">내 단어장${n ? ` (외울 단어 ${n}개)` : ''}</a><button id="out">다른 학생으로 바꾸기</button></div></div>
     <div class="card"><h2>지문 고르기</h2><ul class="list">${sets.map((s) => {
-      const r = all[s.id], st = !r ? '' : r.phase === 'done' ? '<span class="tag">끝냄</span>' : '<span class="tag guess">하던 중</span>';
-      return `<li><span class="grow">${esc(s.title)} <span class="mut">단어 ${s.words.length}개</span></span>${st}<a class="btn ${r ? '' : 'pri'}" href="#s=${encodeURIComponent(s.id)}">${!r ? '시작' : r.phase === 'done' ? '결과 보기' : '이어 하기'}</a></li>`;
+      const r = all[s.id], st = !r ? '' : r.phase !== 'diag' ? '<span class="tag">끝냄</span>' : '<span class="tag guess">하던 중</span>';
+      return `<li><span class="grow">${esc(s.title)} <span class="mut">단어 ${s.words.length}개</span></span>${st}<a class="btn ${r ? '' : 'pri'}" href="#s=${encodeURIComponent(s.id)}">${!r ? '시작' : r.phase !== 'diag' ? '결과 보기' : '이어 하기'}</a></li>`;
     }).join('') || '<li class="mut">아직 올라온 지문이 없어요.</li>'}</ul></div>`;
   on('#out', () => { auto = false; me = null; store.set('me', null); route(); });
 }
@@ -128,9 +128,9 @@ async function openSet(get, tk) {
   if (tk !== token) return;
   const old = recs()[set.id], rec = old ? C.sync(old, set) : C.newRec(set);
   saveRec(rec);
-  if (rec.phase === 'done') return result(set, rec);
+  if (rec.phase !== 'diag') return result(set, rec); // 연습하다 나갔어도 결과부터
   if (rec.n) return quiz(set, rec);
-  app.innerHTML = `<div class="card quiz"><h1>${esc(set.title)}</h1><p>한국어 뜻을 보고 알맞은 영어 단어를 고르세요. 단어 ${set.words.length}개가 보기를 바꿔 가며 여러 번 나와요.</p>
+  app.innerHTML = `<div class="card quiz"><h1>${esc(set.title)}</h1><p>한국어 뜻을 보고 알맞은 영어 단어를 고르세요. 단어 ${set.words.length}개를 ${rec.rounds > 1 ? '한두 번씩만' : '한 번씩만'} 물어봐요. 모르는 단어는 바로 내 단어장에 들어가요.</p>
     <p><b>모르면 찍지 말고 [모르겠어요]를 누르세요.</b> 점수를 매기는 게 아니라, 내가 모르는 단어를 찾아 단어장을 만드는 거예요.</p>
     <p class="mut">처음에는 맞았는지 알려 주지 않아요.</p><div class="row"><button class="pri grow" id="go">시작하기</button></div></div>`;
   on('#go', () => quiz(set, rec)); $('#go').focus();
@@ -145,12 +145,11 @@ function quiz(set, rec) {
     if (tk !== token) return;
     const q = C.next(rec, set);
     if (!q) {
-      const was = rec.phase; C.advance(rec, set); rec.dirty = 1; saveRec(rec);
-      if (was === 'diag' && rec.phase === 'learn') { sync(rec); return result(set, rec); }
+      C.advance(rec); rec.dirty = 1; saveRec(rec);
       return result(set, rec);
     }
     const diag = rec.phase === 'diag', pct = Math.round(C.progress(rec, set) * 100), r = rec.words[q.w];
-    app.innerHTML = `<div class="quiz"><div class="mut">${diag ? '1단계 · 아는 단어인지 확인' : '2단계 · 모르는 단어 연습'} <span style="float:right">${pct}%</span></div><div class="bar"><i style="width:${pct}%"></i></div>
+    app.innerHTML = `<div class="quiz"><div class="mut">${diag ? '아는 단어인지 확인' : '모르는 단어 연습'} <span style="float:right">${pct}%</span></div><div class="bar"><i style="width:${pct}%"></i></div>
       <div class="ko">${esc(q.k)}</div><div>${q.opts.map((o, i) => `<button class="opt" data-i="${i}"><span>${i + 1}</span>${esc(o)}</button>`).join('')}</div>
       <button class="idk">모르겠어요</button><div id="fb" aria-live="polite"></div></div>`;
     const btns = [...app.querySelectorAll('.opt')];
@@ -196,8 +195,8 @@ function result(set, rec) {
   set.words.forEach((x) => { const k = C.verdict(rec, rec.words[x.w]); if (k) v[k]++; });
   const bk = C.book(rec), left = bk.filter((x) => !x.m).length;
   app.innerHTML = `<div class="card"><h1>${esc(set.title)}</h1><div class="num"><div><b>${v.known}</b>확실히 앎</div><div><b>${v.guess}</b>찍은 것 같음</div><div><b>${v.unk}</b>몰랐음</div></div>
-    ${left ? `<p>모르는 단어 ${left}개를 단어장에 넣었어요. 아래에서 뜻을 보고, 연습으로 ${C.GOAL}번 연속 맞히면 외운 단어가 돼요.</p>` : bk.length ? '<p>단어장에 들어간 단어를 모두 외웠어요.</p>' : '<p>모든 단어를 확실히 알고 있어요. 이제 지문을 읽어 보세요.</p>'}
-    <div class="row">${left ? '<button class="pri" id="go">모르는 단어 연습하기</button>' : ''}<button id="again">처음부터 다시 확인</button><a class="btn" href="#book">내 단어장</a><a class="btn" href="#">지문 목록</a></div>
+    ${left ? `<p>모르는 단어 ${left}개를 단어장에 넣었어요. 테스트는 끝났어요. 더 외우고 싶으면 연습해 보세요. ${C.GOAL}번 연속 맞히면 외운 단어가 돼요.</p>` : bk.length ? '<p>단어장에 들어간 단어를 모두 외웠어요.</p>' : '<p>모든 단어를 확실히 알고 있어요. 이제 지문을 읽어 보세요.</p>'}
+    <div class="row">${left ? '<button id="go">모르는 단어 연습하기 (선택)</button>' : ''}<button id="again">처음부터 다시 확인</button><a class="btn" href="#book">내 단어장</a><a class="btn" href="#">지문 목록</a></div>
     <p class="mut" id="sent"></p></div>
     ${API_URL && set.reward ? '<div class="card" id="rw"></div>' : ''}
     ${bk.length ? `<div class="card"><h2>이 지문의 내 단어장 (${bk.length})</h2>${bookTable(bk)}</div>` : ''}
@@ -367,7 +366,8 @@ async function cityRewards() {
   } catch { return null; }
 }
 async function teacher(tk) {
-  const d = store.get('draft', null) || { id: '', title: '', text: '', words: [], rounds: 3, limit: 20 };
+  const d = store.get('draft', null) || { id: '', title: '', text: '', words: [], rounds: 2, limit: 20 };
+  d.rounds = C.roundsOf(d.rounds);
   const keep = () => store.set('draft', d);
   let sets = [];
   app.innerHTML = `<div class="card"><h1>선생님 화면</h1>
@@ -390,7 +390,7 @@ async function teacher(tk) {
     $('#wl').innerHTML = !d.words.length ? '' : `<h2>출제할 단어 <span id="cnt"></span>개</h2><p class="mut">학생에게는 뜻만 보여요. 지문에 맞게 뜻을 고치고, 낼 단어만 체크하세요. 뜻이 빈 단어는 출제되지 않아요.</p>
       <div class="scroll"><table class="words"><tbody>${d.words.map((x, i) => `<tr data-i="${i}"><td><input type="checkbox" ${x.on ? 'checked' : ''} aria-label="${esc(x.w)} 출제"></td><td><input type="text" data-k="w" value="${esc(x.w)}" aria-label="영어"></td><td style="width:60%"><input type="text" data-k="k" value="${esc(x.k)}" class="${x.k ? '' : 'blank'}" placeholder="뜻을 적어 주세요" aria-label="뜻"></td></tr>`).join('')}</tbody></table></div>
       <div class="row"><button id="add">단어 추가</button></div>
-      <label for="rd">단어마다 동형문제 횟수 (1단계)</label><select id="rd">${[2, 3, 4].map((n) => `<option value="${n}" ${n === d.rounds ? 'selected' : ''}>${n}번 모두 맞혀야 아는 단어</option>`).join('')}</select>
+      <label for="rd">단어마다 묻는 횟수</label><select id="rd">${[[2, '한 번 맞히면 한 번 더 확인 (추천)'], [1, '딱 한 번만 (찍어서 맞힌 단어는 못 걸러요)']].map(([n, t]) => `<option value="${n}" ${n === d.rounds ? 'selected' : ''}>${t}</option>`).join('')}</select>
       ${API_URL ? `<div id="rsb" hidden><label for="rs">이레버스 보상 <span class="mut">(선택)</span></label><select id="rs"></select></div><label for="rk">이레버스 보상 열쇠 <span class="mut">(선택)</span></label><input type="text" id="rk" autocomplete="off" value="${esc(d.rkey || '')}" placeholder="${d.reward ? '연결되어 있어요. 바꿀 때만 새 열쇠를 붙여넣으세요' : '이레버스 집 짓기 탭에서 복사한 열쇠'}">
       <p class="mut">연결하면 이 지문의 단어장 시트를 만든 학생이 이레버스 보상 코드를 받아요.${d.reward ? ' <button id="rx">연결 끊기</button>' : ''}</p>` : ''}
       <div class="row"><button class="pri" id="sv">${d.id ? '고친 내용 저장' : '저장하기'}</button><button id="lk">링크에 담아 나눠 주기</button><button id="nw">새 지문 쓰기</button></div><div id="lkb"></div>`;
@@ -503,7 +503,7 @@ async function teacher(tk) {
   $('#sets').addEventListener('click', async (e) => {
     const a = e.target.dataset.a; if (!a) return;
     const s = sets[e.target.closest('li').dataset.i];
-    if (a === 'ed') { Object.assign(d, { id: s.id, title: s.title, text: s.text, rkey: '', reward: !!s.reward, unlink: false, rounds: s.rounds || 3, words: s.words.map((x) => ({ ...x, on: true })) }); keep(); fill(); msg(''); $('#edt').scrollIntoView({ behavior: 'smooth' }); return; }
+    if (a === 'ed') { Object.assign(d, { id: s.id, title: s.title, text: s.text, rkey: '', reward: !!s.reward, unlink: false, rounds: C.roundsOf(s.rounds), words: s.words.map((x) => ({ ...x, on: true })) }); keep(); fill(); msg(''); $('#edt').scrollIntoView({ behavior: 'smooth' }); return; }
     if (!confirm(`"${s.title}" 지문을 삭제할까요? 학생 기록과 단어장은 남아요.`)) return;
     try {
       if (API_URL) await send({ action: 'delete', password: pw.get(), id: s.id }); else store.set('sets', store.get('sets', []).filter((x) => x.id !== s.id));

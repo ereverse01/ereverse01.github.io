@@ -10,7 +10,7 @@
 |---|---|---|
 | 단어장, 내 맘대로 단어장 | `class/my-vocab/` | index.html, apps-script/ |
 | 낱말 조각 공방, 낱말 퍼즐, 단어 퍼즐 | `class/my-vocab/word-puzzle/` | index.html, app.js, app.css |
-| 지문 어휘 체크, 어휘 체크, 어휘 앱, 어휘 진단 | `class/vocab-check/` | index.html, app.js(화면. 맨 위 `API_URL`에 Apps Script 주소), core.js(출제·판정 계산), dict.js(사전), apps-script.gs. core.js를 고치면 `node test.js`로 시험. 1단계에서는 맞았는지 알려 주지 않는 것이 규칙(찍은 단어를 가려내려고). 학생 드라이브에 단어장을 쌓는 시트는 `english-mentoring` 저장소의 `sheet-gas`(`MY_SHEETS_URL`)를 함께 씀. 학생은 학번·이름 대신 이레버스 닉네임으로 들어오니(개인정보) 학번·이름을 받는 칸을 다시 만들지 말 것. 이레버스 보상 코드를 발급하며, 코드 규칙은 `class/ereverse-city/core.js`와 같아야 함(`node test-coupon.js`로 시험). `my-vocab`(학생이 직접 단어를 고르는 단어장)과 다른 앱 |
+| 지문 어휘 체크, 어휘 체크, 어휘 앱, 어휘 진단 | `class/vocab-check/` | index.html, app.js(화면. 맨 위 `API_URL`에 Apps Script 주소), core.js(출제·판정 계산), dict.js(사전), apps-script.gs. core.js를 고치면 `node test.js`로 시험. 확인은 단어마다 많아야 2번(`core.js`의 `MAX`)이고, 모르면 한 번에 단어장으로 가며, 연습은 학생이 고를 때만 한다(테스트가 길다는 선생님 요청이니 다시 늘리지 말 것). 확인 중에는 맞았는지 알려 주지 않는 것이 규칙(찍은 단어를 가려내려고). 학생 드라이브에 단어장을 쌓는 시트는 `english-mentoring` 저장소의 `sheet-gas`(`MY_SHEETS_URL`)를 함께 씀. 학생은 학번·이름 대신 이레버스 닉네임으로 들어오니(개인정보) 학번·이름을 받는 칸을 다시 만들지 말 것. 이레버스 보상 코드를 발급하며, 코드 규칙은 `class/ereverse-city/core.js`와 같아야 함(`node test-coupon.js`로 시험). `my-vocab`(학생이 직접 단어를 고르는 단어장)과 다른 앱 |
 | 전치사, Preposition Room | `class/preposition-room/` | index.html, gas/ |
 | Finding What Defines Us, 정체성 수업 | `class/finding-what-defines-us/` | index.html, 선생님용.html |
 | 인포그래픽, 인포그래픽 수행평가, 인포그래픽 발표 | `class/infographic-presentation/` | index.html, google-apps-script.gs |

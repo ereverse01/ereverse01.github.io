@@ -158,12 +158,14 @@ function options(item, words, rnd, avoid, mix) {
 // ---------- 학생 기록 ----------
 // 단어마다 { d:진단 기록, p:연습 기록, q:연속 정답, c:'guess'|'unk' 단어장에 들어간 까닭, m:외움, mix:헷갈린 단어 }
 // 기록 글자: O 맞음, X 틀림, ? 모르겠어요
-const GOAL = 3; // 연습에서 이만큼 연속으로 맞혀야 외운 것
+const GOAL = 2; // 연습에서 이만큼 연속으로 맞혀야 외운 것
+const MAX = 2;  // 확인은 단어마다 많아야 2번. 예전에 3~4번으로 저장한 지문도 2번으로 친다
+const roundsOf = (n) => Math.min(MAX, Math.max(1, Number(n) || MAX));
 function newRec(set) { return sync({ set: set.id, title: set.title, run: 1, n: 0, t: Date.now(), phase: 'diag', words: {} }, set); }
 
 // 선생님이 지문·단어를 고쳤을 때 맞춰 준다. 단어장에 들어간 단어는 문제에서 빠져도 남긴다.
 function sync(rec, set) {
-  rec.title = set.title; rec.rounds = set.rounds || 3;
+  rec.title = set.title; rec.rounds = roundsOf(set.rounds);
   const now = new Set(set.words.map((x) => x.w));
   for (const w of Object.keys(rec.words)) if (!now.has(w) && !rec.words[w].c) delete rec.words[w];
   for (const x of set.words) Object.assign(rec.words[x.w] || (rec.words[x.w] = { d: '', p: '', q: 0, c: '', m: 0, mix: [] }), { k: x.k, s: x.s || '' });
@@ -228,11 +230,8 @@ function progress(rec, set) {
   const b = rs.filter((r) => r.c);
   return b.length ? b.reduce((a, r) => a + (r.m ? 1 : r.q / GOAL), 0) / b.length : 1;
 }
-// 다음 단계로: diag → learn(모르는 단어 있음) → done
-function advance(rec, set) {
-  rec.phase = set.words.some((x) => learning(rec.words[x.w])) ? 'learn' : 'done';
-  return rec.phase;
-}
+// 확인이 끝나면 바로 끝. 모르는 단어는 이미 단어장에 있고, 연습(learn)은 학생이 버튼을 눌러야만 한다
+function advance(rec) { return (rec.phase = 'done'); }
 // 이번 진단 결과: 'known' | 'guess' | 'unk' | ''(아직)
 function verdict(rec, r) {
   if (failed(r)) return r.d.includes('O') ? 'guess' : 'unk';
@@ -255,6 +254,6 @@ function sheetRows(recs) {
 // 두 기기의 기록 중 더 많이 한 쪽
 const newer = (a, b) => (!a ? b : !b ? a : (b.run - a.run || b.n - a.n) > 0 ? b : a);
 
-const api = { DICT, BASIC, GOAL, lemma, sentences, extract, prompt, parseAnswer, clash, pos, options, newRec, sync, restart, next, answer, progress, advance, verdict, book, sheetRows, newer };
+const api = { DICT, BASIC, GOAL, roundsOf, lemma, sentences, extract, prompt, parseAnswer, clash, pos, options, newRec, sync, restart, next, answer, progress, advance, verdict, book, sheetRows, newer };
 if (typeof module !== 'undefined') module.exports = api; else root.Core = api;
 })(this);
