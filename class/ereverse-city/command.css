@@ -1,4 +1,4 @@
-/* 사령탑 3D 두루마리 위에 얹는 글. 시대(c1~c7)마다 글꼴·색·버튼이 다르다 */
+/* 건물 안 3D 두루마리·스크린 위에 얹는 글. 시대(c1~c7)마다 글꼴·색·버튼이 다르다 */
 .cmd-board{--ink:#2e1a0c;--dim:#5a3b20;--line:rgba(70,40,16,.45);--btn:#8c1f18;--on:#ffe6d6;--f:"Gowun Batang","Nanum Myeongjo",serif;position:absolute;left:0;top:0;transform-origin:0 0;overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column;padding:6px 10px;color:var(--ink);font-family:var(--f);word-break:keep-all;scrollbar-width:thin;scrollbar-color:var(--line) transparent;pointer-events:none}
 .cmd-board.on{pointer-events:auto}
 .cmd-board>*{flex:none}
@@ -13,12 +13,24 @@
 .cmd-board .mission .grow{flex:1 1 0;min-width:0}
 .cmd-board .card{background:none;border:0;border-top:1px solid var(--line);border-radius:0;box-shadow:none;backdrop-filter:none;padding:clamp(10px,2.5vh,24px) 2px;margin:0;color:var(--ink)}
 .cmd-board .card h3{font:700 clamp(18px,2.7vh,23px)/1.3 var(--f);color:var(--ink);text-align:left}
-.cmd-board .card .body{font-size:15px}.cmd-board .muted{color:var(--dim)}
+.cmd-board .card .body{font-size:15px;color:var(--ink)}.cmd-board .muted{color:var(--dim)}
 .cmd-board a{color:inherit}
+.cmd-board .mission>.wide{flex-basis:100%;gap:10px;justify-content:flex-start;margin-top:8px}
+.cmd-board .btn.btn.sm{min-height:38px;padding:0 14px;font-size:15px}
+.cmd-board[class] .btn.btn:not(.primary):not(.danger){background:none;color:var(--ink);border-color:var(--line);box-shadow:none}
+.cmd-board[class] .btn.btn:not(.primary):not(.danger):hover{background:var(--line)}
+.cmd-board .field label{color:var(--dim)}
+.cmd-board textarea{width:100%;min-height:96px;background:var(--field,rgba(255,255,255,.55));color:var(--ink);border:1px solid var(--line);border-radius:4px;font:16px/1.5 "IBM Plex Sans KR","Noto Sans KR",sans-serif}
+.cmd-board textarea:focus{outline:2px solid var(--btn);outline-offset:1px}
+.cmd-board .chip{background:var(--line);color:var(--ink)}
+.cmd-board .banner{background:none;border:1px solid var(--line);color:var(--ink)}
+.cmd-board .sub-text{background:none;border-left:3px solid var(--line);border-radius:0;color:var(--ink)}
+.cmd-board.c4,.cmd-board.c6{--field:rgba(255,255,255,.08)}.cmd-board.c4 textarea:focus,.cmd-board.c6 textarea:focus{outline-color:var(--on)}
 .cmd-board .btn.btn{flex:none;min-height:44px;padding:0 20px;border:1px solid transparent;border-radius:4px;background:var(--btn);color:var(--on);font:700 16px var(--f);box-shadow:none;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
-.cmd-board .btn.btn:hover{filter:brightness(1.18);background:var(--btn)}.cmd-board.c1 .btn.btn:hover{background:radial-gradient(circle at 38% 30%,#d14a37,#9c251c 55%,#6d1410)}
+.cmd-board .btn.btn:hover{filter:brightness(1.18);background:var(--btn)}.cmd-board.c1 .mission>.btn.btn:hover{background:radial-gradient(circle at 38% 30%,#d14a37,#9c251c 55%,#6d1410)}
 .cmd-board .btn.btn:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
-.cmd-board.c1 .btn.btn{width:68px;height:68px;padding:0;font-size:15px;line-height:1.15;border-radius:47% 53% 50% 50%/52% 47% 53% 48%;background:radial-gradient(circle at 38% 30%,#c0402f,#8c1f18 55%,#5f100d);box-shadow:inset 0 0 0 6px rgba(80,8,6,.35),inset 0 2px 4px rgba(255,190,160,.5),0 3px 6px rgba(50,15,0,.45)}
+.cmd-board.c1 .btn.btn{border-radius:8px;background:radial-gradient(circle at 38% 30%,#b83c2c,#8c1f18 60%,#6a130f);box-shadow:inset 0 1px 0 rgba(255,190,160,.4),0 2px 5px rgba(50,15,0,.4)}
+.cmd-board.c1 .mission>.btn.btn{width:68px;height:68px;padding:0;font-size:15px;line-height:1.15;border-radius:47% 53% 50% 50%/52% 47% 53% 48%;background:radial-gradient(circle at 38% 30%,#c0402f,#8c1f18 55%,#5f100d);box-shadow:inset 0 0 0 6px rgba(80,8,6,.35),inset 0 2px 4px rgba(255,190,160,.5),0 3px 6px rgba(50,15,0,.45)}
 .cmd-board.c2{--ink:#2a1c12;--dim:#5d4633;--btn:#7a3c1c;--on:#ffe9cf}
 .cmd-board.c2 .btn.btn{border-radius:3px;background:linear-gradient(#a65a2e,#7a3c1c);border-color:#4c230e;box-shadow:inset 0 1px 0 rgba(255,220,180,.45),0 2px 4px rgba(40,20,5,.4)}
 .cmd-board.c3,.cmd-board.c5,.cmd-board.c4,.cmd-board.c6{--f:"IBM Plex Sans KR","Noto Sans KR",sans-serif}
@@ -44,7 +56,30 @@
 .cmd-x.back{right:12px;top:12px}.cmd-x.out{left:50%;bottom:12px;transform:translateX(-50%);white-space:nowrap}
 .cmd-board.flat{left:50%;top:50%;transform:translate(-50%,-50%);width:min(720px,calc(100% - 28px));max-height:calc(100% - 180px);padding:26px clamp(18px,4vw,44px);pointer-events:auto;background:#e3c896;box-shadow:0 20px 50px rgba(0,0,0,.55)}
 .cmd-board.flat[hidden]{display:none}
-.cmd-board.flat.c2{background:#e6d6b4}.cmd-board.flat.c3{background:#ecece6}.cmd-board.flat.c5{background:#e4eff5}.cmd-board.flat.c7{background:#f6eedb;outline:2px solid #b98a35;outline-offset:-10px}
+.cmd-board.flat.c2{background:#e6d6b4}.cmd-board.flat.c3{background:#f1f3f3;outline:8px solid #14181e}.cmd-board.flat.c5{background:rgba(230,244,250,.95);outline:1px solid #2ba3cc}.cmd-board.flat.c7{background:rgba(253,246,230,.95);outline:1px solid #b98a35}
 .cmd-board.flat.c4{background:rgba(6,34,54,.93);outline:1px solid #9fe8ff}.cmd-board.flat.c6{background:rgba(26,20,62,.94);outline:1px solid #d6beff}
 .cmd-more{width:min(860px,100%);margin:0 auto;padding:16px 14px 40px;display:grid;gap:16px}.cmd-more:empty{display:none}
 @media(max-width:700px){.cmd-plate{width:auto;font-size:0;padding:9px 12px;top:9px;left:8px}.cmd-plate h2{font-size:15px}.cmdroom .cmd-x.back{top:9px;right:8px}.cmd-board .st{font-size:26px}.cmd-board .mission b{font-size:17px}.cmd-board .btn.btn{padding:0 13px;font-size:15px}.cmd-board{padding:4px 0}}
+/* 광장의 반 문. 색·재질은 반 게시판 디자인과 짝 */
+.doors{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px clamp(12px,3vw,34px);width:min(100%,440px);margin:6px auto 18px}
+.doors .door{position:relative;display:block;height:clamp(128px,21vh,184px);padding:7px 7px 0;border-radius:50% 50% 4px 4px/42% 42% 4px 4px;background:var(--frame);box-shadow:0 5px 12px rgba(0,0,0,.35);text-decoration:none;perspective:500px}
+.door .leaf{position:relative;display:flex;align-items:center;justify-content:center;height:100%;border-radius:50% 50% 0 0/42% 42% 0 0;background:var(--leaf);color:var(--t);transform-origin:0 50%;transition:transform .35s;overflow:hidden}
+.door .leaf b{position:relative;z-index:1;font:700 clamp(22px,3.8vh,32px)/1 "IBM Plex Sans KR","Noto Sans KR",sans-serif;color:inherit}
+.door .leaf i{position:absolute;right:11%;top:70%;width:11px;height:11px;border-radius:50%;background:var(--knob);box-shadow:0 2px 3px rgba(0,0,0,.4)}
+.door em{position:absolute;left:50%;top:-9px;transform:translateX(-50%);padding:3px 10px;border-radius:12px;background:var(--btn);color:var(--on);font:700 13px/1.3 "IBM Plex Sans KR","Noto Sans KR",sans-serif;white-space:nowrap;box-shadow:0 2px 5px rgba(0,0,0,.35)}
+.cmd-board.c4 .door em{background:#9fe8ff;color:#06202e}.cmd-board.c6 .door em{background:#ffd59a;color:#241a08}
+.door:hover .leaf,.door:focus-visible .leaf{transform:rotateY(-24deg)}
+.door:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.d1{--frame:#cdb698;--leaf:linear-gradient(145deg,#f8ecd9,#e0c9a8);--t:#6b4d2c;--knob:#b78a55}
+.d1 .leaf{box-shadow:inset 5px 5px 10px #fffaf0,inset -6px -7px 12px rgba(150,112,66,.45)}
+.d2{--frame:#1d6f96;--leaf:repeating-linear-gradient(0deg,rgba(255,255,255,.32) 0 1px,transparent 1px 17px),repeating-linear-gradient(90deg,rgba(255,255,255,.32) 0 1px,transparent 1px 17px),linear-gradient(135deg,#9fdcf0,#2f94bf 55%,#66bfdc);--t:#fff;--knob:#e8faff}
+.d2 .leaf b{text-shadow:0 1px 4px #0b4966}.d2 .leaf::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,rgba(255,255,255,.6) 12%,transparent 34%)}
+.d3{--frame:#3f8a7d;--leaf:radial-gradient(circle at 32% 24%,#a4ddcf,#6dbbaa 60%,#54a292);--t:#123f37;--knob:#f0e2ba}
+.d3 .leaf{box-shadow:inset 0 5px 7px rgba(255,255,255,.45),inset 0 -8px 10px rgba(20,80,68,.4)}
+.d4{--frame:#35307a;--leaf:radial-gradient(ellipse at 50% 8%,rgba(255,255,255,.75),transparent 36%),linear-gradient(#8d80ea,#4a41a8 60%,#7b70e2);--t:#fff;--knob:#ffd2b0}
+.d4 .leaf{box-shadow:inset 0 0 14px rgba(255,255,255,.5)}.d4 .leaf b{text-shadow:0 1px 4px #1f1a5c}
+.d5{--frame:#8f5f1e;--leaf:linear-gradient(135deg,transparent 58%,#a9481f 58% 74%,transparent 74%),linear-gradient(45deg,#6f7f3a 20%,transparent 20%),#dda640;--t:#3a2408;--knob:#fff4d8}
+.d6{--frame:#0b0d18;--leaf:radial-gradient(circle at 22% 30%,#fff 0 1px,transparent 1.6px),radial-gradient(circle at 70% 22%,#fff 0 1px,transparent 1.6px),radial-gradient(circle at 82% 48%,#cfe4ff 0 1px,transparent 1.6px),radial-gradient(circle at 30% 78%,#fff 0 1px,transparent 1.6px),radial-gradient(circle at 58% 86%,#cfe4ff 0 1px,transparent 1.6px),#11142a;--t:#fff3d8;--knob:#ffc27a}
+.d6 .leaf{border:2px solid #ffc27a;border-bottom:0;box-shadow:0 0 12px #ff9f4a,inset 0 0 12px rgba(255,160,80,.55)}.d6 .leaf b{text-shadow:0 0 5px #ffb45e,0 0 14px #ff8a3c}
+@media(max-width:700px){.doors{gap:16px 10px}.doors .door{height:122px;padding:5px 5px 0}}
+@media(prefers-reduced-motion:reduce){.door .leaf{transition:none}}

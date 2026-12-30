@@ -150,43 +150,8 @@ select{font:inherit;color:var(--paper);background:var(--night-2);border:1px soli
 body.walking main{display:flex;flex-direction:column;padding-top:8px}
 body.walking .vslot{order:-1;flex:none;height:calc(100dvh - var(--top,100px) - 20px);min-height:300px}
 @media(max-width:700px){.htitle{left:0;right:0;text-align:center}}
-.hallbg{position:fixed;inset:0;z-index:0;pointer-events:none}
-.hallbg svg{display:block;width:100%;height:100%}
-body.hall main{max-width:860px;gap:16px}
 body.hall::before{display:none}
-body.cmd main{max-width:none;padding:0;display:block}
-.hall-h{display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap}
-.hall-h h2{background:rgba(20,26,53,.85);border:2px solid var(--star);border-radius:14px;padding:9px 18px;font-size:26px}
-.hall-h .btn{background:rgba(20,26,53,.85)}
-/* 두루마리: 위아래 나무 봉 사이로 종이가 펼쳐진다. --el 은 들어온 뒤 지난 시간(화면을 다시 그려도 처음부터 되풀이하지 않게) */
-.scroll{--paper:#3a2612;--mist:#75552f;--muted:#75552f;--ink:#3a2612;--star:#8f2f1f;--line:rgba(110,70,25,.3);--surface:transparent;--danger:#a3271a;position:relative;filter:drop-shadow(0 18px 26px rgba(0,0,0,.45));color:var(--paper)}
-.rod{position:relative;z-index:2;height:30px;margin:0 6px;border-radius:15px;background:linear-gradient(#c98a4b,#8a5426 55%,#5d3414)}
-.rod::before,.rod::after{content:"";position:absolute;top:-6px;width:24px;height:42px;border-radius:10px;background:linear-gradient(#ffe08a,#d39a2c 55%,#8f6012)}
-.rod::before{left:-12px}.rod::after{right:-12px}
-.sheet{display:grid;grid-template-rows:1fr;margin:-8px 20px;background:linear-gradient(90deg,#d9b778,#f6e6bd 7%,#fbf0cf 50%,#f6e6bd 93%,#d9b778);animation:unroll .9s cubic-bezier(.3,.9,.3,1) both;animation-delay:var(--el,0ms)}
-.sheet>div{overflow:hidden;min-height:0}
-.sheet>div>div{padding:30px 30px 34px;display:flex;flex-direction:column;gap:16px;animation:inkin .5s ease-out both;animation-delay:calc(var(--el,0ms) + 550ms)}
-@keyframes unroll{from{grid-template-rows:0fr}}
-@keyframes inkin{from{opacity:0;transform:translateY(-8px)}}
-.scroll h3{font-size:30px;text-align:center;color:var(--star)}
-.scroll .lead{text-align:center;color:var(--mist)}
-.scroll .card,.mission{background:none;backdrop-filter:none;box-shadow:none;border:0;border-top:2px dashed var(--line);border-radius:0;padding:16px 2px 0}
-.scroll .post h3,.mission b{font:400 21px/1.3 var(--font-display);text-align:left}
-.mission{display:flex;gap:8px 14px;align-items:center;flex-wrap:wrap}
-.mission>.i{font-size:34px;line-height:1}
-.mission .wide{flex-basis:100%;justify-content:center}
-.mission .body{flex-basis:100%;white-space:pre-wrap;overflow-wrap:anywhere}
-.scroll a:not(.btn){color:#1f4f8f}
-.scroll .btn{background:rgba(110,70,25,.16)}
-.scroll .btn:hover{background:rgba(110,70,25,.28)}
-.scroll .btn.primary{background:linear-gradient(#c8432f,#9c2a1b);color:#fff6dc;border-radius:999px;box-shadow:0 3px 0 #6b170c;padding:12px 22px;font-size:16px;text-decoration:none}
-.scroll .btn.primary:hover{background:linear-gradient(#d9523d,#ab3223)}
-.scroll textarea{background:rgba(255,255,255,.5);border-color:rgba(110,70,25,.4)}
-.scroll .chip{background:rgba(40,120,90,.16);color:#1d6148}.scroll .chip.gray{background:rgba(110,70,25,.14);color:var(--mist)}
-.scroll .banner{background:rgba(200,67,47,.1)}
-@media(max-width:600px){.sheet{margin:-8px 10px}.sheet>div>div{padding:26px 18px 28px}.hall-h h2{font-size:21px}.scroll h3{font-size:25px}}
-@media(prefers-reduced-motion:reduce){.sheet,.sheet>div>div{animation:none}}
-@media print{.hallbg{display:none}}
+body.hall main{max-width:none;padding:0;display:block}
 .bar{height:10px;border-radius:999px;background:rgba(255,255,255,.14);overflow:hidden}
 .bar i{display:block;height:100%;background:var(--star)}
 .tw{width:100%;border-radius:8px;display:block}
@@ -327,7 +292,6 @@ body.home{overflow:hidden}
 <script src="core.js"></script>
 <script src="local.js"></script>
 <script src="house.js"></script>
-<script src="hall.js"></script>
 <script>
 (function(){
 "use strict";
@@ -466,12 +430,13 @@ function render(force){
   document.body.classList.toggle('village',S.tab==='village'||S.tab==='hub');
   document.body.classList.toggle('hall',S.tab==='place');
   document.body.classList.toggle('walking',!!S.walk&&(S.tab==='village'||S.tab==='hub'));
-  const room=S.tab==='place'&&S.place==='command';document.body.classList.toggle('cmd',room);
-  $app.innerHTML=(S.tab==='place'&&!room?'<div class="hallbg">'+EreverseHall.bg(S.place)+'</div>':'')+header()+'<main>'+body()+'</main>'+(S.modal?modalHTML():'')+(S.toast?'<div class="toast" role="status">'+esc(S.toast)+'</div>':'');
-  if(foc){const n=document.getElementById(foc.id);if(n){n.focus({preventScroll:true});try{n.setSelectionRange(foc.s,foc.e);}catch(e){}}}
+  const bTop=cmdLive?cmdLive.board.scrollTop:0;
+  $app.innerHTML=header()+'<main>'+body()+'</main>'+(S.modal?modalHTML():'')+(S.toast?'<div class="toast" role="status">'+esc(S.toast)+'</div>':'');
   window.scrollTo(0,y);
   const top=$app.querySelector('.top');if(top)document.documentElement.style.setProperty('--top',top.offsetHeight+'px');
   syncWorld();syncExplore();syncVillage();syncHub();syncRoom();syncCmd();
+  if(cmdLive)cmdLive.board.scrollTop=bTop;   // 건물 안 두루마리에서 읽던 자리
+  if(foc){const n=document.getElementById(foc.id);if(n){n.focus({preventScroll:true});try{n.setSelectionRange(foc.s,foc.e);}catch(e){}}}
 }
 
 /* ---------- 화면 ---------- */
@@ -856,32 +821,37 @@ function hubView(){
 }
 /* Voca School(본도의 학교)은 지문 어휘 체크 앱으로 이어진다 */
 const VOCA_URL='../vocab-check/?from=city';
+/* 광장의 문 여섯 개: 반마다 자기 반 광장게시판(class/post-board)으로 이어진다. 문 모양은 게시판 디자인을 따른다(command.css 의 .door.dN) */
+const BOARD_URL='../post-board/#b=', BOARDS=['rkk5shatjqky','vsp6sffguztr','vff2e2jnwv7m','xfzjdsb4ehaa','kj45hjb6vwer','nhztnry5xj3w'];
+const doorsHTML=()=>'<nav class="doors" aria-label="반 게시판">'+BOARDS.map((b,i)=>'<a class="door d'+(i+1)+(myCls()===i+1?' mine':'')+'" target="_blank" rel="noopener" href="'+BOARD_URL+b+'" aria-label="'+(i+1)+'반 게시판 들어가기'+(myCls()===i+1?' (우리 반)':'')+'"><span class="leaf"><b>'+(i+1)+'반</b><i></i></span>'+(myCls()===i+1?'<em>우리 반</em>':'')+'</a>').join('')+'</nav>';
 const schoolPosts=()=>S.posts.filter(p=>placeOf(p)==='school'&&forMe(p));
-/* 두루마리 한 장 */
-const scrollBox=(title,lead,inner)=>'<section class="scroll" style="--el:-'+(Date.now()-(S.openedAt||0))+'ms"><div class="rod"></div><div class="sheet"><div><div><h3>'+title+'</h3>'+(lead?'<p class="lead">'+lead+'</p>':'')+inner+'</div></div></div><div class="rod"></div></section>';
+/* 두루마리·스크린에 적히는 미션 한 줄 */
 const mission=(icon,name,sub,btn,body)=>'<div class="mission"><span class="i" aria-hidden="true">'+icon+'</span><span class="grow"><b>'+name+'</b><br><span class="muted">'+sub+'</span></span>'+btn+(body?'<div class="body">'+linkify(body)+'</div>':'')+'</div>';
 function placeView(){
   const id=S.place, pl=PL[id], nick=me()&&S.students[me()]?S.students[me()].nick:'', go=(to,t)=>'<button class="btn primary" data-act="enter" data-place="'+to+'">'+t+'</button>';
   const all=S.posts.filter(p=>placeOf(p)===id&&forMe(p)), fresh=id==='command'?[]:newActs().filter(p=>placeOf(p)===id).map(p=>p.id), posts=all.filter(p=>!fresh.includes(p.id));
-  let h='<div class="hall-h"><h2>'+pl[0]+' '+pl[1]+'</h2><button class="btn" data-act="tab" data-tab="hub">'+(S.walk?'← 밖으로 나가기':'← 지도로')+'</button></div>'+registerCard(), tail=growthHTML(id), inner='';
+  const cards=()=>posts.map(p=>p.board==='homework'?hwCard(p,true):actCard(p)).join('');
+  let inner='', title=id==='plaza'?'광장 게시판':pl[1]+' 미션', lead=pl[2], tail='';
   if(id==='command'){
-    inner+=posts.map(p=>p.board==='homework'?hwCard(p):actCard(p)).join('');
+    inner+=cards();
     const acts=openActs();
     inner+=acts.map(p=>mission(PL[placeOf(p)][0],esc(titleOf(p)),PL[placeOf(p)][1]+(p.due?' · 마감 '+esc(p.due):''),go(placeOf(p),'출발하기'),p.body)).join('');
     if(!acts.some(p=>placeOf(p)==='school'))inner+=mission('🏫','지문 단어 확인하고 단어장 만들기','Voca School · 언제나 열려 있어요',go('school','출발하기'));
-    /* 사령탑은 발전 단계마다 방이 바뀌는 3D 화면(command.js). 글은 .flat에 써 두고 3D가 켜지면 두루마리 위로 옮긴다 */
-    const g=growth(id), pct=g.need?Math.min(100,Math.round((g.have-g.prev)/(g.need-g.prev)*100)):100;
-    h='<div class="cmdroom" id="cmdslot" data-lv="'+g.lv+'" style="background-image:url(command/'+g.lv+'.jpg)"><div class="cmd-plate"><h2>'+pl[1]+' '+CMD_ROOMS[g.lv-1]+'</h2>'+ERA[g.lv-1]+' '+g.lv+'/'+TOP+'<br>'+(g.need?'다음 발전까지 활동 '+(g.need-g.have)+'번':'최고 단계')+'<i><u style="width:'+pct+'%"></u></i></div>'+
-      '<button class="cmd-x back" data-act="tab" data-tab="hub">'+(S.walk?'밖으로 나가기':'지도로')+'</button>'+(S.walk?'<button class="cmd-x out" data-act="tab" data-tab="hub">밖으로 나가 걸어서 가기</button>':'')+
-      '<section class="cmd-board flat c'+g.lv+'"'+(S.cmd==='fail'?'':' hidden')+'><h3 class="st">오늘의 미션</h3><p class="lead">'+(nick?esc(nick)+' 시민, 어디부터 가 볼까요?':'어디부터 가 볼까요?')+'</p>'+inner+'</section></div><div class="cmd-more">'+registerCard();
-    tail='';
+    title='오늘의 미션';lead=nick?esc(nick)+' 시민, 어디부터 가 볼까요?':'어디부터 가 볼까요?';
   }else{
     if(id==='school')inner+=mission('🔤','지문 어휘 체크','모르는 단어로 단어장 시트를 만들면 보상 코드를 받아요. 코드를 집 짓기에 넣으면 집 디자인과 아이템을 고를 수 있어요.','<div class="row wide"><a class="btn primary" href="'+VOCA_URL+'">Voca School 수업 시작하기</a><button class="btn" data-act="tab" data-tab="house">보상 코드 입력하러 가기</button></div>');
     if(fresh.length)inner+=mission('📢','새 활동이 열렸어요','먼저 사령탑에서 안내를 받아 오세요!',go('command','사령탑 가기'));
-    inner+=posts.map(p=>p.board==='homework'?hwCard(p):actCard(p)).join('');
-    if(!inner)inner='<p class="lead">아직 열린 활동이 없어요.</p>';
-    h+=scrollBox(pl[1]+' 미션',pl[2],inner);
+    inner+=cards();
+    if(id==='plaza'){inner=doorsHTML()+inner;lead='우리 반 문을 열고 들어가 게시판에 글을 올려요.';}
+    if(!inner)lead='아직 열린 활동이 없어요.';
   }
+  /* 건물마다 자기 발전 단계에 맞는 3D 방(command.js)이 열린다. 글은 .flat에 써 두고 3D가 켜지면 두루마리·스크린 위로 옮긴다 */
+  const g=growth(id), pct=g.need?Math.min(100,Math.round((g.have-g.prev)/(g.need-g.prev)*100)):100;
+  const h='<div class="cmdroom" id="cmdslot" data-lv="'+g.lv+'" data-place="'+id+'" style="background-image:url(command/'+(id==='command'?'':id+'-')+g.lv+'.jpg)"><div class="cmd-plate"><h2>'+pl[1]+(id==='command'?' '+CMD_ROOMS[g.lv-1]:'')+'</h2>'+ERA[g.lv-1]+' '+g.lv+'/'+TOP+'<br>'+(g.need?'다음 발전까지 활동 '+(g.need-g.have)+'번':'최고 단계')+'<i><u style="width:'+pct+'%"></u></i></div>'+
+    '<button class="cmd-x back" data-act="tab" data-tab="hub">'+(S.walk?'밖으로 나가기':'지도로')+'</button>'+(S.walk&&id==='command'?'<button class="cmd-x out" data-act="tab" data-tab="hub">밖으로 나가 걸어서 가기</button>':'')+
+    '<section class="cmd-board flat c'+g.lv+'"'+(S.cmd==='fail'?'':' hidden')+'><h3 class="st">'+title+'</h3><p class="lead">'+lead+'</p>'+inner+'</section></div><div class="cmd-more">'+registerCard();
+  /* 선생님 도구는 칸이 넓어야 하니 방 아래에 둔다 */
+  if(S.teacher){const p=posts.find(p=>p.id===S.openPost&&p.board==='homework');if(p)tail+='<div class="card" id="review"><h3>'+esc(p.title)+' 제출 확인</h3>'+reviewPanel(p)+'</div>';}
   if(S.teacher){
     const cl=classes(), c=Number(S.draft.pC||0);
     tail+='<div class="card"><h3>'+(id==='command'?'새 안내 올리기':'이 건물에 활동 열기')+'</h3>'+
@@ -891,7 +861,7 @@ function placeView(){
       (id==='command'?'':'<label class="row" style="margin:0;gap:6px"><input type="checkbox" id="pS" data-act="need-sub"'+(S.draft.pS!==false?' checked':'')+'>답안 제출 받기</label>')+
       '<button class="btn primary" data-act="act-add">올리기</button></div></div>';
   }
-  return h+tail+(id==='command'?'</div>':'');
+  return h+tail+'</div>';
 }
 async function addAct(){
   const title=(S.draft.pT||'').trim(), id=S.place;
@@ -900,7 +870,7 @@ async function addAct(){
   S.draft.pT='';S.draft.pB='';toast('올렸어요.');
 }
 let hubHost=null;
-/* 사령탑 실내: 단계가 오르면 방도 새로 만든다. 다시 그릴 때는 3D를 그대로 두고 글만 바꾼다 */
+/* 건물 실내: 단계가 오르면 방도 새로 만든다. 다시 그릴 때는 3D를 그대로 두고 글만 바꾼다 */
 const CMD_ROOMS=['돌탑 관측실','증기 기관실','도시 상황실','홀로그램 사령실','첨단 관제실','은하 사령부','구름 위 전망실'];
 let cmdHost=null,cmdLive=null,cmdKey='';
 async function ensureCmd(){
@@ -916,7 +886,7 @@ function syncCmd(){
   const slot=document.getElementById('cmdslot');
   if(!slot){if(cmdKey){cmdKey='';cmdLive=null;window.EreverseCommand.stop();}return;}
   if(!S.cmd){ensureCmd();return;}
-  const flat=slot.querySelector('.flat'), lv=Number(slot.dataset.lv), key=lv+'@'+S.openedAt;
+  const flat=slot.querySelector('.flat'), lv=Number(slot.dataset.lv), place=slot.dataset.place, key=place+lv+'@'+S.openedAt;
   if(S.cmd==='ready'){
     if(!cmdHost){cmdHost=document.createElement('div');cmdHost.className='cmd-host';}
     slot.prepend(cmdHost);
@@ -924,12 +894,12 @@ function syncCmd(){
       cmdKey=key;cmdLive=null;cmdHost.textContent='';
       setTimeout(()=>{   // 방 사진이 먼저 보이게 한 박자 쉬고 3D를 만든다
         if(cmdKey!==key)return;
-        try{cmdLive=window.EreverseCommand.mount(cmdHost,lv);}catch(e){console.error('cmd',e&&e.message||e);}
+        try{cmdLive=window.EreverseCommand.mount(cmdHost,lv,{place:place});}catch(e){console.error('cmd',e&&e.message||e);}
         if(!cmdLive)S.cmd='fail';
         syncCmd();
       },60);
     }
-    if(cmdLive&&flat){const t=flat.innerHTML;if(cmdLive.text!==t){cmdLive.text=t;cmdLive.board.innerHTML=t;}flat.remove();}
+    if(cmdLive&&flat){const t=flat.innerHTML;if(cmdLive.text!==t){const y=cmdLive.board.scrollTop;cmdLive.text=t;cmdLive.board.innerHTML=t;cmdLive.board.scrollTop=y;}flat.remove();}
   }
   if(S.cmd==='fail'&&flat)flat.hidden=false;
 }
@@ -1114,13 +1084,13 @@ function actCard(p){
 }
 function grantsFor(no,ref){return S.grants.filter(g=>g.no===no&&g.ref===ref);}
 function itemsText(it){return MK.filter(k=>it&&it[k]).map(k=>MATS[k]+' +'+it[k]).join(', ');}
-function hwCard(p){
+function hwCard(p,below){
   const due=p.due?'<span class="chip gray">마감 '+esc(p.due)+'</span>':'';
   let h='<article class="card post"><div class="post-h"><h3>'+esc(p.title)+'</h3><div class="row">'+due+'<span class="muted small">'+fmt(p.at)+'</span></div></div><div class="body">'+linkify(p.body)+'</div>';
   if(S.teacher){
     const subbed=roster().filter(s=>subOf(s.no,p.id)).length;
     h+='<div class="row"><span class="chip">제출 '+subbed+' / '+roster().length+'</span><button class="btn sm" data-act="review" data-id="'+esc(p.id)+'">'+(S.openPost===p.id?'닫기':'제출 확인하고 재료 주기')+'</button><button class="btn sm danger" data-act="post-del" data-id="'+esc(p.id)+'">삭제</button></div>';
-    if(S.openPost===p.id)h+=reviewPanel(p);
+    if(S.openPost===p.id&&!below)h+=reviewPanel(p);
   }else{
     const no=me();
     if(!no)h+='<p class="muted small">제출하려면 먼저 시민 등록을 해 주세요.</p>';
