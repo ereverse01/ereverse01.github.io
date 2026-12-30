@@ -47,6 +47,7 @@
   .off { text-align:center; padding:22px 8px; background:var(--soft); border-radius:8px; font-weight:700; }
   .wk { table-layout:fixed; font-size:12px; } .wk th { font-weight:700; padding:3px 1px; } .wk td { border:1px solid var(--line); padding:3px 2px; text-align:center; height:30px; overflow-wrap:anywhere; }
   .wk td.c { background:var(--chg); } .wk .td { color:var(--main); } .wk tr > :first-child { width:20px; color:var(--sub); } .wk small { display:block; color:var(--sub); font-size:11px; }
+  #need { background:var(--pop); color:var(--ink); border:2px solid var(--main); border-radius:12px; padding:10px 12px; margin:10px 14px 0; } #need[hidden] { display:none; } #need p { margin:4px 0 8px; font-size:13px; } #need input { flex:1; min-width:0; } #needMsg:empty { display:none; }
   #news { background:var(--chg); color:var(--chgInk); border-radius:12px; padding:10px 12px; margin:10px 14px 0; }
   #news ul { margin:4px 0 8px; padding-left:18px; }
   .foot { font-size:12px; color:var(--sub); margin:0; }
@@ -134,6 +135,7 @@
 <body>
 <header id="hd"><div id="clk"></div><h1 id="who">시간표 알리미</h1><div class="hb"><button id="openUse" title="사용법" aria-label="사용법">❓<span> 사용법</span></button><button id="openRos" hidden>📋 명렬</button><button id="arr" hidden>✥ 배치 편집</button><button id="openSet">⚙ 설정</button></div></header>
 <div id="arrBar" hidden><span style="flex:1 1 200px">카드를 끌어 옮기고, 오른쪽 아래 모서리를 끌어 크기를 바꾸세요. 키보드는 화살표로 옮기고 Shift+화살표로 크기를 바꿔요.</span><button id="arrClk" hidden>🕐 시계를 카드로 꺼내 크기 조절</button><button id="arrReset">처음 배치로</button><button id="arrOk" class="pri">끝내기</button></div>
+<form id="need" hidden><b>🔒 열람 암호를 넣어 주세요</b><p>선생님들께 안내해 드린 암호예요. 이 컴퓨터에서는 한 번만 넣으면 돼요. 넣기 전에는 새로 바뀐 시간표를 받지 못해요.</p><div class="row"><input type="password" id="needIn" autocomplete="off" aria-label="열람 암호"><button class="pri">확인</button></div><p id="needMsg" role="status"></p></form>
 <section id="news" hidden aria-live="polite"></section>
 <main id="main"><p class="none">시간표를 불러오는 중…</p></main>
 <div id="fnd" hidden role="dialog" aria-modal="true" aria-labelledby="fndT"><div id="fndBox"></div></div>
@@ -193,7 +195,7 @@
   let sros = read('sros', null) || { list: [], cur: '' };   // 담당교과 명렬 {list: [{id, label, src, r: 명렬}], cur: 보고 있는 id}. 이 컴퓨터에만 저장
   let ros = read('ros', null), arr = false, drag = null, rosAll = false, calM = '';
   let st = null, updated = '', okAt = null, failed = false;
-  let news = read('news', []), mine = { todo: [], memo: '', dday: [], ev: {}, cool: true, cats: [], links: [['나이스', 'https://neis.go.kr'], ['K-에듀파인', 'https://klef.sen.go.kr'], ['개인시간표', 'https://ereverse01.github.io/work/personal-timetable/']], ...read('mine', {}) };
+  let news = read('news', []), mine = { todo: [], memo: '', dday: [], ev: {}, cool: true, cats: [], links: [['나이스', 'https://neis.go.kr'], ['K-에듀파인', 'https://klef.sen.go.kr']], ...read('mine', {}) };
   const today = () => TT.iso(new Date());
   let lastDay = today(), day = TT.school(lastDay), mealDay = day, meals = {}, editing = {};
 
@@ -208,16 +210,42 @@
     st = { data: await unpack(r.data), g12: await unpack(r.g12), cal: r.cal || {}, bell: await unpack(r.bell), chg: (chg && chg.CHG) || {} };
     updated = r.updated;
   }
+  // 서버가 잠겨 있으면 열람 암호로 받는다. 암호는 이 컴퓨터에만 저장. need: 암호를 받아야 하는지
+  let vp = read('vp', ''), need = false;
+  const askLoad = v => fetch(API, { method: 'POST', body: JSON.stringify({ a: 'load', vp: v }) }).then(r => r.json());
+  async function load() {
+    if (vp) { const r = await askLoad(vp); if (r.ok || r.locked) return r; }
+    const t = await fetch(API + '?a=load&t=' + Date.now()).then(r => r.text());
+    return t === 'LOCKED' ? { ok: false, locked: true } : JSON.parse(t);
+  }
+  const showNeed = () => { $('need').hidden = !need; };
+  $('need').addEventListener('submit', async e => {
+    e.preventDefault();
+    const v = $('needIn').value.trim(), b = $('need').querySelector('button'); if (!v) return;
+    b.disabled = true; $('needMsg').textContent = '확인하는 중…';
+    try {
+      const r = await askLoad(v);
+      if (!r.ok) { $('needMsg').textContent = '암호가 맞지 않아요.'; return; }
+      vp = v; write('vp', v); need = false; $('needIn').value = $('needMsg').textContent = ''; $('needIn').blur(); showNeed();
+      await apply(r); write('raw', r); okAt = new Date(); failed = false; check(); fillNames(); render();
+      if (!cfg.name && $('set').hidden) openSet();
+    } catch (err) { $('needMsg').textContent = '확인하지 못했어요. 인터넷 연결을 확인해 주세요.'; }
+    finally { b.disabled = false; }
+  });
   let retryT = 0, retryN = 0;
   const fillNames = () => { if (st && !$('tl').children.length) { $('tl').innerHTML = TT.teachers(st).map(t => '<option value="' + esc(t) + '">').join(''); $('sErr').textContent = ''; } };
   async function pull() {
     try {
       let r = await fetch(API + '?a=ver&t=' + Date.now()).then(r => r.json());
       if (!r.ok) throw 0;
-      if (!st || r.updated !== updated) {
-        if (!('data' in r)) r = await fetch(API + '?a=load&t=' + Date.now()).then(r => r.json());   // 저장소가 가벼운 확인(ver)을 지원하면 바뀌었을 때만 다 받음
-        await apply(r); write('raw', r); check();
+      need = !!r.locked && !vp;
+      if (!need && (!st || r.updated !== updated)) {
+        if (!('data' in r)) r = await load();   // 저장소가 가벼운 확인(ver)을 지원하면 바뀌었을 때만 다 받음
+        if (r.ok) { await apply(r); write('raw', r); check(); }
+        else if (r.locked) { need = true; vp = ''; write('vp', ''); }   // 담당자가 암호를 바꿈 → 저장된 시간표는 그대로 두고 다시 물음
+        else throw 0;
       }
+      showNeed();
       okAt = new Date(); failed = false;
     } catch (e) { failed = true; }
     clearTimeout(retryT); if (failed) retryT = setTimeout(pull, retryN < 6 ? 15000 : 60000 + Math.random() * 60000); retryN = failed ? retryN + 1 : 0;   // 컴퓨터를 막 켜서 인터넷이 늦게 붙는 때를 위해 금방 다시 시도
@@ -402,14 +430,14 @@
   const students = (r, rid, rows) => '<div class="st">' + (rows || r.rows).map(x => { const t = tag(r, x); return pupil(r, rid, x, t ? '<small>' + esc(t) + '</small>' : ''); }).join('') + '</div>';
   const tabs = (k, id) => sros.list.map(x => '<button data-' + k + '="' + x.id + '"' + (x.id === id ? ' class="pri" aria-pressed="true"' : '') + '>' + esc(x.label) + '</button>').join('');
   const notes = a => a.length ? '<div class="notes">' + a.map(x => '<span>' + esc(x) + '</span>').join('') + '</div>' : '';
-  const foot = () => { const f = $('foot'); if (f) f.innerHTML = (failed ? '⚠ 인터넷 연결을 확인해 주세요.' + (st ? ' 마지막으로 받은 시간표예요.' : '') : okAt ? '✔ ' + okAt.toTimeString().slice(0, 5) + ' 확인 · 바뀌면 알려 드려요' : '확인하는 중…') + ' <button data-now="1">지금 확인</button>'; };
+  const foot = () => { const f = $('foot'); if (f) f.innerHTML = (need ? '🔒 열람 암호를 넣으면 새 시간표를 받아요.' + (st ? ' 지금은 저장해 둔 시간표예요.' : '') : failed ? '⚠ 인터넷 연결을 확인해 주세요.' + (st ? ' 마지막으로 받은 시간표예요.' : '') : okAt ? '✔ ' + okAt.toTimeString().slice(0, 5) + ' 확인 · 바뀌면 알려 드려요' : '확인하는 중…') + ' <button data-now="1">지금 확인</button>'; };
   function render() {
     wear(cfg.theme);
     document.body.classList.toggle('dash', cfg.mode === 'dash');
     $('openRos').hidden = !ros && !sros.list.length;
     $('who').textContent = cfg.name ? cfg.name + ' 선생님' : '시간표 알리미';
     renderNews();
-    if (!st) { $('main').innerHTML = '<p class="none">' + (failed ? '시간표를 불러오지 못했어요. 인터넷이 연결되면 다시 불러와요.' : '시간표를 불러오는 중…') + '</p>'; return; }
+    if (!st) { $('main').innerHTML = '<p class="none">' + (need ? '열람 암호를 넣으면 시간표가 나와요.' : failed ? '시간표를 불러오지 못했어요. 인터넷이 연결되면 다시 불러와요.' : '시간표를 불러오는 중…') + '</p>'; return; }
     if (!cfg.name) { $('main').innerHTML = '<p>설정에서 이름을 골라 주세요.</p>'; return; }
     const list = cfg.mode === 'dash' ? ['today', ...(cfg.clkPos === 'card' ? ['clock'] : []), ...cfg.w.filter(k => k !== 'today' && WIDGETS[k])] : ['today'];
     const top = {}; document.querySelectorAll('#main .card').forEach(c => { top[c.dataset.k] = c.scrollTop; });
