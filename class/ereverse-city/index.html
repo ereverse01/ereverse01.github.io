@@ -7,8 +7,9 @@
 <meta name="claude:search" content="eReverse is a classroom web app where each student gets a random English nickname and an avatar and becomes a citizen of a shared city. The teacher posts activities and homework, students submit work, and the teacher hands out building materials that students use to build houses and shops on their own plot of land. Looks like a night-sky map with a grid of plots and a 3D floating-planet world map where each citizen's house stands. Similar to a classroom reward game or a tiny city builder.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700;800;900&family=Fredoka:wght@500..700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=Jua&family=Noto+Sans+KR:wght@400;500;700;800;900&family=Fredoka:wght@500..700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="wardrobe.css">
+<link rel="stylesheet" href="command.css">
 <style>
 /* Layout idea: ereverse night-sky look (navy gradient, cream text, star-yellow accent, glass cards, pill buttons). Home screen is a grid of land plots under a sticky pill tab bar. */
 :root{
@@ -153,6 +154,7 @@ body.walking .vslot{order:-1;flex:none;height:calc(100dvh - var(--top,100px) - 2
 .hallbg svg{display:block;width:100%;height:100%}
 body.hall main{max-width:860px;gap:16px}
 body.hall::before{display:none}
+body.cmd main{max-width:none;padding:0;display:block}
 .hall-h{display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap}
 .hall-h h2{background:rgba(20,26,53,.85);border:2px solid var(--star);border-radius:14px;padding:9px 18px;font-size:26px}
 .hall-h .btn{background:rgba(20,26,53,.85)}
@@ -464,11 +466,12 @@ function render(force){
   document.body.classList.toggle('village',S.tab==='village'||S.tab==='hub');
   document.body.classList.toggle('hall',S.tab==='place');
   document.body.classList.toggle('walking',!!S.walk&&(S.tab==='village'||S.tab==='hub'));
-  $app.innerHTML=(S.tab==='place'?'<div class="hallbg">'+EreverseHall.bg(S.place)+'</div>':'')+header()+'<main>'+body()+'</main>'+(S.modal?modalHTML():'')+(S.toast?'<div class="toast" role="status">'+esc(S.toast)+'</div>':'');
+  const room=S.tab==='place'&&S.place==='command';document.body.classList.toggle('cmd',room);
+  $app.innerHTML=(S.tab==='place'&&!room?'<div class="hallbg">'+EreverseHall.bg(S.place)+'</div>':'')+header()+'<main>'+body()+'</main>'+(S.modal?modalHTML():'')+(S.toast?'<div class="toast" role="status">'+esc(S.toast)+'</div>':'');
   if(foc){const n=document.getElementById(foc.id);if(n){n.focus({preventScroll:true});try{n.setSelectionRange(foc.s,foc.e);}catch(e){}}}
   window.scrollTo(0,y);
   const top=$app.querySelector('.top');if(top)document.documentElement.style.setProperty('--top',top.offsetHeight+'px');
-  syncWorld();syncExplore();syncVillage();syncHub();syncRoom();
+  syncWorld();syncExplore();syncVillage();syncHub();syncRoom();syncCmd();
 }
 
 /* ---------- 화면 ---------- */
@@ -866,8 +869,12 @@ function placeView(){
     const acts=openActs();
     inner+=acts.map(p=>mission(PL[placeOf(p)][0],esc(titleOf(p)),PL[placeOf(p)][1]+(p.due?' · 마감 '+esc(p.due):''),go(placeOf(p),'출발하기'),p.body)).join('');
     if(!acts.some(p=>placeOf(p)==='school'))inner+=mission('🏫','지문 단어 확인하고 단어장 만들기','Voca School · 언제나 열려 있어요',go('school','출발하기'));
-    h+=scrollBox('오늘의 미션',nick?esc(nick)+' 시민, 어서 와요! 미션을 골라 출발하세요.':'미션을 골라 출발하세요.',inner);
-    if(S.walk)h+='<div class="row" style="justify-content:center"><button class="btn primary" data-act="tab" data-tab="hub">🚶 밖으로 나가 걸어서 가기</button></div>';
+    /* 사령탑은 발전 단계마다 방이 바뀌는 3D 화면(command.js). 글은 .flat에 써 두고 3D가 켜지면 두루마리 위로 옮긴다 */
+    const g=growth(id), pct=g.need?Math.min(100,Math.round((g.have-g.prev)/(g.need-g.prev)*100)):100;
+    h='<div class="cmdroom" id="cmdslot" data-lv="'+g.lv+'" style="background-image:url(command/'+g.lv+'.jpg)"><div class="cmd-plate"><h2>'+pl[1]+' '+CMD_ROOMS[g.lv-1]+'</h2>'+ERA[g.lv-1]+' '+g.lv+'/'+TOP+'<br>'+(g.need?'다음 발전까지 활동 '+(g.need-g.have)+'번':'최고 단계')+'<i><u style="width:'+pct+'%"></u></i></div>'+
+      '<button class="cmd-x back" data-act="tab" data-tab="hub">'+(S.walk?'밖으로 나가기':'지도로')+'</button>'+(S.walk?'<button class="cmd-x out" data-act="tab" data-tab="hub">밖으로 나가 걸어서 가기</button>':'')+
+      '<section class="cmd-board flat c'+g.lv+'"'+(S.cmd==='fail'?'':' hidden')+'><h3 class="st">오늘의 미션</h3><p class="lead">'+(nick?esc(nick)+' 시민, 어디부터 가 볼까요?':'어디부터 가 볼까요?')+'</p>'+inner+'</section></div><div class="cmd-more">'+registerCard();
+    tail='';
   }else{
     if(id==='school')inner+=mission('🔤','지문 어휘 체크','모르는 단어로 단어장 시트를 만들면 보상 코드를 받아요. 코드를 집 짓기에 넣으면 집 디자인과 아이템을 고를 수 있어요.','<div class="row wide"><a class="btn primary" href="'+VOCA_URL+'">Voca School 수업 시작하기</a><button class="btn" data-act="tab" data-tab="house">보상 코드 입력하러 가기</button></div>');
     if(fresh.length)inner+=mission('📢','새 활동이 열렸어요','먼저 사령탑에서 안내를 받아 오세요!',go('command','사령탑 가기'));
@@ -884,7 +891,7 @@ function placeView(){
       (id==='command'?'':'<label class="row" style="margin:0;gap:6px"><input type="checkbox" id="pS" data-act="need-sub"'+(S.draft.pS!==false?' checked':'')+'>답안 제출 받기</label>')+
       '<button class="btn primary" data-act="act-add">올리기</button></div></div>';
   }
-  return h+tail;
+  return h+tail+(id==='command'?'</div>':'');
 }
 async function addAct(){
   const title=(S.draft.pT||'').trim(), id=S.place;
@@ -893,6 +900,39 @@ async function addAct(){
   S.draft.pT='';S.draft.pB='';toast('올렸어요.');
 }
 let hubHost=null;
+/* 사령탑 실내: 단계가 오르면 방도 새로 만든다. 다시 그릴 때는 3D를 그대로 두고 글만 바꾼다 */
+const CMD_ROOMS=['돌탑 관측실','증기 기관실','도시 상황실','첨단 관제실','구름 위 전망실','홀로그램 사령실','은하 사령부'];
+let cmdHost=null,cmdLive=null,cmdKey='';
+async function ensureCmd(){
+  S.cmd='loading';
+  try{
+    if(!window.THREE)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js');
+    if(!window.EreverseCommand)await loadScript('command.js');
+    S.cmd='ready';
+  }catch(e){S.cmd='fail';}
+  syncCmd();
+}
+function syncCmd(){
+  const slot=document.getElementById('cmdslot');
+  if(!slot){if(cmdKey){cmdKey='';cmdLive=null;window.EreverseCommand.stop();}return;}
+  if(!S.cmd){ensureCmd();return;}
+  const flat=slot.querySelector('.flat'), lv=Number(slot.dataset.lv), key=lv+'@'+S.openedAt;
+  if(S.cmd==='ready'){
+    if(!cmdHost){cmdHost=document.createElement('div');cmdHost.className='cmd-host';}
+    slot.prepend(cmdHost);
+    if(cmdKey!==key){
+      cmdKey=key;cmdLive=null;cmdHost.textContent='';
+      setTimeout(()=>{   // 방 사진이 먼저 보이게 한 박자 쉬고 3D를 만든다
+        if(cmdKey!==key)return;
+        try{cmdLive=window.EreverseCommand.mount(cmdHost,lv);}catch(e){console.error('cmd',e&&e.message||e);}
+        if(!cmdLive)S.cmd='fail';
+        syncCmd();
+      },60);
+    }
+    if(cmdLive&&flat){const t=flat.innerHTML;if(cmdLive.text!==t){cmdLive.text=t;cmdLive.board.innerHTML=t;}flat.remove();}
+  }
+  if(S.cmd==='fail'&&flat)flat.hidden=false;
+}
 async function ensureHub(){
   if(S.hub)return;S.hub='loading';
   try{
