@@ -315,7 +315,7 @@ function buildIslands() {
     k.bake(g);
     const sp = label("🏝 " + cls + "반", 0, 10); sp.position.set(p[0], 7, p[1]); islands.add(sp);
     const bg = new THREE.Group(); islands.add(bg); spans.push(bg);
-    const line = bridge(cls), n = line.length - 1, deck = (x, z) => { let b = 0, bd = 1e9; line.forEach((q, i) => { const d = (q[0] - x) ** 2 + (q[1] - z) ** 2; if (d < bd) { bd = d; b = i; } }); return Math.max(0.3 + Math.sin(b / n * Math.PI) * 1.7, main.land.height(x, z)); };
+    const line = bridge(cls), n = line.length - 1, deck = (x, z) => { let b = 0, bd = 1e9; line.forEach((q, i) => { if (!i) return; const a = line[i - 1], dx = q[0] - a[0], dz = q[1] - a[1], u = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz))), d = (a[0] + dx * u - x) ** 2 + (a[1] + dz * u - z) ** 2; if (d < bd) { bd = d; b = i - 1 + u; } }); return Math.max(0.3 + Math.sin(b / n * Math.PI) * 1.7, main.land.height(x, z)); };
     spanList.push({ cls: cls, line: line, deck: deck });
     signs(cls, line, deck, bg);
     /* 다리: 나무다리 → 콘크리트 아치교 → 하얀 사장교 → 빛의 고리 다리 */

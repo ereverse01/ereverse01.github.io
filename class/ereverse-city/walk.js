@@ -30,11 +30,11 @@ addEventListener("blur", () => { for (const k in keys) keys[k] = false; });
 
 function create(W) {
   if (!document.getElementById("wk-css")) { const s = document.createElement("style"); s.id = "wk-css"; s.textContent = CSS; document.head.appendChild(s); }
-  const cam = new THREE.PerspectiveCamera(68, 1, 0.08, 420), ui = document.createElement("div"); ui.className = "wk"; ui.hidden = true; ui.tabIndex = -1;
+  const cam = new THREE.PerspectiveCamera(68, 1, 0.15, 420), ui = document.createElement("div"); ui.className = "wk"; ui.hidden = true; ui.tabIndex = -1;
   ui.innerHTML = '<button type="button" class="wk-goal" hidden><i>↑</i><span></span></button><button type="button" class="wk-exit">🗺 지도로 보기</button><button type="button" class="wk-menu" hidden>📋 활동 메뉴</button><div class="wk-tip"></div><button type="button" class="wk-in" hidden></button><div class="wk-joy" aria-hidden="true"><i></i></div>';
   W.host.appendChild(ui);
   const $ = c => ui.querySelector(c), goalEl = $(".wk-goal"), inEl = $(".wk-in"), tip = $(".wk-tip"), joyEl = $(".wk-joy"), knob = joyEl.firstChild, joy = { x: 0, z: 0 };
-  let on = false, x = 0, z = 0, y = 0, yaw = 0, pitch = 0, bob = 0, to = null, spots = [], solids = [], armed = true, near = null, opts = {}, last = 0, placed = false, slow = 0, tipT = 0, keep = null, goal = null, stuck = 0, goalAt = 0;
+  let on = false, x = 0, z = 0, y = 0, yaw = 0, pitch = 0, to = null, spots = [], solids = [], armed = true, near = null, opts = {}, last = 0, placed = false, slow = 0, tipT = 0, keep = null, goal = null, stuck = 0, goalAt = 0;
   const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 26, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0xffd84d, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false, fog: false })); beam.visible = false; W.scene.add(beam);
 
   /* ---------- 길: 길과 광장 밖으로는 나가지 않는다 ---------- */
@@ -86,22 +86,25 @@ function create(W) {
     yaw = Math.atan2(-ux, -uz); pitch = 0; to = null; armed = false; stopJoy(); for (const k in keys) keys[k] = false;
     opts.onEnter(s.id);
   }
+  let pace = 1 / 60, eyeAt = null;
   function step(now) {
-    if (!on) return; const ms = Math.min(100, now - (last || now)), dt = Math.min(0.05, ms / 1000); last = now;
+    if (!on) return; const ms = Math.min(100, now - (last || now)), raw = Math.min(0.05, ms / 1000); last = now; pace += (raw - pace) * 0.2; const dt = raw ? pace : 0;   // 그림 간격이 들쭉날쭉해도 걸음은 고르게
     if (ms > 40) { if (++slow > 45) { slow = 0; const r = W.renderer.getPixelRatio(); if (r > 0.8) { W.renderer.setPixelRatio(Math.max(0.75, r * 0.75)); resize(); } } } else if (slow) slow -= 0.5;   // 느린 기기에서는 그림을 조금 거칠게
-    let f = (keys.f ? 1 : 0) - (keys.b ? 1 : 0) - joy.z; const turn = (keys.tl ? 1 : 0) - (keys.tr ? 1 : 0) - joy.x * Math.abs(joy.x);
+    let f = (keys.f ? 1 : 0) - (keys.b ? 1 : 0) - joy.z, side = Math.max(0, Math.abs(joy.x) - 0.3) / 0.7; const turn = (keys.tl ? 1 : 0) - (keys.tr ? 1 : 0) - Math.sign(joy.x) * side * side;   // 곧장 밀 때 손가락이 조금 흔들려도 고개는 돌지 않는다
     yaw += turn * dt * 1.8; if (f || turn) to = null;
     while (to && Math.hypot(to[0][0] - x, to[0][1] - z) < (to.length > 1 ? 0.9 : 0.4)) { to.shift(); if (!to.length) to = null; }
     if (to) { const dx = to[0][0] - x, dz = to[0][1] - z; { let a = Math.atan2(-dx, -dz) - yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); yaw += a * Math.min(1, dt * 7); if (Math.abs(a) < 0.9) f = 1; } }
     if (f > 0 && !to && Math.abs(turn) < 0.35 && !drag) steer(dt);
     const moving = !!f;
     if (moving) {
-      const sp = W.speed * (keys.run ? 1.8 : 1) * dt * f, ox = x, oz = z; go(-Math.sin(yaw) * sp, -Math.cos(yaw) * sp); bob += dt * 9;
+      const sp = W.speed * (keys.run ? 1.8 : 1) * dt * f, ox = x, oz = z; go(-Math.sin(yaw) * sp, -Math.cos(yaw) * sp);
       stuck = Math.hypot(x - ox, z - oz) > Math.abs(sp) * 0.2 ? 0 : stuck + dt; if (to && stuck > 1.2) to = null;
     }
     if (tipT && now > tipT) { tip.hidden = true; tipT = 0; }
-    const h = W.height(x, z), ty = h === null ? y : h; y += (ty - y) * Math.min(1, dt * 12);
-    cam.position.set(x, y + W.eye + (moving && !reduce ? Math.sin(bob) * 0.045 : 0), z); cam.rotation.set(pitch, yaw, 0, "YXZ"); if (W.scene.userData.era !== airEra) { keep[0] = W.scene.background; air(); } if (dome) dome.position.copy(cam.position);
+    const h = W.height(x, z), ty = h === null ? y : h; y += (ty - y) * Math.min(1, dt * 9);
+    /* 보는 자리는 부드럽게 따라간다. 걸음에 맞춘 흔들림은 어지러워서 넣지 않는다 */
+    const jump = !eyeAt || Math.hypot(x - eyeAt.x, z - eyeAt.z) > 2.5; if (jump) eyeAt = { x, y, z }; else { const s = Math.min(1, dt * 14); eyeAt.x += (x - eyeAt.x) * s; eyeAt.y += (y - eyeAt.y) * s; eyeAt.z += (z - eyeAt.z) * s; }
+    cam.position.set(eyeAt.x, eyeAt.y + W.eye, eyeAt.z); cam.rotation.set(pitch, yaw, 0, "YXZ"); if (W.scene.userData.era !== airEra) { keep[0] = W.scene.background; air(); } if (dome) dome.position.copy(cam.position);
     /* 문 앞 */
     let best = null, bd = 1e9; for (const p of spots) { const d = Math.hypot(p.x - x, p.z - z); if (d < p.near && d < bd) { bd = d; best = p; } }
     if (best !== near) { near = best; inEl.hidden = !near; if (near) inEl.textContent = near.label; }
@@ -172,7 +175,7 @@ function create(W) {
     camera: cam, step, resize, refresh, setPeers, walkTo(p) { walkTo(p[0], p[1]); }, goTo(id) { const p = spots.find(q => q.id === id); if (p) toSpot(p); return !!p; }, onRoad, get walking() { return !!to; },
     get on() { return on; }, get placed() { return placed; }, pos: () => ({ x, z, yaw }),
     /* 어디에 서서 어디를 볼지 */
-    put(p, look) { pave(); [x, z] = onRoad(p[0], p[1]); y = W.height(x, z) || 0; if (look) yaw = Math.atan2(-(look[0] - x), -(look[1] - z)); pitch = 0; to = null; armed = false; placed = true; },
+    put(p, look) { pave(); [x, z] = onRoad(p[0], p[1]); y = W.height(x, z) || 0; if (look) yaw = Math.atan2(-(look[0] - x), -(look[1] - z)); pitch = 0; to = null; armed = false; placed = true; eyeAt = null; },
     start(o) {
       opts = o; if (on) return; on = true; live.add(ui); refresh(); last = 0; keep = [W.scene.background, W.scene.fog, W.renderer.getPixelRatio()]; ui.hidden = false; $(".wk-menu").hidden = !o.menu;
       air();

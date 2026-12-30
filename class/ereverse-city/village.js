@@ -54,8 +54,8 @@ function buildWorld(cls, era) {
   if (world) { scene.remove(world); EreverseModels.dispose(world); }
   world = new THREE.Group(); scene.add(world); movers = []; folk = []; cur = L().villageBase(world, cls, true, era); cur.cls = cls; cur.era = era;
   const H = cur.land.height, v = cur.layout, g = v.gate;
-  for (let i = 0; i < 9; i++) mesh(world, box(2.4, 0.18, 0.75), mat([0, i % 2 ? 0xb98a52 : 0xa87b46, 0xc3c9d0, 0xf4f7ff, 0xf4f7ff, i % 2 ? 0x9c5a44 : 0xb06a50, 0xfdfbf6, 0x4a35a0][era]), g[0], 0.22, g[1] + i * 0.85);
-  [1, 4, 8].forEach(i => [-1.1, 1.1].forEach(x => mesh(world, L().cyl(0.14, 0.14, 1.6, 6), era === 5 ? mat(0x3a4350) : era === 6 ? mat(0xf0bf4a, { emissive: 0x9a6a10 }) : era >= 3 ? mat(0x6ff2ff, { emissive: 0x22c4e4 }) : mat(0x7a5230), g[0] + x, -0.4, g[1] + i * 0.85)));
+  for (let i = 0; i < 9; i++) mesh(world, box(2.4, 0.18, 0.75), mat([0, i % 2 ? 0xb98a52 : 0xa87b46, 0xc3c9d0, 0xf4f7ff, 0xf4f7ff, i % 2 ? 0x9c5a44 : 0xb06a50, 0xfdfbf6, 0x4a35a0][era]), g[0], 0.42, g[1] + i * 0.85);
+  [1, 4, 8].forEach(i => [-1.1, 1.1].forEach(x => mesh(world, L().cyl(0.14, 0.14, 1.6, 6), era === 5 ? mat(0x3a4350) : era === 6 ? mat(0xf0bf4a, { emissive: 0x9a6a10 }) : era >= 3 ? mat(0x6ff2ff, { emissive: 0x22c4e4 }) : mat(0x7a5230), g[0] + x, -0.15, g[1] + i * 0.85)));
   [4, 14, 24].forEach(i => { const p = v.spine[Math.min(i, v.spine.length - 1)]; L().lamp(world, p[0] + 1.7, H(p[0] + 1.7, p[1]), p[1], era); });
   if (era > 1) for (let i = 4; i < v.loop.length; i += 9) { const a = v.loop[i], b = v.loop[i - 1], l = Math.hypot(a[0] - b[0], a[1] - b[1]), x = a[0] - (a[1] - b[1]) / l * 1.8, z = a[1] + (a[0] - b[0]) / l * 1.8; if (!v.lots.some(q => Math.hypot(q.x - x, q.z - z) < 2.8)) L().lamp(world, x, H(x, z), z, era); }
   L().bake(world);
@@ -111,7 +111,7 @@ function thick(l) { return Math.max(0.3, Math.min(1.7, ...cur.layout.lots.filter
 function walker() {
   return W || (W = EreverseWalk.create({
     host: host, scene: scene, renderer: renderer, eye: 1.7, speed: 5.5, see: 26, far: 26, size: 0.85,
-    height(x, z) { const g = cur.layout.gate; if (Math.abs(x - g[0]) < 0.95 && z > g[1] - 0.6 && z < g[1] + 7.4) return Math.max(0.32, cur.land.height(x, z)); return Math.max(0.08, cur.land.height(x, z)) + 0.12; },
+    height(x, z) { const g = cur.layout.gate; if (Math.abs(x - g[0]) < 0.95 && z > g[1] - 0.6 && z < g[1] + 7.4) return Math.max(0.52, cur.land.height(x, z) + 0.12); return Math.max(0.08, cur.land.height(x, z)) + 0.12; },
     solids: () => cur.layout.lots.filter(l => shown.lots[l.n]).map(l => ({ x: l.x, z: l.z, r: thick(l), h: 3 })).concat(cur.trees.map(p => ({ x: p[0], z: p[1], r: 0.45, h: 1.6 }))),
     spots: () => cur.layout.lots.map(l => { const o = shown.lots[l.n]; return o ? { id: l.n, x: l.x, z: l.z, r: thick(l) + 0.55, near: 5, auto: true, label: o.mine ? "🏠 우리 집에 들어가기" : "🏠 " + o.nick + "의 집에 놀러 가기" } : shown.canPick ? { id: l.n, x: l.x, z: l.z, r: 1, near: 3.2, label: "🏡 " + l.n + "번을 내 집터로 고르기" } : null; }).filter(Boolean)
       .concat([{ id: "gate", x: cur.layout.gate[0], z: cur.layout.gate[1] + 7.4, r: 1.3, near: 5, auto: true, label: "🌉 다리 건너 본도로 가기" }]),

@@ -60,7 +60,7 @@ const SOIL = [0, [0x6fae45, 0xa9d65f, 0x5f9a48, 0xf3dfa8, 0xcdb982], [0x68b04c, 
 /* 하늘·바다·조명을 단계에 맞춘다. o: { scene, sea, hemi, sun } */
 function sky(o, era) { const k = SKY[era]; o.scene.userData.era = era; if (window.EreverseSky) EreverseSky.ground(o.scene, era); o.scene.background = new THREE.Color(k.bg); o.sea.material = mat(k.sea, { transparent: true, opacity: 0.86 }); o.hemi.color.set(k.hemi); o.hemi.groundColor.set(k.gnd); o.hemi.intensity = k.hi; o.sun.color.set(k.sun); o.sun.intensity = k.si; }
 /* ---------- 섬 지형 ---------- */
-/* opt: seed, R(평균 반지름), hill(언덕 높이), pads:[{x,z,r}] 평평하게 다질 곳 */
+/* opt: seed, R(평균 반지름), hill(언덕 높이), flat(언덕 없는 평지. 반 섬), level(길·집터를 다지는 높이), pads:[{x,z,r}] 평평하게 다질 곳 */
 function island(opt) {
   const n1 = noise(opt.seed), n2 = noise(opt.seed + 9), R = opt.R, p1 = opt.seed % 7, p2 = opt.seed % 5;
   const radius = a => R * (1 + 0.11 * Math.sin(2 * a + p1) + 0.08 * Math.sin(3 * a + p2 * 2) + 0.05 * Math.sin(7 * a + p1 * 3) + 0.025 * Math.sin(13 * a + p2));
@@ -68,7 +68,7 @@ function island(opt) {
     const d = Math.hypot(x, z) / radius(Math.atan2(z, x));
     const hills = Math.pow(n1(x * 0.085 + 3, z * 0.085 + 5), 2.6) * opt.hill * 1.5 + n2(x * 0.16, z * 0.16) * 0.9 - 0.35;
     const edge = smooth(0.6, 1, d);
-    return (0.45 + Math.max(0, hills) * (1 - edge)) * (1 - smooth(0.9, 1.1, d)) - 1.5 * smooth(0.93, 1.12, d);
+    return (0.45 + Math.max(0, opt.flat ? 0 : hills) * (1 - edge)) * (1 - smooth(0.9, 1.1, d)) - 1.5 * smooth(0.93, 1.12, d);
   };
   const pads = (opt.pads || []).map(p => ({ x: p.x, z: p.z, r: p.r, h: opt.level || Math.max(0.3, raw(p.x, p.z)) }));
   const height = (x, z) => {
@@ -234,7 +234,7 @@ function routeToGate(cls, n) {
   for (let k = i; k !== j; k = (k + step + n2) % n2) out.push(v.loop[k]);
   return out.concat(home);
 }
-function villageLand(cls, hill) { const v = layout(cls); return island({ seed: v.seed, R: v.R, hill: hill, pads: v.lots.map(l => ({ x: l.x, z: l.z, r: 3 })) }); }
+function villageLand(cls, hill) { const v = layout(cls); const land = island({ seed: v.seed, R: v.R, hill: hill, level: 0.45, flat: true, pads: v.lots.map(l => ({ x: l.x, z: l.z, r: 3 })) }); land.level([v.loop.concat([v.loop[0]]), v.spine, v.cross].concat(v.lots.map(l => l.path))); return land; }
 /* 마을의 땅·길·나무. detail 이 낮으면(본도 지도의 작은 섬) 소품을 줄인다 */
 function villageBase(parent, cls, detail, era) {
   era = era || 1;
