@@ -54,7 +54,10 @@ function ago(t) {
 // 한 반이 한꺼번에 쓰면 구글이 가끔 거절하므로 조금씩 쉬었다 다시 보냄 (글 id가 같아 두 번 저장되지 않음)
 async function call(body) {
   let r;
-  if (DEMO) r = await window.demoApi(body);
+  const early = window.early; window.early = null;
+  if (early && body.action === "load" && early.id === body.board && early.rev === body.rev) r = await early.res;
+  if (r && r.error !== "server") {}
+  else if (DEMO) r = await window.demoApi(body);
   else for (let i = 0; ; i++) {
     try {
       const res = await fetch(API, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body), signal: AbortSignal.timeout ? AbortSignal.timeout(70000) : undefined });
@@ -98,17 +101,19 @@ const radios = (cls, legend, name, list, picked, face) => h("fieldset", {}, h("l
 
 /* ---------- 선생님 첫 화면 ---------- */
 let boards = [], groupBy = "klass", fKlass = "", fAct = "";
-async function home() {
+async function home(changed) {
   document.title = NAME; wear(store.get(localStorage, "home"));
   if (!pw) return gate();
-  app.replaceChildren(h("p.empty", {}, "판을 불러오는 중…"));
+  const before = changed === true || !boards.length ? "" : JSON.stringify(boards);
+  before ? drawHome() : app.replaceChildren(h("p.empty", {}, "판을 불러오는 중…"));
   try { boards = (await call({ action: "boards", pw })).boards; }
   catch (e) {
     if (location.hash.startsWith("#b=")) return;
-    if (e.code === "forbidden" || e.code === "nopassword") { pw = ""; store.set(sessionStorage, "pw", ""); return gate(e.message); }
+    if (e.code === "forbidden" || e.code === "nopassword") { pw = ""; store.set(sessionStorage, "pw", ""); boards = []; return gate(e.message); }
+    if (before) return toast("판 목록을 새로 받지 못했어요. 잠시 뒤 다시 열어 주세요.");
     return app.replaceChildren(h("div.empty", {}, h("p", {}, e.message), h("button.btn", { onclick: home }, "다시 불러오기")));
   }
-  if (!location.hash.startsWith("#b=")) drawHome();
+  if (!location.hash.startsWith("#b=") && JSON.stringify(boards) !== before) drawHome();
 }
 const logo = () => h("h1.logo", {}, NAME);
 function gate(msg) {
@@ -141,7 +146,7 @@ function boardCard(b) {
     h("a", { href: "#b=" + b.id }, thumb(b.theme),
       h("div.info", {}, h("h3", {}, b.title), h("small", {}, [b.klass, b.act, `글 ${b.count}개`].filter(Boolean).join(" · ")))),
     h("div.tools", {}, h("button.link", { onclick: () => share(b) }, "주소·QR"), h("button.link", { onclick: () => boardForm(b) }, "고치기"),
-      h("button.link", { onclick: () => ask("판을 지울까요?", `‘${b.title}’ 판이 목록에서 사라지고 학생들도 들어올 수 없어요.`, "판 지우기", async () => { await call({ action: "editBoard", pw, id: b.id, deleted: true }); home(); }) }, "지우기")));
+      h("button.link", { onclick: () => ask("판을 지울까요?", `‘${b.title}’ 판이 목록에서 사라지고 학생들도 들어올 수 없어요.`, "판 지우기", async () => { await call({ action: "editBoard", pw, id: b.id, deleted: true }); home(true); }) }, "지우기")));
 }
 function boardForm(b, after) {
   const lists = [["dlK", "klass"], ["dlA", "act"]].map(([id, k]) => h("datalist", { id }, uniq(k).map(x => h("option", { value: x }))));
@@ -165,7 +170,7 @@ function boardForm(b, after) {
       toast(ks.length > 1 ? `판 ${ks.length}개를 만들었어요.` : "판을 만들었어요.");
     }
     store.set(localStorage, "look", base.theme);
-    closeDlg(); after ? after() : home();
+    closeDlg(); after ? after() : home(true);
   });
   dlg.className = "mid";
 }
@@ -251,7 +256,7 @@ const photoKeep = new Set();  // 지금 받는 중인 사진
 let outbox = [];
 const unsaved = () => outbox.some(o => o.state !== "sent");
 const shown = () => { const got = new Set(cur.posts.map(p => p.id)); return [...cur.posts, ...outbox.filter(o => o.board === cur.id && !got.has(o.id))]; };
-const looks = () => JSON.stringify([cur.board, shown().map(({ body, ...p }) => p)]); // 화면에 보일 내용. 마지막으로 그린 것과 다를 때만 다시 그림
+const looks = () => JSON.stringify([cur.loaded, cur.board, shown().map(({ body, ...p }) => p)]); // 화면에 보일 내용. 마지막으로 그린 것과 다를 때만 다시 그림
 const redraw = o => { if (cur && cur.board && cur.id === o.board) drawBoard(); };
 async function send(o) {
   o.state = "wait"; redraw(o);
@@ -263,15 +268,32 @@ async function send(o) {
 }
 addEventListener("beforeunload", e => { if (unsaved()) { e.preventDefault(); e.returnValue = ""; } });
 
+// 연 적 있는 판은 지난 내용을 먼저 보여 줌 (이 기기에 최근 6개만, 사진은 빼고)
+const seen = {
+  get: id => { try { return DEMO ? null : JSON.parse(store.get(localStorage, "b." + id) || "null"); } catch (e) { return null; } },
+  put(me) {
+    if (DEMO) return;
+    let list; try { list = JSON.parse(store.get(localStorage, "seen") || "[]"); } catch (e) { list = []; }
+    list = [me.id, ...list.filter(x => x !== me.id)];
+    list.splice(6).forEach(seen.drop);
+    store.set(localStorage, "seen", JSON.stringify(list));
+    seen.drop(me.id); store.set(localStorage, "b." + me.id, JSON.stringify({ rev: me.rev, board: me.board, posts: me.posts }));
+  },
+  drop(id) { try { localStorage.removeItem("postboard.b." + id); } catch (e) {} },
+};
 async function openBoard(id) {
-  const me = cur = { id, rev: "", board: null, posts: [], sig: "", asked: 0, got: 0 };
+  const me = cur = { id, rev: "", board: null, posts: [], sig: "", asked: 0, got: 0, loaded: false };
+  const old = seen.get(id), known = boards.find(b => b.id === id);
+  if (old) Object.assign(me, old, { loaded: true });
+  else if (known) me.board = known;
+  if (me.board) { drawBoard(); return refresh(me); }
   app.replaceChildren(h("p.empty", {}, "판을 불러오는 중…"));
   await refresh(me);
 }
 async function refresh(me = cur) {
   clearTimeout(timer);
   if (!me || me !== cur) return;
-  if (!document.hidden || !me.board) {
+  if (!document.hidden || !me.loaded) {
     const turn = ++me.asked, sent = outbox.filter(o => o.state === "sent");
     try {
       const r = await call({ action: "load", board: me.id, rev: me.rev });
@@ -280,13 +302,14 @@ async function refresh(me = cur) {
       if (!r.same) {
         const ids = new Set(r.posts.map(p => p.id));
         outbox = outbox.filter(o => o.board !== me.id || !(ids.has(o.id) || sent.includes(o)));
-        Object.assign(me, { rev: r.rev, board: r.board, posts: r.posts });
+        Object.assign(me, { rev: r.rev, board: r.board, posts: r.posts, loaded: true });
+        seen.put(me); boards = boards.map(b => b.id === me.id ? { ...b, ...r.board } : b);
         if (looks() !== me.sig) drawBoard();
       }
     } catch (e) {
       if (me !== cur) return;
-      if (!me.board || e.code === "noboard") {
-        me.board = null;
+      if (!me.loaded || e.code === "noboard") {
+        me.board = null; me.loaded = false; if (e.code === "noboard") seen.drop(me.id);
         app.replaceChildren(h("div.empty", {}, h("p", {}, e.message), h("button.btn", { onclick: () => openBoard(me.id) }, "다시 불러오기")));
         return;
       }
@@ -306,11 +329,11 @@ function drawBoard() {
   const wall = h("div.wall");
   const y = scrollY;
   app.replaceChildren(h(`div.board.t-${l.pat[0]}.fix-${l.pat[2]}`, {},
-    h("div.top", {}, h("div", {}, h("h1", {}, b.title), h("p", {}, [b.klass, b.act, `글 ${tops.length}개`].filter(Boolean).join(" · "))),
+    h("div.top", {}, h("div", {}, h("h1", {}, b.title), h("p", {}, [b.klass, b.act, cur.loaded && `글 ${tops.length}개`].filter(Boolean).join(" · "))),
       h("div.row", {}, h("div.seg", {}, seg("new", "최신순"), seg("old", "오래된순")),
         pw && [h("button.btn", { onclick: () => share(b) }, "주소·QR"), h("button.btn", { onclick: () => boardForm(b, () => { cur.rev = ""; refresh(); }) }, "디자인·제목"),
           h("button.btn", { onclick: e => exportXlsx(e.target, [b], [b.title, b.klass].filter(Boolean).join("_")) }, "엑셀로 받기"), h("a.btn", { href: "#" }, "판 목록")])),
-    tops.length ? wall : h("p.blank", {}, "아직 붙은 글이 없어요. 첫 글을 붙여 보세요."),
+    tops.length ? wall : h("p.blank", {}, cur.loaded ? "아직 붙은 글이 없어요. 첫 글을 붙여 보세요." : "글을 불러오는 중…"),
     h("button.btn.main.fab", { onclick: () => postForm() }, "글 붙이기")));
   layout(wall, tops);
   scrollTo(0, y);
@@ -320,12 +343,12 @@ function layout(wall, tops) {
   if (!tops.length) return;
   const n = Math.max(1, Math.floor((wall.clientWidth + 18) / 268)), cols = Array.from({ length: n }, () => h("div.colm"));
   wall.dataset.n = n; wall.append(...cols);
-  const seen = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { seen.unobserve(e.target); needPhoto(e.target.dataset.id); } }, { rootMargin: "300px" });
+  const eye = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { eye.unobserve(e.target); needPhoto(e.target.dataset.id); } }, { rootMargin: "300px" });
   const own = mine(), heights = cols.map(() => 0);
   for (const p of tops) {
     const i = heights.indexOf(Math.min(...heights)), el = memo(p, own);
     cols[i].append(el); heights[i] += el.offsetHeight + 22;
-    el.querySelectorAll(".photo").forEach(x => { if (!setPhoto(x)) seen.observe(x); });
+    el.querySelectorAll(".photo").forEach(x => { if (!setPhoto(x)) eye.observe(x); });
   }
 }
 function memo(p, own) {

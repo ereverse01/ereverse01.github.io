@@ -111,11 +111,11 @@ legend { padding:0; margin-bottom:6px; }
 .board::before,.thumb::before { content:""; position:absolute; inset:0; z-index:-1; background:var(--wall,none); pointer-events:none; }
 .thumb { isolation:isolate; }
 
-/* 판 안쪽(과 거기서 열리는 창, 미리보기)은 푸어스토리. 첫 화면은 하이멜로디 */
-body.in, .board { --title:"Poor Story","Gowun Dodum","Malgun Gothic",sans-serif; }
-body.in :is(.btn,.seg button,.memo h3,.reply b,.board .top h1,.box h2), .board :is(h1,h3) { -webkit-text-stroke:0; }
-body.in .btn { font-size:18px; } body.in .seg button { font-size:18px; } body.in .box h2 { font-size:32px; }
-body.in .board .top h1 { font-size:clamp(32px,5.4vw,54px); } body.in .memo h3 { font-size:23px; } body.in .reply b { font-size:17px; }
+/* 판 안쪽(과 거기서 열리는 창, 미리보기)은 나눔고딕. 첫 화면은 하이멜로디 */
+body.in, .board { --title:"Nanum Gothic","Gowun Dodum","Malgun Gothic",sans-serif; }
+body.in :is(.btn,.seg button,.memo h3,.reply b,.board .top h1,.box h2), .board :is(h1,h3) { -webkit-text-stroke:0; font-weight:700; }
+body.in .btn { font-size:16px; } body.in .seg button { font-size:16px; } body.in .box h2 { font-size:26px; }
+body.in .board .top h1 { font-size:clamp(27px,4.4vw,44px); } body.in .memo h3 { font-size:19px; } body.in .reply b { font-size:15px; }
 
 /* 판 무늬. 색은 배색의 판 색(--wallc)과 글자 색에서 나옴 */
 .board,.thumb,.pat { color:var(--wallInk); background:var(--pat,linear-gradient(transparent,transparent)),linear-gradient(var(--wallc),var(--wallc)); --l:color-mix(in srgb,currentColor 13%,transparent); --w:#ffffff38; }
