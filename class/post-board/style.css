@@ -21,11 +21,7 @@ a.btn { text-decoration:none; display:inline-grid; place-items:center; }
 /* 선생님 첫 화면 */
 .home { padding-bottom:80px; }
 .home > * { max-width:1180px; margin-left:auto; margin-right:auto; padding-left:20px; padding-right:20px; }
-/* 색종이를 오려 붙인 제목 */
-.logo { display:flex; gap:6px; font:400 46px/1 var(--title); color:var(--ink); }
-.logo span { display:grid; place-items:center; width:72px; height:72px; border-radius:6px; --c:#ffd43b; background:var(--c); transform:rotate(-5deg); }
-.logo span:nth-child(2) { --c:#ff9eb0; transform:translateY(5px) rotate(3deg); }
-.logo span:nth-child(3) { --c:#8fe3bd; transform:rotate(-2deg); }
+.logo { font:400 58px/1.1 var(--title); color:var(--ink); letter-spacing:.02em; }
 .home header { max-width:none; background:#d3d3d0; padding:30px max(20px,calc((100% - 1140px)/2)) 34px; display:flex; flex-wrap:wrap; gap:20px; align-items:center; justify-content:space-between; margin-bottom:26px; }
 .row { display:flex; flex-wrap:wrap; gap:12px; align-items:center; }
 .filters { margin-bottom:8px; }
@@ -103,7 +99,7 @@ legend { padding:0; margin-bottom:6px; }
 .big { max-width:100%; max-height:78dvh; margin:0 auto; display:block; }
 #toast { position:fixed; left:50%; bottom:92px; transform:translateX(-50%); background:var(--bar); color:#fff; padding:12px 20px; border-radius:14px; opacity:0; pointer-events:none; transition:opacity .2s; z-index:9; width:max-content; max-width:90vw; }
 #toast.on { opacity:1; }
-@media (max-width:520px) { .logo { gap:4px; font-size:38px; } .logo span { width:min(60px,16.5vw); height:min(60px,16.5vw); } .two { grid-template-columns:1fr; } .board { padding:16px 14px 110px; } }
+@media (max-width:520px) { .logo { font-size:min(54px,15vw); } .two { grid-template-columns:1fr; } .board { padding:16px 14px 110px; } }
 @media (prefers-reduced-motion:reduce) { * { transition:none !important; } }
 
 /* 스킨이 판 위에 덧씌우는 막 */

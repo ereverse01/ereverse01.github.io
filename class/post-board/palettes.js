@@ -17,10 +17,9 @@
   const mix = (a, b, n) => `color-mix(in srgb,${a},${b} ${n}%)`, fade = (c, n) => `color-mix(in srgb,${c} ${n}%,transparent)`;
   const css = Object.entries(P).map(([id, p]) => {
     const all = `[data-pal=${id}]`, s = `${all}:not([data-skin=neon])`, neon = `${all}[data-skin=neon]`, night = n => mix(p.head, "#05060c", n);
-    const logo = [0, 3, 5].map((m, i) => `${all} .logo span:nth-child(3n+${i + 1}){--c:${p.memo[m]}}`).join("");
     return `${all}{--shade:${p.dark ? "#101114" : p.ink};--hi:${fade(mix(p.wall, "#fff", 55), 60)};--lo:${fade(mix(p.wall, "#000", 58), 62)};--wallc:${p.wall};--wallInk:${p.wallInk}}
 ${s}[data-skin]{--ink:${p.ink};--soft:${p.soft};--desk:${p.desk};--blue:${p.head};--sticky:${p.main};--on:${p.on};--bar:${p.dark ? "#0e0f12" : p.ink};--btn:${p.btn || "#fff"};--card:${p.card || "#fff"};--field:${p.field || "#fff"};--edge:${p.edge || p.soft};--mink:${p.dark ? "#24221e" : p.ink};--msoft:${p.dark ? "#3d3a34" : mix(p.ink, "#fff", 8)};--focus:${p.main};${p.dark ? "--err:#ffaa9c;" : ""}}
-body${s}{background:${p.desk}}${logo}
+body${s}{background:${p.desk}}
 ${s}[data-skin=paper] .memo::before{--pin:${p.main}}${s}[data-skin=clay] .memo::before{background-color:${p.main}}
 ${neon}{--tube:${p.tube[0]};--tube2:${p.tube[1]};--sticky:${p.tube[0]};--on:#1a1210;--desk:${night(62)};--blue:${night(40)};--btn:${night(28)};--card:${night(48)};--field:${night(74)};--fill:${fade(night(64), 93)};--edge:${mix(p.tube[1], "#000", 35)};--bar:${night(84)};--wallc:${night(50)};--wallInk:#fff}`;
   }).join("\n");

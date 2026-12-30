@@ -110,7 +110,7 @@ async function home() {
   }
   if (!location.hash.startsWith("#b=")) drawHome();
 }
-const logo = () => h("h1.logo", { "aria-label": NAME }, [...NAME].map(c => h("span", { "aria-hidden": "true" }, c)));
+const logo = () => h("h1.logo", {}, NAME);
 function gate(msg) {
   const input = h("input", { type: "password", autocomplete: "current-password", required: true });
   app.replaceChildren(h("form.gate", { onsubmit: e => { e.preventDefault(); pw = input.value; store.set(sessionStorage, "pw", pw); home(); } },
