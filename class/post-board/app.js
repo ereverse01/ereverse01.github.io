@@ -115,7 +115,7 @@ function gate(msg) {
   const input = h("input", { type: "password", autocomplete: "current-password", required: true });
   app.replaceChildren(h("form.gate", { onsubmit: e => { e.preventDefault(); pw = input.value; store.set(sessionStorage, "pw", pw); home(); } },
     logo(), h("p", {}, "글을 쓰러 왔다면 선생님이 준 주소나 QR 코드로 들어오세요."),
-    field("선생님 비밀번호", input), msg && h("p.err", { role: "alert" }, msg), h("button.btn.main", {}, "내 판 보기")));
+    field("선생님 비밀번호", input), msg && h("p.err", { role: "alert" }, msg), h("button.btn.main.new", {}, "내 판 보기")));
 }
 const uniq = k => [...new Set(boards.map(b => b[k]).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ko", { numeric: true }));
 function drawHome() {

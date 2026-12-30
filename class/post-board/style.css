@@ -14,7 +14,7 @@ h1,h2,h3,p { margin:0; }
 .btn:hover:not(:disabled) { filter:brightness(1.05); }
 .btn:active:not(:disabled) { transform:translateY(3px); box-shadow:0 0 0 2px var(--ink),0 2px 0 0 var(--ink); }
 .btn.main { background-color:var(--sticky); color:var(--on,var(--ink)); }
-.btn.new { --sticky:#b3cbdb; --on:#1b2e3a; } /* 첫 화면의 "새 판 만들기"는 어떤 배색에서도 하늘빛 물방울색 */
+.btn.new { --sticky:#b3cbdb; --on:#1b2e3a; } /* "새 판 만들기"와 "내 판 보기"는 어떤 배색에서도 하늘빛 물방울색 */
 :is(.btn,.seg button,.group h2,.bcard h3,.memo h3,.reply b,.board .top h1,.box h2) { -webkit-text-stroke:.45px currentColor; } /* 하이멜로디는 획이 얇아 살짝 굵게 */
 .btn.danger { background:#c9301c; color:#fff; }
 a.btn { text-decoration:none; display:inline-grid; place-items:center; }
