@@ -839,7 +839,7 @@ function hubView(){
 const VOCA_URL='../vocab-check/?from=city';
 /* 광장의 문 여섯 개: 반마다 자기 반 광장게시판(class/post-board)으로 이어진다. 문 모양은 게시판 디자인을 따른다(command.css 의 .door.dN) */
 const BOARD_URL='../post-board/#b=', BOARDS=C.PLAZA;   // 판 코드는 core.js 의 PLAZA
-const doorsHTML=()=>'<nav class="doors" aria-label="반 게시판">'+BOARDS.map((b,i)=>'<a class="door d'+(i+1)+(myCls()===i+1?' mine':'')+'" target="_blank" rel="noopener" href="'+BOARD_URL+b+'" aria-label="'+(i+1)+'반 게시판 들어가기'+(myCls()===i+1?' (우리 반)':'')+'"><span class="leaf"><b>'+(i+1)+'반</b><i></i></span>'+(myCls()===i+1?'<em>우리 반</em>':'')+'</a>').join('')+'</nav>';
+const doorsHTML=()=>'<nav class="doors" aria-label="반 게시판">'+BOARDS.map((b,i)=>'<a class="door d'+(i+1)+(myCls()===i+1?' mine':'')+'" target="_blank" rel="opener" href="'+BOARD_URL+b+'" aria-label="'+(i+1)+'반 게시판 들어가기'+(myCls()===i+1?' (우리 반)':'')+'"><span class="leaf"><b>'+(i+1)+'반</b><i></i></span>'+(myCls()===i+1?'<em>우리 반</em>':'')+'</a>').join('')+'</nav>';
 /* 게시판의 닉네임 칸이 저절로 채워지게, 문을 열 때 이 기기에 닉네임을 적어 둔다(post-board/app.js 가 읽음) */
 function passNick(on){try{const n=on!==false&&me()&&!S.teacher&&S.students[me()];if(n)localStorage.setItem('postboard.nick',n.nick);else localStorage.removeItem('postboard.nick');}catch(e){}}
 /* 광장 활동: 게시판에 글을 올리고 돌아와 [보상 받기]를 누르면 서버가 글을 찾아 제출로 친다 */
@@ -1694,9 +1694,11 @@ async function init(){
   S.cred=loadCred();
   const cp=new URLSearchParams(location.search).get('coupon');   // 어휘 앱의 [이레버스에서 받기]로 들어온 경우
   if(cp){S.draft.coupon=cp.slice(0,20);S.tab='house';history.replaceState(null,'',location.pathname+(SIM?'?sim=1':''));}
+  const go=new URLSearchParams(location.search).get('go');   // 광장게시판의 [이레버스로]로 돌아온 경우
+  if(go&&PL[go]){S.tab='place';S.place=go;S.openedAt=Date.now();history.replaceState(null,'',location.pathname+(SIM?'?sim=1':''));}
   const had=loadSnap();S.v=null;   // 기억해 둔 자료는 먼저 보여 주기만 하고, 처음 한 번은 통째로 새로 받는다(서버 코드만 바뀌면 번호가 그대로라서)
   render();
-  if(SIM){await simSeed();if(!S.cred){S.cred={role:'teacher',tpw:SIMPW};saveCred();}if(!cp)S.tab='hub';}
+  if(SIM){await simSeed();if(!S.cred){S.cred={role:'teacher',tpw:SIMPW};saveCred();}if(!cp&&!go)S.tab='hub';}
   setTimeout(()=>{if(!ready()){S.timeout=true;render();}},12000);
   await refresh(!had);
   setInterval(()=>{if(document.visibilityState==='visible'&&!S.busy&&!saving)refresh(false);},20000);

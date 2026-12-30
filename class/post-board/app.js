@@ -320,6 +320,15 @@ async function refresh(me = cur) {
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden && cur && cur.board) refresh(); });
 
+// 이레버스의 반 문으로 들어온 창이면 닫고 원래 창으로 돌아가고, 아니면 이레버스 광장을 연다
+const CITY = "../ereverse-city/?go=plaza";
+function toCity(e) {
+  let from = null; try { from = window.opener && !window.opener.closed && window.opener; } catch (x) {}
+  if (!from) return;
+  e.preventDefault();
+  from.focus(); window.close();
+  setTimeout(() => { location.href = CITY; }, 400); // 창이 닫히지 않는 기기
+}
 function drawBoard() {
   cur.sig = looks();
   const { board: b } = cur, posts = cur.view = shown(), l = wear(b.theme);
@@ -330,7 +339,7 @@ function drawBoard() {
   const y = scrollY;
   app.replaceChildren(h(`div.board.t-${l.pat[0]}.fix-${l.pat[2]}`, {},
     h("div.top", {}, h("div", {}, h("h1", {}, b.title), h("p", {}, [b.klass, b.act, cur.loaded && `글 ${tops.length}개`].filter(Boolean).join(" · "))),
-      h("div.row", {}, h("div.seg", {}, seg("new", "최신순"), seg("old", "오래된순")),
+      h("div.row", {}, (window.EREVERSE_BOARDS || []).includes(cur.id) && h("a.btn", { href: CITY, onclick: toCity }, "← 이레버스로"), h("div.seg", {}, seg("new", "최신순"), seg("old", "오래된순")),
         pw && [h("button.btn", { onclick: () => share(b) }, "주소·QR"), h("button.btn", { onclick: () => boardForm(b, () => { cur.rev = ""; refresh(); }) }, "디자인·제목"),
           h("button.btn", { onclick: e => exportXlsx(e.target, [b], [b.title, b.klass].filter(Boolean).join("_")) }, "엑셀로 받기"), h("a.btn", { href: "#" }, "판 목록")])),
     tops.length ? wall : h("p.blank", {}, cur.loaded ? "아직 붙은 글이 없어요. 첫 글을 붙여 보세요." : "글을 불러오는 중…"),

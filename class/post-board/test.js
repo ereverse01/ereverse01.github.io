@@ -74,4 +74,7 @@ for (const [id, p] of Object.entries(require("./palettes.js"))) {
   for (const [what, a, b] of [["글자", p.ink, p.desk], ["흐린 글자", p.soft, p.desk], ["단추", p.on, p.main], ["판 제목", p.wallInk, p.wall], ...p.memo.map(m => ["메모 " + m, small, m])])
     assert(ratio(a, b) >= 4.5, `${id} ${what}: ${ratio(a, b).toFixed(2)}`);
 }
+// 이레버스 단추를 보여 줄 판이 이레버스의 반 문과 같은지
+const boardsOf = (f, re) => JSON.parse(re.exec(fs.readFileSync(__dirname + "/" + f, "utf8"))[1]);
+assert.deepEqual(boardsOf("config.js", /EREVERSE_BOARDS = (\[.*?\])/), boardsOf("../ereverse-city/core.js", /var PLAZA = (\[.*?\])/));
 console.log("모두 통과");
