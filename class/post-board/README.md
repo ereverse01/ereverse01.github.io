@@ -24,6 +24,6 @@
 - `apps-script.gs`나 `xlsx.js`를 고치면 `node test.js`. 서버의 동작을 바꾸면 `demo.js`도 맞춘다.
 - `.js`·`.css`를 고치면 `index.html`의 `?v=` 숫자를 올린다.
 
-## 스킨 (고르는 중)
+## 스킨과 배색 (고르는 중)
 
-`samples.html`에서 12가지를 한눈에 비교한다. 목록은 `skins.js`, 모양은 `skins.css`. 아직 체험 모드에서만 바꿔 볼 수 있고, 연결된 판에서는 기본(색종이)으로 나온다.
+`samples.html`에서 스킨(질감) 12가지, `colors.html`에서 배색 10가지를 비교한다. 배색은 `palettes.js`. 스킨 목록은 `skins.js`, 모양은 `skins.css`. 아직 체험 모드에서만 바꿔 볼 수 있고, 연결된 판에서는 기본(색종이)으로 나온다.

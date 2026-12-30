@@ -5,7 +5,9 @@ const COLORS = [["yellow", "노랑", "#ffe873"], ["orange", "주황", "#ffc48a"]
   ["green", "연두", "#cbee8b"], ["mint", "민트", "#a3ebd0"], ["blue", "하늘", "#acd8ff"], ["purple", "보라", "#d3c4ff"], ["white", "흰색", "#ffffff"], ["gray", "회색", "#dde3ee"]];
 const THEMES = [["cork", "코르크", "pin"], ["chalk", "칠판", "magnet"], ["night", "밤하늘", "tape"], ["grid", "모눈종이", "tape"], ["sky", "하늘", "pin"], ["meadow", "꽃밭", "pin"],
   ["sea", "바다", "tape"], ["sunset", "노을", "tape"], ["hanji", "한지", "tape"], ["dots", "물방울", "pin"], ["wood", "나무", "pin"], ["stripe", "줄무늬", "tape"]];
-const hex = c => (COLORS.find(x => x[0] === c) || COLORS[0])[2];
+let pal = ""; // 고른 배색 (palettes.js). 비어 있으면 COLORS 의 색
+const colors = () => pal ? COLORS.map((x, i) => [x[0], `${i + 1}번 색`, PALETTES[pal].memo[i]]) : COLORS;
+const hex = c => (colors().find(x => x[0] === c) || colors()[0])[2];
 const theme = t => THEMES.find(x => x[0] === t) || THEMES[0];
 const ERR = { forbidden: "비밀번호가 맞지 않거나 권한이 없어요.", nopassword: "Apps Script의 스크립트 속성에 TEACHER_PASSWORD를 먼저 넣어 주세요.", noboard: "판을 찾을 수 없어요. 주소를 다시 확인해 주세요.",
   full: "이 판이 가득 찼어요.", gone: "답글을 달려던 글이 지워졌어요.", empty: "빈칸을 채워 주세요.", photo: "사진을 올릴 수 없어요. 다른 사진으로 해 보세요.", storage: "이 기기의 저장 공간이 가득 찼어요. 체험 모드에서는 사진을 많이 저장할 수 없어요." };
@@ -313,7 +315,7 @@ function postForm(parent) {
     !parent && field("제목", h("input", { name: "title", required: true, maxlength: 60, autocomplete: "off" })),
     field("내용", h("textarea", { name: "text", maxlength: 1000 })),
     field("사진 (없어도 돼요)", file), prev, drop,
-    !parent && radios("colors", "메모지 색", "color", COLORS, store.get(sessionStorage, "color") || "yellow", x => h("span", { style: "--c:" + x[2] })),
+    !parent && radios("colors", "메모지 색", "color", colors(), store.get(sessionStorage, "color") || "yellow", x => h("span", { style: "--c:" + x[2] })),
   ], parent ? "답글 달기" : "붙이기", async f => {
     if (work) await work;
     const v = Object.fromEntries(new FormData(f)), name = v.name.trim(), title = (v.title || "").trim(), text = v.text.trim();
@@ -342,16 +344,23 @@ function route() {
   m ? openBoard(m[1]) : home();
 }
 addEventListener("hashchange", route);
-// 스킨은 아직 샘플 단계라 체험 모드에서만 바꿔 볼 수 있음
-function skin(id) {
-  document.body.dataset.skin = id = (SKINS.find(s => s[0] === id) || SKINS[0])[0];
-  $("skinPick").value = id;
-  return id;
-}
+// 스킨과 배색은 아직 샘플 단계라 체험 모드에서만 바꿔 볼 수 있음
 if (DEMO) {
-  $("skinPick").append(...SKINS.map(s => h("option", { value: s[0] }, s[1])));
-  store.set(localStorage, "skin", skin(new URLSearchParams(location.search).get("skin") || store.get(localStorage, "skin")));
-  $("skinPick").addEventListener("change", e => { store.set(localStorage, "skin", skin(e.target.value)); history.replaceState(null, "", location.pathname + location.hash); if (cur && cur.board) drawBoard(); });
+  const q = new URLSearchParams(location.search), sp = $("skinPick"), pp = $("palPick");
+  const from = k => q.has(k) ? q.get(k) : store.get(localStorage, k);
+  sp.append(...SKINS.map(s => h("option", { value: s[0] }, s[1])));
+  pp.append(h("option", { value: "" }, "처음 배색"), ...Object.entries(PALETTES).map(([id, p]) => h("option", { value: id }, p.n)));
+  sp.value = SKINS.some(s => s[0] === from("skin")) ? from("skin") : "paper";
+  pp.value = PALETTES[from("pal")] ? from("pal") : "";
+  const wear = () => {
+    pal = pp.value; document.body.dataset.skin = sp.value; document.body.dataset.pal = pal;
+    store.set(localStorage, "skin", sp.value); store.set(localStorage, "pal", pal);
+  };
+  wear();
+  for (const el of [sp, pp]) el.addEventListener("change", () => {
+    wear(); history.replaceState(null, "", location.pathname + location.hash);
+    if (cur && cur.board) drawBoard(); else if (!cur) drawHome();
+  });
 }
 $("demoBar").hidden = !DEMO;
 route();

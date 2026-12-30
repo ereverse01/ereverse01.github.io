@@ -54,4 +54,14 @@ const bs = [{ id: "b", title: "판 & <1>", klass: "1반", act: "활동" }];
 const ps = [P("1", "나비", "다"), P("2", "가람", "하"), P("3", "나비", "=1+1 & <b>", "1"), P("4", "가람", "가\n둘째 줄"), { ...P("5", "x", "x"), board: "other" }];
 assert.deepEqual(X.sortedRows(bs, ps).map(r => r[0] + r[1][0]), ["가람가", "가람하", "나비=", "나비다"]);
 if (process.argv[2]) fs.writeFileSync(process.argv[2], X.build(bs, ps));
+// 배색마다 글자가 바탕에서 잘 보이는지 (4.5 이상)
+const lum = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4).reduce((a, v, i) => a + v * [.2126, .7152, .0722][i], 0);
+const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + .05) / (y + .05); };
+const lighten = h => "#" + [1, 3, 5].map(i => Math.round(parseInt(h.slice(i, i + 2), 16) * .92 + 255 * .08).toString(16).padStart(2, "0")).join("");
+for (const [id, p] of Object.entries(require("./palettes.js"))) {
+  assert.equal(p.memo.length, 10, id); assert.equal(new Set(p.memo).size, 10, id);
+  const small = p.dark ? "#3d3a34" : lighten(p.ink);
+  for (const [what, a, b] of [["글자", p.ink, p.desk], ["흐린 글자", p.soft, p.desk], ["단추", p.on, p.main], ["판 제목", p.wallInk, p.wall], ...p.memo.map(m => ["메모 " + m, small, m])])
+    assert(ratio(a, b) >= 4.5, `${id} ${what}: ${ratio(a, b).toFixed(2)}`);
+}
 console.log("모두 통과");

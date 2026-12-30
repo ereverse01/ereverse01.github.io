@@ -79,7 +79,7 @@ a.btn { text-decoration:none; display:inline-grid; place-items:center; }
 
 /* 창 */
 dialog { border:0; border-radius:24px; padding:0; width:min(560px,calc(100vw - 24px)); max-height:calc(100dvh - 24px); color:var(--ink); background:var(--card); }
-dialog::backdrop { background:#1d2b53b3; }
+dialog::backdrop { background:#14161ab8; }
 dialog.wide { width:min(1000px,calc(100vw - 24px)); }
 .box { padding:22px; display:grid; grid-template-columns:minmax(0,1fr); gap:14px; }
 .box h2 { font:400 30px/1.2 var(--title); }
