@@ -103,7 +103,7 @@ legend { padding:0; margin-bottom:6px; }
 .big { max-width:100%; max-height:78dvh; margin:0 auto; display:block; }
 #toast { position:fixed; left:50%; bottom:92px; transform:translateX(-50%); background:var(--bar); color:#fff; padding:12px 20px; border-radius:14px; opacity:0; pointer-events:none; transition:opacity .2s; z-index:9; width:max-content; max-width:90vw; }
 #toast.on { opacity:1; }
-@media (max-width:520px) { .two { grid-template-columns:1fr; } .board { padding:16px 14px 110px; } }
+@media (max-width:520px) { .logo { gap:4px; font-size:38px; } .logo span { width:min(60px,16.5vw); height:min(60px,16.5vw); } .two { grid-template-columns:1fr; } .board { padding:16px 14px 110px; } }
 @media (prefers-reduced-motion:reduce) { * { transition:none !important; } }
 
 /* 스킨이 판 위에 덧씌우는 막 */

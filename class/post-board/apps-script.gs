@@ -1,4 +1,4 @@
-// 붙임판 — Apps Script (구글 시트 > 확장 프로그램 > Apps Script 에 붙여넣기)
+// 광장게시판 — Apps Script (구글 시트 > 확장 프로그램 > Apps Script 에 붙여넣기)
 //
 // 1) 새 구글 시트 > 확장 프로그램 > Apps Script 에 이 파일 내용을 그대로 붙여넣고 저장
 // 2) 왼쪽 톱니바퀴(프로젝트 설정) > 스크립트 속성 추가 > 속성: TEACHER_PASSWORD, 값: 쓰고 싶은 비밀번호
@@ -6,7 +6,7 @@
 // 4) 나온 웹 앱 주소(…/exec)를 config.js 의 API_URL 에 넣기
 // 코드를 고치면: 배포 > 배포 관리 > 연필 > 버전: 새 버전 > 배포 (주소는 그대로)
 //
-// 시트 "판", "글"과 드라이브 폴더 "붙임판 사진"이 자동으로 생깁니다. 사진 파일은 비공개로 둡니다.
+// 시트 "판", "글"과 드라이브 폴더 "광장게시판 사진"이 자동으로 생깁니다. 사진 파일은 비공개로 둡니다.
 
 const BOARD_HEAD = ["판 코드", "제목", "반", "활동", "디자인", "만든 시각", "삭제됨"];
 const POST_HEAD = ["판 코드", "글 id", "원글 id", "닉네임", "제목", "내용", "색", "사진 파일", "사진 비율", "삭제 코드", "쓴 시각"];
@@ -151,7 +151,7 @@ function folder() {
   const props = PropertiesService.getScriptProperties();
   const id = props.getProperty("PHOTO_FOLDER");
   if (id) { try { return DriveApp.getFolderById(id); } catch (e) {} }
-  const f = DriveApp.createFolder("붙임판 사진");
+  const f = DriveApp.createFolder("광장게시판 사진");
   props.setProperty("PHOTO_FOLDER", f.getId());
   return f;
 }

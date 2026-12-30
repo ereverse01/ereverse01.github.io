@@ -1,6 +1,6 @@
 (() => {
 "use strict";
-const NAME = "붙임판"; // 앱 이름. 바꾸면 index.html 의 <title>도 함께
+const NAME = "광장게시판"; // 앱 이름. 바꾸면 index.html 의 <title>도 함께
 const API = window.API_URL || "", DEMO = !API;
 // 메모지 색 코드. 실제 색은 배색(palettes.js)의 memo 가 같은 순서로 정함
 const COLORS = ["yellow", "orange", "pink", "red", "green", "mint", "blue", "purple", "white", "gray"].map(c => [c]);

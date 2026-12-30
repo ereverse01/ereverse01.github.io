@@ -68,6 +68,6 @@
       });
   }
   const COLS = [["닉네임", 16], ["내용", 60], ["제목", 26], ["구분", 8], ["어느 글의 답글", 30], ["사진", 8], ["쓴 시각", 18], ["반", 10], ["활동", 18], ["판 제목", 28]];
-  const api = { build: (boards, posts) => make("붙임판", COLS, sortedRows(boards, posts)), sortedRows };
+  const api = { build: (boards, posts) => make("광장게시판", COLS, sortedRows(boards, posts)), sortedRows };
   if (typeof module === "object") module.exports = api; else root.XlsxExport = api;
 })(this);
