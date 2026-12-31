@@ -289,6 +289,11 @@ body.home{overflow:hidden}
   .tool .cost{font-size:10px;gap:2px}
   .tool .cost .sw{width:7px;height:7px}
 }
+/* 휴대폰: 지도 위 바로가기 줄은 숨기고 지도 아래쪽 '이레버스 들어가기'만 남긴다(3D를 못 쓰는 기기는 그대로) */
+@media(max-width:700px){.row.hubgo{display:none}
+  /* 지도를 맨 위로 올리고, 아래쪽 단추까지 첫 화면에 들어오게 높이를 맞춘다. 학생은 안내 띠가 그 위에 온다 */
+  body:not(.walking) .hubtop{order:-2} body:not(.walking) .vslot.hubmap{order:-1;flex:none;height:calc(100dvh - var(--top,100px) - 34px);min-height:300px}
+  body:not(.walking) .hubtop~.vslot.hubmap{height:calc(100dvh - var(--top,100px) - 124px)}}
 </style>
 </head>
 <body>
@@ -860,10 +865,10 @@ function hubView(){
   if(S.oldHub)return '<div class="card muted">아직 구글 시트 쪽이 예전 버전이에요. 선생님이 새 Apps Script를 배포하면 열려요.</div>'+registerCard();
   /* 학생은 지름길 없이 이레버스에 들어가 사령탑에서 활동을 확인한다. 3D를 못 쓰는 기기에서만 건물 단추를 보여 준다 */
   const kid=!!me()&&!S.teacher, cut=!kid||S.hub==='fail';
-  let h=ready()&&kid&&!S.walk?'<div class="banner row"><span class="grow">📢 <b>이레버스에 들어가 사령탑에서 오늘의 활동을 확인해요!</b>'+(newActs().length?' 새 활동 '+newActs().length+'개가 기다려요.':'')+'</span>'+(S.hub==='fail'?'<button class="btn primary sm" data-act="enter" data-place="command">사령탑 가기</button>':'')+'</div>':'';
+  let h=ready()&&kid&&!S.walk?'<div class="banner row hubtop"><span class="grow">📢 <b>이레버스에 들어가 사령탑에서 오늘의 활동을 확인해요!</b>'+(newActs().length?' 새 활동 '+newActs().length+'개가 기다려요.':'')+'</span>'+(S.hub==='fail'?'<button class="btn primary sm" data-act="enter" data-place="command">사령탑 가기</button>':'')+'</div>':'';
   h+=ready()?registerCard()+(S.walk?'':growthHTML('command')):(S.cred?'':registerCard())+'<div class="card muted" role="status">'+(S.timeout?'데이터를 아직 불러오지 못했어요. 네트워크를 확인하고 잠시 기다려 주세요.':'마을 소식을 불러오는 중…')+'</div>';
-  h+='<div class="row">'+(ready()&&S.hub==='ready'&&!S.walk?'<button class="btn primary sm" data-act="walk">🚪 이레버스 들어가기</button>':'')+(cut?Object.keys(PL):[]).map(id=>'<button class="btn sm" data-act="enter" data-place="'+id+'">'+PL[id][0]+' '+PL[id][1]+'</button>').join('')+'</div>';
-  h+='<div class="vslot" id="hslot">'+(S.hub==='fail'?'<div class="center">이 기기에서는 3D 지도를 열 수 없어요. 위의 건물 단추로 들어가세요.</div>':S.hub==='ready'?'':'<div class="center">지도를 불러오는 중…</div>')+walkBtn(ready()&&S.hub)+'</div>';
+  h+='<div class="row'+(S.hub==='fail'?'':' hubgo')+'">'+(ready()&&S.hub==='ready'&&!S.walk?'<button class="btn primary sm" data-act="walk">🚪 이레버스 들어가기</button>':'')+(cut?Object.keys(PL):[]).map(id=>'<button class="btn sm" data-act="enter" data-place="'+id+'">'+PL[id][0]+' '+PL[id][1]+'</button>').join('')+'</div>';
+  h+='<div class="vslot'+(ready()&&!registerCard()&&S.hub!=='fail'?' hubmap':'')+'" id="hslot">'+(S.hub==='fail'?'<div class="center">이 기기에서는 3D 지도를 열 수 없어요. 위의 건물 단추로 들어가세요.</div>':S.hub==='ready'?'':'<div class="center">지도를 불러오는 중…</div>')+walkBtn(ready()&&S.hub)+'</div>';
   if(S.teacher&&S.hub==='ready'){
     const cur=Number(S.config.tower)||1, pics=window.EreverseHub.towerPreviews(growth('command').lv);
     h+='<div class="card"><h3>사령탑 디자인 고르기</h3><div class="walls">'+pics.map((src,i)=>'<button class="wcard'+(cur===i+1?' on':'')+'" data-act="tower" data-n="'+(i+1)+'"><img class="tw" alt="" src="'+src+'"><b>'+(i+1)+'. '+window.EreverseHub.TOWERS[i]+'</b><span class="muted small">'+(cur===i+1?'사용 중':'이걸로 바꾸기')+'</span></button>').join('')+'</div></div>';
