@@ -167,7 +167,7 @@
 <script src="skins.js?v=2"></script>
 <script src="clocks.js?v=1"></script>
 <script src="core.js?v=6"></script>
-<script src="layout.js?v=4"></script>
+<script src="layout.js?v=5"></script>
 <script src="roster.js?v=6"></script>
 <script>
 (function () {
@@ -484,14 +484,14 @@
     const g = drag, dx = e.clientX - g.x, dy = e.clientY + scrollY - g.y, cw = ($('main').clientWidth - 28 + GAP) / LAY.N, p = { ...g.lay[g.k] };
     if (g.size) { g.c.style.width = Math.max(80, g.w + dx) + 'px'; g.c.style.height = Math.max(50, g.h + dy) + 'px'; p.w = Math.min(LAY.N - p.x, (g.w + dx + GAP) / cw); p.h = (g.h + dy + GAP) / ROW; }
     else { g.c.style.left = g.l + dx + 'px'; g.c.style.top = g.t + dy + 'px'; p.x = (g.l + dx - 14) / cw; p.y = (g.t + dy - 10) / ROW; }
-    g.now = LAY.settle({ ...g.lay, [g.k]: p }, g.k); draw(g.now);
+    g.now = LAY.settle({ ...g.lay, [g.k]: LAY.snap(p, Object.keys(g.lay).filter(k => k !== g.k).map(k => g.lay[k]), g.size, 12 / cw, 10 / ROW) }, g.k); draw(g.now);
   });
   const drop = ok => { if (!drag) return; const g = drag; drag = null; g.c.classList.remove('mv'); if (ok && g.now) commit(g.now); else draw(g.lay); };
   $('main').addEventListener('pointerup', () => drop(true)); $('main').addEventListener('pointercancel', () => drop(false));
   $('main').addEventListener('keydown', e => {
     const c = arr && e.target.closest('.card'), v = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!c || !v) return;
     e.preventDefault(); const lay = shown(), k = c.dataset.k, p = { ...lay[k] };
-    if (e.shiftKey) { p.w = Math.min(LAY.N - p.x, p.w + v[0]); p.h += v[1]; } else { p.x += v[0]; p.y += v[1]; }
+    if (e.shiftKey) { p.w = Math.min(LAY.N - p.x, p.w + v[0] / 8); p.h += v[1] / 2; } else { p.x += v[0] / 8; p.y += v[1] / 2; }
     commit(LAY.settle({ ...lay, [k]: p }, k));
   });
   window.addEventListener('resize', () => { if (!st || !cfg.name || drag) return; if (document.body.classList.contains('free') !== wide()) { if (!typing()) render(); } else if (wide()) place(laid); });

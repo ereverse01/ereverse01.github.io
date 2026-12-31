@@ -1,8 +1,19 @@
-// 대시보드 카드 자리 계산 (12칸 눈금). 자리 = {x, y, w, h}
+// 대시보드 카드 자리 계산 (너비 12칸). 자리 = {x, y, w, h}. 너비는 1/16칸, 높이는 1/4칸씩 바뀐다 (2의 거듭제곱이라 소수 오차가 없음)
 (function (root) {
-  const N = 12;
+  const N = 12, SX = 16, SY = 4, rx = v => Math.round(v * SX) / SX, ry = v => Math.round(v * SY) / SY;
   const hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
-  const clamp = p => { const w = Math.min(N, Math.max(2, Math.round(p.w))), h = Math.min(60, Math.max(2, Math.round(p.h))); return { x: Math.min(N - w, Math.max(0, Math.round(p.x))), y: Math.max(0, Math.round(p.y)), w, h }; };
+  const clamp = p => { const w = Math.min(N, Math.max(1, rx(p.w))), h = Math.min(60, Math.max(2, ry(p.h))); return { x: Math.min(N - w, Math.max(0, rx(p.x))), y: Math.max(0, ry(p.y)), w, h }; };
+  // 끄는 카드의 가장자리가 다른 카드나 화면 끝에 아주 가까우면(tx, ty 이내) 딱 맞춘다. size: 크기를 바꾸는 중인지
+  function snap(p, others, size, tx, ty) {
+    const q = { ...p }, near = (v, list, t) => { let best = null; list.forEach(e => { const d = Math.abs(e - v); if (d <= t && (best === null || d < Math.abs(best - v))) best = e; }); return best; };
+    [['x', 'w', tx, [0, N]], ['y', 'h', ty, [0]]].forEach(([a, s, t, edge]) => {
+      const list = edge.concat(others.flatMap(o => [o[a], o[a] + o[s]])), end = near(p[a] + p[s], list, t);
+      if (size) { if (end !== null) q[s] = end - p[a]; return; }
+      const start = near(p[a], list, t);
+      if (start !== null) q[a] = start; else if (end !== null) q[a] = end - p[s];
+    });
+    return q;
+  }
   // first(방금 움직인 카드)는 그 자리에 두고, 겹치는 카드만 아래로 민다
   function settle(lay, first) {
     const keys = Object.keys(lay).sort((a, b) => (b === first) - (a === first) || lay[a].y - lay[b].y || lay[a].x - lay[b].x), done = {};
@@ -31,6 +42,6 @@
     return fill(out, keys, size);
   }
   const anyHit = lay => { const v = Object.values(lay); return v.some((a, i) => v.some((b, j) => j > i && hit(a, b))); };
-  root.LAY = { N, settle, fill, starter, clamp, anyHit };
+  root.LAY = { N, snap, settle, fill, starter, clamp, anyHit };
   if (typeof module !== 'undefined') module.exports = root.LAY;
 })(typeof window !== 'undefined' ? window : globalThis);
