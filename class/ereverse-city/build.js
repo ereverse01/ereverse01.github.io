@@ -160,3 +160,5 @@ function _out(obj) { return ContentService.createTextOutput(JSON.stringify(obj))
 `;
 fs.writeFileSync(__dirname + "/apps-script.gs", head + core + adapter);
 console.log("apps-script.gs 를 만들었어요.");
+
+require("./stamp.js");
