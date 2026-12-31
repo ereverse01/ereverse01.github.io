@@ -813,18 +813,10 @@ function briefed(){try{const b=JSON.parse(localStorage.getItem(BRIEF_KEY)||'null
 const newActs=()=>{if(!me()||S.teacher)return [];const b=briefed();return openActs().filter(p=>!b.ids.includes(p.id));};
 const needBrief=()=>!!me()&&!S.teacher&&(briefed().day!==dayNow()||newActs().length>0);
 function takeBrief(){if(!me()||S.teacher||!ready()||!needBrief())return;try{localStorage.setItem(BRIEF_KEY,JSON.stringify({no:me(),day:dayNow(),ids:openActs().map(p=>p.id)}));}catch(e){}}
-/* 지금 열린 활동. Voca School은 늘 열려 있다 */
-function actMenu(){
-  const row=(id,t,p)=>'<div class="row"><span class="grow">'+PL[id][0]+' <b>'+PL[id][1]+'</b> · '+esc(t)+(p&&p.due?' <span class="chip gray">마감 '+esc(p.due)+'</span>':'')+'</span><button class="btn primary sm" data-act="enter" data-place="'+id+'">입장하기</button></div>';
-  const acts=openActs(), rows=acts.map(p=>row(placeOf(p),titleOf(p),p));
-  if(!acts.some(p=>placeOf(p)==='school'))rows.push(row('school','지문 단어 확인하고 단어장 만들기'));
-  return '<div class="card"><b>지금 열린 활동</b>'+rows.slice(0,4).join('')+(rows.length>4?'<button class="btn sm" data-act="enter" data-place="command">모두 보기 ('+rows.length+')</button>':'')+'</div>';
-}
 /* ---------- 걸어서 구경하기 ---------- */
 const walkBtn=st=>st==='ready'&&!S.walk?'<button class="btn primary walkbtn" data-act="walk">🚪 이레버스 들어가기</button>':'';
 function walkOpts(where){
   return {cls:myCls(),onExit:()=>{S.walk=false;render(true);},
-    menu:where==='hub'?()=>{const s=document.querySelector('.vslot'),n=s&&s.offsetHeight;window.scrollTo({top:n||0,behavior:'smooth'});}:null,
     goal:()=>{
       if(!me()||S.teacher)return null;
       if(where==='village')return needBrief()?{id:'gate',label:'본도로 가는 다리'}:null;
@@ -862,12 +854,15 @@ async function live(){
   }finally{liveOn=false;}
 }
 document.addEventListener('visibilitychange',()=>{if(liveRoom())live();});
-function arrive(id){if(id==='school'&&!S.teacher&&!schoolPosts().length)location.href=VOCA_URL;else openPlace(id);}
+const briefFirst=id=>id!=='command'&&needBrief()&&(toast('먼저 사령탑에서 오늘의 안내를 받아 오세요!'),true);
+function arrive(id){if(briefFirst(id))return;if(id==='school'&&!S.teacher&&!schoolPosts().length)location.href=VOCA_URL;else openPlace(id);}
 function hubView(){
   if(S.oldHub)return '<div class="card muted">아직 구글 시트 쪽이 예전 버전이에요. 선생님이 새 Apps Script를 배포하면 열려요.</div>'+registerCard();
-  let h=ready()&&me()?(needBrief()?'<div class="banner row"><span class="grow">📢 <b>먼저 사령탑에서 오늘의 안내를 받아요!</b>'+(newActs().length?' 새 활동 '+newActs().length+'개가 기다려요.':'')+'</span><button class="btn primary sm" data-act="enter" data-place="command">사령탑 가기</button></div>':actMenu()):'';
+  /* 학생은 지름길 없이 이레버스에 들어가 사령탑에서 활동을 확인한다. 3D를 못 쓰는 기기에서만 건물 단추를 보여 준다 */
+  const kid=!!me()&&!S.teacher, cut=!kid||S.hub==='fail';
+  let h=ready()&&kid&&!S.walk?'<div class="banner row"><span class="grow">📢 <b>이레버스에 들어가 사령탑에서 오늘의 활동을 확인해요!</b>'+(newActs().length?' 새 활동 '+newActs().length+'개가 기다려요.':'')+'</span>'+(S.hub==='fail'?'<button class="btn primary sm" data-act="enter" data-place="command">사령탑 가기</button>':'')+'</div>':'';
   h+=ready()?registerCard()+(S.walk?'':growthHTML('command')):(S.cred?'':registerCard())+'<div class="card muted" role="status">'+(S.timeout?'데이터를 아직 불러오지 못했어요. 네트워크를 확인하고 잠시 기다려 주세요.':'마을 소식을 불러오는 중…')+'</div>';
-  h+='<div class="row">'+(ready()&&S.hub==='ready'&&!S.walk?'<button class="btn primary sm" data-act="walk">🚪 이레버스 들어가기</button>':'')+Object.keys(PL).map(id=>'<button class="btn sm" data-act="enter" data-place="'+id+'">'+PL[id][0]+' '+PL[id][1]+'</button>').join('')+'</div>';
+  h+='<div class="row">'+(ready()&&S.hub==='ready'&&!S.walk?'<button class="btn primary sm" data-act="walk">🚪 이레버스 들어가기</button>':'')+(cut?Object.keys(PL):[]).map(id=>'<button class="btn sm" data-act="enter" data-place="'+id+'">'+PL[id][0]+' '+PL[id][1]+'</button>').join('')+'</div>';
   h+='<div class="vslot" id="hslot">'+(S.hub==='fail'?'<div class="center">이 기기에서는 3D 지도를 열 수 없어요. 위의 건물 단추로 들어가세요.</div>':S.hub==='ready'?'':'<div class="center">지도를 불러오는 중…</div>')+walkBtn(ready()&&S.hub)+'</div>';
   if(S.teacher&&S.hub==='ready'){
     const cur=Number(S.config.tower)||1, pics=window.EreverseHub.towerPreviews(growth('command').lv);
@@ -1011,9 +1006,13 @@ async function ensureHub(){
 }
 function openPlace(id){if(id==='command')takeBrief();S.tab='place';S.place=id;S.openedAt=Date.now();render(true);window.scrollTo(0,0);}
 /* 학생: 내 집에서 우주선을 타고 건물까지 간 뒤 들어간다. 같은 건물은 두 번째부터 짧게 */
+function startWalk(){S.walk=true;S.tab='hub';S.walkAt='start';   /* 언제나 사령탑 앞에서 시작 */render(true);window.scrollTo(0,0);}
 function enterPlace(id){
   const H=window.EreverseHub;
-  if(!me()||S.teacher||S.hub!=='ready'||!H)return openPlace(id);
+  if(!me()||S.teacher)return openPlace(id);
+  if(S.hub==='ready'&&S.tab==='hub'&&!S.walk)return startWalk();   // 지도에서 건물을 눌러도 이레버스로 들어가 사령탑부터
+  if(!(S.walk&&S.tab==='hub')&&briefFirst(id))id='command';
+  if(S.hub!=='ready'||!H)return openPlace(id);
   const from=S.tab==='place'&&S.place!==id&&PL[S.place]?S.place:'';   // 건물 안에서 [출발하기]를 누르면 밖으로 나와 그 건물 앞에서 날아간다
   if(S.walk&&S.tab==='hub')return H.busy()||arrive(id);
   if(S.tab!=='hub'){S.tab='hub';S.modal=null;render(true);}
@@ -1683,7 +1682,7 @@ $app.addEventListener('click',e=>{
   switch(a){
     case 'cls':S.viewCls=Number(d.cls);render(true);break;
     case 'enter':enterPlace(d.place);break;
-    case 'walk':S.walk=true;S.tab='hub';S.walkAt='start';   /* 언제나 사령탑 앞에서 시작 */render(true);window.scrollTo(0,0);break;
+    case 'walk':startWalk();break;
     case 'act-add':guard(addAct);break;
     case 'tower':guard(()=>call('setTower',{tower:Number(d.n)}));break;
     case 'pick':guard(()=>pickItem(d.id,d.item));break;
@@ -1767,6 +1766,7 @@ async function init(){
   setTimeout(()=>{if(!ready()){S.timeout=true;render();}},12000);
   await refresh(!had);
   if(go==='plaza'){doorOut=true;backFromBoard();}
+  if(go==='command')takeBrief();
   setInterval(()=>{if(document.visibilityState==='visible'&&!S.busy&&!saving)refresh(false);},20000);
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){refresh(false);backFromBoard();}});
 }
