@@ -66,6 +66,19 @@ function create(W) {
     for (let c = 0; c < 12; c++) { const q = pts[i], d = Math.hypot(q[0] - cx, q[1] - cz); if (d >= left) { cx += (q[0] - cx) * left / d; cz += (q[1] - cz) * left / d; break; } left -= d; cx = q[0]; cz = q[1]; i += best.s; if (i < 0 || i >= n) { if (!closed) break; i = i < 0 ? n - 2 : 1; } }
     if (Math.hypot(cx - x, cz - z) < 0.8) return; let a = Math.atan2(-(cx - x), -(cz - z)) - yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); if (Math.abs(a) < 1.4) yaw += a * Math.min(1, dt * 3);
   }
+  /* 갈림길 끌어 주기: 옆길 쪽을 보고 앞으로 밀면, 입구에서 몇 걸음 비켜 있어도 그 길로 데려간다 */
+  let lead = null;
+  function fork() {
+    const hx = -Math.sin(yaw), hz = -Math.cos(yaw); let best = null, bs = 0, cur = 0.64;
+    for (const g of segs) { const f = foot(g, x, z); if (f.d <= g.w) cur = Math.max(cur, Math.abs(hx * g.dx + hz * g.dz)); }   // 지금 길보다 옆길 쪽을 더 똑바로 볼 때만
+    lines.forEach(l => { for (const p of [l.pts, l.pts.slice().reverse()]) {
+      const e = p[0], d = Math.hypot(e[0] - x, e[1] - z); if (d > 5.5) continue;
+      const at = n => { let left = n; for (let i = 1; i < p.length; i++) { const s = Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); if (s >= left) return [p[i - 1][0] + (p[i][0] - p[i - 1][0]) * left / s, p[i - 1][1] + (p[i][1] - p[i - 1][1]) * left / s]; left -= s; } return p[p.length - 1]; };
+      const a = at(3.5), len = Math.hypot(a[0] - e[0], a[1] - e[1]); if (len < 2.5) continue;
+      const c = (hx * (a[0] - e[0]) + hz * (a[1] - e[1])) / len, v = c - d * 0.05; if (c > cur + 0.05 && v > bs) { bs = v; best = [e, at(1.8), a]; }
+    } });
+    return best;
+  }
   /* 길을 따라가는 가장 짧은 길 찾기 */
   function route(tx, tz) {
     const close = (px, pz) => nodes.reduce((b, n) => { const d = Math.hypot(n.x - px, n.z - pz); return d < b[1] ? [n, d] : b; }, [null, 1e9]), a = close(x, z)[0], b = close(tx, tz);
@@ -83,7 +96,7 @@ function create(W) {
   function enter(s) {                                       // 들어갔다 나오면 문 앞에서 바깥을 보고 서 있게 한다
     const d = Math.hypot(x - s.x, z - s.z) || 1, ux = (x - s.x) / d, uz = (z - s.z) / d;
     for (const r of [s.r + 1.4, s.r + 0.6]) { const [nx, nz] = onRoad(s.x + ux * r, s.z + uz * r); if (W.height(nx, nz) !== null) { x = nx; z = nz; break; } }
-    yaw = Math.atan2(-ux, -uz); pitch = 0; to = null; armed = false; stopJoy(); for (const k in keys) keys[k] = false;
+    yaw = Math.atan2(-ux, -uz); pitch = 0; to = lead = null; armed = false; stopJoy(); for (const k in keys) keys[k] = false;
     opts.onEnter(s.id);
   }
   /* 건물 앞까지 저절로 날아간다: 문 앞에서 떠올라 길 위를 날고 내려앉으면 들어간다. 화면을 누르면 바로 도착 */
@@ -114,11 +127,13 @@ function create(W) {
     yaw += turn * dt * 1.8; if (f || turn) to = null;
     while (to && Math.hypot(to[0][0] - x, to[0][1] - z) < (to.length > 1 ? 0.9 : 0.4)) { to.shift(); if (!to.length) to = null; }
     if (to) { const dx = to[0][0] - x, dz = to[0][1] - z; { let a = Math.atan2(-dx, -dz) - yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); yaw += a * Math.min(1, dt * 7); if (Math.abs(a) < 0.9) f = 1; } }
-    if (f > 0 && !to && Math.abs(turn) < 0.35 && !drag) steer(dt);
+    if (f > 0 && !to && Math.abs(turn) < 0.35 && !drag) { lead = lead || fork(); if (!lead) steer(dt); } else lead = null;
+    while (lead && Math.hypot(lead[0][0] - x, lead[0][1] - z) < 0.8) { lead.shift(); if (!lead.length) lead = null; }
+    let way = yaw; if (lead) { way = Math.atan2(-(lead[0][0] - x), -(lead[0][1] - z)); const q = lead[lead.length - 1]; let a = Math.atan2(-(q[0] - x), -(q[1] - z)) - yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); yaw += a * Math.min(1, dt * 4); }
     const moving = !!f;
     if (moving) {
-      const sp = W.speed * (keys.run ? 1.8 : 1) * dt * f, ox = x, oz = z; go(-Math.sin(yaw) * sp, -Math.cos(yaw) * sp);
-      stuck = Math.hypot(x - ox, z - oz) > Math.abs(sp) * 0.2 ? 0 : stuck + dt; if (to && stuck > 1.2) to = null;
+      const sp = W.speed * (keys.run ? 1.8 : 1) * dt * f, ox = x, oz = z; go(-Math.sin(way) * sp, -Math.cos(way) * sp);
+      stuck = Math.hypot(x - ox, z - oz) > Math.abs(sp) * 0.2 ? 0 : stuck + dt; if (to && stuck > 1.2) to = null; if (lead && stuck > 0.4) lead = null;
     }
     if (tipT && now > tipT) { tip.hidden = true; tipT = 0; }
     const h = W.height(x, z), ty = h === null ? y : h; y += (ty - y) * Math.min(1, dt * 9);
@@ -127,6 +142,11 @@ function create(W) {
     cam.position.set(eyeAt.x, eyeAt.y + W.eye, eyeAt.z); cam.rotation.set(pitch, yaw, 0, "YXZ"); if (W.scene.userData.era !== airEra) { keep[0] = W.scene.background; air(); } if (dome) dome.position.copy(cam.position);
     /* 문 앞 */
     let best = null, bd = 1e9; for (const p of spots) { const d = Math.hypot(p.x - x, p.z - z); if (d < p.near && d < bd) { bd = d; best = p; } }
+    /* 길 입구에서 마을 쪽을 보고 있으면, 눌러서 저절로 걸어갈 수 있다(가까운 건물보다 먼저) */
+    if (!to && !(best && best.mouth)) for (const p of spots) if (p.mouth) {
+      const d = Math.hypot(p.mouth[0] - x, p.mouth[1] - z), l = Math.hypot(p.x - x, p.z - z) || 1, face = (-Math.sin(yaw) * (p.x - x) - Math.cos(yaw) * (p.z - z)) / l;
+      if (d < 4 && face > 0.6) best = p.path || (p.path = { go: p, label: p.label + " · 자동으로 걷기" });
+    }
     if (best !== near) { near = best; inEl.hidden = !near; if (near) inEl.textContent = near.label; }
     if (!armed && !spots.some(p => p.auto && inside(p))) armed = true;
     if (armed && moving) { const p = spots.find(q => q.auto && inside(q) && (!to || dest === q.id)); if (p) return enter(p); }
@@ -181,7 +201,7 @@ function create(W) {
   joyEl.addEventListener("pointerdown", e => { if (joyId !== null) return; joyId = e.pointerId; joyEl.setPointerCapture(joyId); jm(e); });
   joyEl.addEventListener("pointermove", e => { if (e.pointerId === joyId) jm(e); });
   ["pointerup", "pointercancel", "lostpointercapture"].forEach(n => joyEl.addEventListener(n, e => { if (e.pointerId === joyId) stopJoy(); }));
-  $(".wk-exit").addEventListener("click", () => opts.onExit()); goalEl.addEventListener("click", () => { if (goal) toSpot(goal); }); $(".wk-menu").addEventListener("click", () => opts.menu()); inEl.addEventListener("click", () => { if (near) enter(near); });
+  $(".wk-exit").addEventListener("click", () => opts.onExit()); goalEl.addEventListener("click", () => { if (goal) toSpot(goal); }); $(".wk-menu").addEventListener("click", () => opts.menu()); inEl.addEventListener("click", () => { if (near) near.go ? toSpot(near.go) : enter(near); });
 
   function resize() { const w = W.host.clientWidth, h = W.host.clientHeight; if (w && h) { W.renderer.setSize(w, h, false); cam.aspect = w / h; cam.fov = w < h ? 78 : 66; cam.updateProjectionMatrix(); } }
   /* 시대에 맞는 하늘과 먼 풍경 (sky.js) */
@@ -195,7 +215,7 @@ function create(W) {
     camera: cam, step, fly, alight, get flying() { return !!wing; }, resize, refresh, setPeers, walkTo(p) { walkTo(p[0], p[1]); }, goTo(id) { const p = spots.find(q => q.id === id); if (p) toSpot(p); return !!p; }, onRoad, get walking() { return !!to; },
     get on() { return on; }, get placed() { return placed; }, pos: () => ({ x, z, yaw }),
     /* 어디에 서서 어디를 볼지 */
-    put(p, look) { pave(); [x, z] = onRoad(p[0], p[1]); y = W.height(x, z) || 0; if (look) yaw = Math.atan2(-(look[0] - x), -(look[1] - z)); pitch = 0; to = null; armed = false; placed = true; eyeAt = null; },
+    put(p, look) { pave(); [x, z] = onRoad(p[0], p[1]); y = W.height(x, z) || 0; if (look) yaw = Math.atan2(-(look[0] - x), -(look[1] - z)); pitch = 0; to = lead = null; armed = false; placed = true; eyeAt = null; },
     start(o) {
       opts = o; if (on) return; on = true; live.add(ui); refresh(); last = 0; keep = [W.scene.background, W.scene.fog, W.renderer.getPixelRatio()]; ui.hidden = false; $(".wk-menu").hidden = !o.menu;
       air();

@@ -297,8 +297,17 @@ function signs(cls, line, deck, bg) {
     /* 섬 쪽을 가리키는 화살 모양 판 */
     const s = new THREE.Shape(); [[-0.8, -0.26], [0.55, -0.26], [0.95, 0], [0.55, 0.26], [-0.8, 0.26]].forEach((q, n) => n ? s.lineTo(q[0], q[1]) : s.moveTo(q[0], q[1]));
     k.mesh(bg, new THREE.ExtrudeGeometry(s, { depth: 0.12, bevelEnabled: false }).translate(0, 0, -0.06), k.mat(wood ? 0xf0d59a : 0x7fe6f6, wood ? undefined : k.glow(0x2ab4d0, 0.5)), x, y + 1.75, z, -Math.atan2(dz, dx));
-    float([x, z], y + 2.55, "🏝 " + cls + "반 마을" + (j < 2 ? " →" : ""), 2.7);
+    float([x, z], y + 2.55, "🏝 " + cls + "반 마을", 2.7);
   });
+  /* 바닥 화살표: 갈림길 입구부터 다리 앞까지 마을 쪽을 가리킨다. 땅 높이에 맞춰 붙인다 */
+  const pos = [], tri = (a, b, dx, dz, l) => l.forEach(q => { const x = a + dx * q[0] - dz * q[1], z = b + dz * q[0] + dx * q[1]; pos.push(x, H(x, z) + 0.34, z); });
+  for (let i = 1, left = 1.6; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, dx = (b[0] - a[0]) / l, dz = (b[1] - a[1]) / l;
+    for (; left <= l; left += 2.6) tri(a[0] + dx * left, a[1] + dz * left, dx, dz, [[0.75, 0], [-0.05, -0.62], [-0.05, 0.62], [-0.05, 0.24], [-0.05, -0.24], [-0.8, -0.24], [-0.05, 0.24], [-0.8, -0.24], [-0.8, 0.24]]);
+    left -= l;
+  }
+  const ag = new THREE.BufferGeometry(); ag.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); ag.computeVertexNormals();
+  const am = new THREE.Mesh(ag, new THREE.MeshBasicMaterial({ color: 0xff8a1f, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); am.name = "arrows"; islands.add(am);
   [0.75, 0.45, 0.18].forEach(u => { const p = line[Math.round((line.length - 1) * u)]; float(p, deck(p[0], p[1]) + 3.7, "🏝 " + cls + "반 마을 가는 길", 3.8); });
 }
 /* 반 섬: 우리 섬과 같은 지형·길을 줄여서 그린다 */
@@ -361,6 +370,7 @@ const doorOf = id => id === "command" ? [0, -1, 6.9, 13] : main.paths[id].pts.sl
 /* 건물마다 부딪히는 크기. 섬으로 가는 길이 바짝 지나가면 줄인다 */
 function bulk(id) { const p = SPOT[id]; return Math.max(1.5, Math.min(3.6, Math.min(...main.ring.concat(...Object.values(main.spokes).map(s => s.pts), ...Object.keys(main.paths).filter(o => o !== id).map(o => main.paths[o].pts)).map(q => Math.hypot(q[0] - p[0], q[1] - p[1]))) - 0.4)); }
 function toBridge(cls) { const s = spanList.find(b => b.cls === cls); if (s) W.put(s.line[Math.min(4, s.line.length - 2)], [0, 0]); else W.put([0, 13], SPOT.command); }
+const walkSolids = () => Object.keys(SPOT).filter(id => id !== "plaza").map(id => ({ x: SPOT[id][0], z: SPOT[id][1], r: id === "command" ? 5.8 : bulk(id), h: id === "command" ? 18 : 8 })).concat([{ x: POND[0], z: POND[1], r: 3.7, h: 0.5 }, { x: WELL[0], z: WELL[1], r: 1.4, h: 3 }], main.trees.map(p => ({ x: p[0], z: p[1], r: 0.5, h: 2 })));
 function walker() {
   return W || (W = EreverseWalk.create({
     host: host, scene: scene, renderer: renderer, eye: 1.9, speed: 8, see: 60, far: 150, size: 0.95,
@@ -369,11 +379,11 @@ function walker() {
       for (const b of spanList) if (b.line.some(q => Math.hypot(q[0] - x, q[1] - z) < 1.6)) return Math.max(h, b.deck(x, z) + 0.12);
       return h;
     },
-    solids: () => Object.keys(SPOT).filter(id => id !== "plaza").map(id => ({ x: SPOT[id][0], z: SPOT[id][1], r: id === "command" ? 5.8 : bulk(id), h: id === "command" ? 18 : 8 })).concat([{ x: POND[0], z: POND[1], r: 3.7, h: 0.5 }, { x: WELL[0], z: WELL[1], r: 1.4, h: 3 }], main.trees.map(p => ({ x: p[0], z: p[1], r: 0.5, h: 2 }))),
+    solids: walkSolids,
     paths: () => ({ lines: [{ pts: main.ring.concat([main.ring[0]]), w: 1.3 }].concat(Object.values(main.paths).map(p => ({ pts: p.pts, w: 1 })), Object.values(main.spokes).map(p => ({ pts: p.pts, w: 1.05 })), spanList.map(b => ({ pts: b.line, w: 1 }))), rooms: [{ x: 0, z: -1, r: 9.6 }] }),
     labels: () => { const out = []; [townG, islands, marks, towerG].forEach(g => g.traverse(o => { if (o.isSprite) out.push(o); })); return out; },
     spots: () => Object.keys(SPOT).map(id => { const d = doorOf(id); return { id: id, x: d[0], z: d[1], r: d[2], near: d[3], auto: true, label: PLACES[id].i + " " + PLACES[id].n + " 들어가기" }; })
-      .concat(spanList.map(b => ({ id: "isle" + b.cls, x: b.line[0][0], z: b.line[0][1], r: 1.8, near: 7, auto: true, label: "🏝 " + b.cls + "반 마을로 가기" })))
+      .concat(spanList.map(b => ({ id: "isle" + b.cls, x: b.line[0][0], z: b.line[0][1], r: 1.8, near: 7, auto: true, mouth: main.spokes[(b.cls - 1) % 6].pts[0], label: "🏝 " + b.cls + "반 마을로 가기" })))
   }));
 }
 /* ---------- 우주선 이동 ---------- */
@@ -469,7 +479,7 @@ return {
   /* cls: 그 반 마을에서 건너온 다리 위에서 시작. 없으면 서 있던 자리(처음이면 사령탑 앞) */
   walk(o, cls) { if (!built || !main) return; if (trip) trip.finish(); walker(); if (cls === "start") W.put([0, 9.8], SPOT.command); else if (cls) toBridge(cls); else if (!W.placed) { const p = main.spokes[((o.cls || 1) - 1) % 6].pts; W.put(p[Math.floor(p.length * 0.8)], SPOT.command); } W.refresh(); W.start(o); title.hidden = true; },
   walkOff() { if (W && W.on) { W.stop(); title.hidden = false; resize(); } },
-  walker: () => W, trail: () => main.ring, _bridge: c => (spanList.find(b => b.cls === c) || {}).line,
+  walker: () => W, trail: () => main.ring, _solids: () => walkSolids(), _spoke: c => main.spokes[(c - 1) % 6].pts, _bridge: c => (spanList.find(b => b.cls === c) || {}).line,
   mount(el, o) {
     if (built) return true; host = el; opts = o || {};
     try { renderer = make(); } catch (e) { return false; }
