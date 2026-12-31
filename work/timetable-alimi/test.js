@@ -101,4 +101,8 @@ const bs = { ...st, bell: { base: { times: ['08:30'], len: 45 }, days: { '2027-0
 A.equal(T.bellOf(st, '2027-01-07').len, 50); A.equal(T.bellOf(bs, '2027-01-06').times[0], '08:30'); A.equal(T.bellOf(bs, '2027-01-07').label, '단축수업'); A.equal(T.bellOf(null, 'x').times.length, 8);
 const F0 = { a: { x: 0, y: 0, w: 4, h: 4 }, b: { x: 0, y: 4, w: 2, h: 5 }, c: { x: 2, y: 4, w: 4, h: 5 } };
 A.deepEqual(G.starter(F0, ['a', 'b', 'c'], {}), F0); A.equal(G.starter(F0, ['b', 'c'], {}).b.y, 0); A.ok(!G.anyHit(G.starter(F0, ['c', 'z'], { z: [4, 4] }))); A.equal(F0.b.y, 4);
+// 잘게 바뀌는 크기와 가장자리 맞춤
+A.equal(G.clamp({ x: 0, y: 0, w: 3.3, h: 5.6 }).w, 3.3125); A.equal(G.clamp({ x: 0, y: 0, w: 3.3, h: 5.6 }).h, 5.5); A.equal(G.clamp({ x: 0, y: 0, w: .2, h: 4 }).w, 1);
+A.equal(G.snap({ x: 0, y: 0, w: 3.95, h: 4 }, [{ x: 4, y: 0, w: 4, h: 4 }], true, .08, .3).w, 4); A.equal(G.snap({ x: 0, y: 0, w: 3.7, h: 4 }, [{ x: 4, y: 0, w: 4, h: 4 }], true, .08, .3).w, 3.7);
+A.equal(G.snap({ x: 4.05, y: 6, w: 3, h: 4 }, [{ x: 0, y: 0, w: 4, h: 4 }], false, .08, .3).x, 4); A.equal(G.snap({ x: 8.97, y: 6, w: 3, h: 4 }, [], false, .08, .3).x, 9);
 console.log('모두 통과');
