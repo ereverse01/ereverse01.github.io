@@ -70,6 +70,7 @@
   .tag.ex { background: var(--warn-soft); color: var(--warn); }
   table.tt.one { min-width: 0; max-width: 480px; }
   .cell[data-ck] { cursor: pointer; }
+  .tt th.p i { font-style: normal; }
   .tt th.p { width: 64px; background: #fafbfc; font-weight: 600; color: var(--muted); font-size: 14px; }
   .tt td, .tt tbody th { height: 58px; vertical-align: middle; }
   .cell { margin: 5px; border-radius: 8px; padding: 6px 4px; font-weight: 700; font-size: 17px; line-height: 1.25; }
@@ -173,6 +174,43 @@
     .summary .actions { margin-left: 0; }
     .tt th.p { width: 44px; font-size: 12px; }
     .cell { font-size: 15px; margin: 3px; }
+  }
+  /* 휴대폰: 개인·학급시간표 한 주를 한 화면에 (fitWeek가 --fs·--row를 정함) */
+  #findBtn { display: none; }
+  @media screen and (max-width: 720px) {
+    body.fit .wrap { padding: 6px 6px 40px; }
+    body.fit #moved, body.fit header { display: none; }
+    body.fit .tabs { margin-top: 0; gap: 4px; }
+    body.fit .tabs button { flex: 1 1 auto; padding: 7px 2px; font-size: 12px; letter-spacing: -.04em; white-space: nowrap; }
+    body.fit #query { padding: 6px; }
+    body.fit .quick { margin: 0; gap: 4px; flex-wrap: nowrap; }
+    body.fit .quick button { flex: 1 1 auto; padding: 6px 2px; font-size: 12px; white-space: nowrap; }
+    body.fit #findBtn { display: block; }
+    body.fit:not(.finding) #nameBox, body.fit:not(.finding) #rangeBox { display: none; }
+    body.fit #clsBox label { display: none; }
+    body.fit #clsBox select { padding: 5px 8px; font-size: 15px; margin-bottom: 4px; }
+    body.fit:not(.finding) .form { gap: 0; }
+    body.fit #suggest:empty { display: none; }
+    body.fit #result > .card { padding: 6px; margin-top: 6px; }
+    body.fit #result .summary { margin: 0 2px; gap: 0 8px; flex-wrap: nowrap; white-space: nowrap; overflow: hidden; }
+    body.fit #result .summary h2 { font-size: 15px; }
+    body.fit #result .summary .meta { font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
+    body.fit #result .summary .actions { display: none; }
+    body.fit #result .week { margin-top: 4px; }
+    body.fit #result .week + .week { margin-top: 18px; }
+    body.fit #result .week:not(.week ~ .week):not(:has(~ .week)) h3 { display: none; }
+    body.fit #result .week h3 { font-size: 12px; margin-bottom: 3px; }
+    #result table.tt { min-width: 0; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; word-break: break-all; }
+    #result .tt thead th { padding: 3px 1px; }
+    #result .tt thead .d { font-size: 12px; letter-spacing: -.04em; white-space: nowrap; }
+    #result .tt .tag { font-size: 10px; padding: 1px 3px; margin-top: 1px; line-height: 1.2; }
+    #result .tt th.p { width: 20px; font-size: 12px; }
+    #result .tt th.p i { display: none; }
+    #result .tt td, #result .tt tbody th { height: var(--row, 48px); }
+    #result .tt .cell { font-size: var(--fs, 14px); margin: 1px; padding: 1px; border-radius: 6px; line-height: 1.15; }
+    #result .tt .cell small { font-size: max(9px, calc(var(--fs, 14px) - 3px)); }
+    #result .tt .cell + .cell { margin-top: 1px; }
+    #result .tt td.ev, #result .tt td.nodata { font-size: 12px; }
   }
   @media print {
     /* A4 세로 · 한 줄에 1주 · 한 장에 4주 */
@@ -283,7 +321,7 @@
         <label class="f" for="cls">학급</label>
         <select id="cls"></select>
       </div>
-      <div>
+      <div id="rangeBox">
         <label class="f">기간</label>
         <div class="range">
           <input type="date" id="from"><span>~</span><input type="date" id="to">
@@ -296,6 +334,7 @@
         <button data-q="2w">2주</button>
         <button data-q="month">이번 달</button>
         <button data-q="all">전체 기간</button>
+        <button id="findBtn" type="button" aria-expanded="false">🔍 찾기</button>
       </div>
     </div>
     <div class="chips" id="suggest"></div>
@@ -813,7 +852,7 @@
     else if (D) { a = parseIso(D.from); b = parseIso(D.to); }
     else { a = monday(t); b = addDays(a, 4); }
     $('from').value = iso(a); $('to').value = iso(b);
-    document.querySelectorAll('#quick button').forEach(x => x.classList.toggle('on', x.dataset.q === q));
+    document.querySelectorAll('#quick button[data-q]').forEach(x => x.classList.toggle('on', x.dataset.q === q));
     if (!silent) render();
   }
 
@@ -964,7 +1003,7 @@
       let body = '', weekCount = 0;
       const skip = {};
       for (let p = 1; p <= maxP; p++) {
-        body += '<tr><th class="p">' + p + '교시</th>';
+        body += '<tr><th class="p">' + p + '<i>교시</i></th>';
         days.forEach(d => {
           if (skip[d + '|' + p]) return;
           const pl = plans[d], s3 = d3s[d];
@@ -1008,7 +1047,31 @@
     return { html, total, weeks };
   }
 
-  function render() {
+  // 휴대폰에서 한 주 시간표가 남은 화면에 다 들어가도록 글자 크기와 줄 높이를 맞춘다
+  const PHONE = matchMedia('(max-width: 720px)');
+  function fitWeek() {
+    const tables = PHONE.matches ? [...document.querySelectorAll('#result table.tt')] : [];
+    const on = !!tables.length, root = document.body;
+    root.classList.toggle('fit', on);
+    if (!on) return;
+    const top = tables[0].getBoundingClientRect().top + window.scrollY;
+    const room = innerHeight - (top < innerHeight * .5 ? top : 24) - 8;   // 담당자 카드 등이 위에 길게 있으면 표만으로 한 화면
+    tables.forEach(t => {
+      const n = t.tBodies[0].rows.length;
+      const row = Math.max(24, Math.min(64, Math.floor((room - t.tHead.offsetHeight) / n)));
+      t.style.setProperty('--row', row + 'px');
+      for (let fs = 15; fs >= 10; fs--) {
+        t.style.setProperty('--fs', fs + 'px');
+        if (t.offsetHeight <= room) break;
+      }
+      // 내용이 많은 줄이 있으면 나머지 줄을 낮춰서 맞춘다
+      for (let h = row - 2; t.offsetHeight > room && h >= 20; h -= 2) t.style.setProperty('--row', h + 'px');
+    });
+  }
+  window.addEventListener('resize', fitWeek);
+
+  function render() { draw(); fitWeek(); }
+  function draw() {
     invalidate();
     if (!D && !W) return;
     if (view === 'all') return renderAll();
@@ -1116,7 +1179,7 @@
       head += '</tr>';
       let body = '', count = 0;
       for (let p = 1; p <= maxP; p++) {
-        body += '<tr><th class="p">' + p + '교시</th>';
+        body += '<tr><th class="p">' + p + '<i>교시</i></th>';
         days.forEach((d, i) => {
           const dc = dcs[i], s3 = dc.s3, info = s3.info;
           const off = g3 ? s3.off : !W || dc.pl.mode === 'off';
@@ -2068,9 +2131,14 @@
   const manual = () => { document.querySelectorAll('#quick button').forEach(x => x.classList.remove('on')); render(); };
   $('from').addEventListener('change', manual);
   $('to').addEventListener('change', manual);
-  $('quick').addEventListener('click', e => { const b = e.target.closest('button'); if (b) quick(b.dataset.q); });
+  $('quick').addEventListener('click', e => { const b = e.target.closest('button'); if (b && b.dataset.q) quick(b.dataset.q); });
+  // 휴대폰의 이름·기간 칸 펼치기. 이름을 쓰는 동안에는 접지 않는다
+  const finding = on => { document.body.classList.toggle('finding', on); $('findBtn').setAttribute('aria-expanded', on); fitWeek(); };
+  $('findBtn').onclick = () => finding(!document.body.classList.contains('finding'));
+  $('name').addEventListener('focus', () => finding(true));
+  $('name').addEventListener('change', () => finding(false));
   $('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setView(b.dataset.v); });
-  $('suggest').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { $('name').value = b.dataset.n; render(); } });
+  $('suggest').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { $('name').value = b.dataset.n; render(); finding(false); } });
   $('pickBtn').onclick = () => $('file').click();
   // 열람 암호 정하기 (담당자)
   const viewState = on => { $('viewStatus').textContent = on ? '지금 잠겨 있어요.' : '아직 잠기지 않아서 주소를 아는 사람은 누구나 볼 수 있어요.'; $('viewOff').hidden = !on; };
