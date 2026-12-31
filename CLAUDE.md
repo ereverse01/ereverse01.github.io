@@ -28,6 +28,7 @@
 | 학력평가 시간표, 시간표 교체, 감독 교체 | `work/teacher-slot/` | index.html, gas/ |
 | 시험지, 시험문제 편집, 시험지 편집기 | `work/exam-maker/` | index.html, hwpx.js, template.js |
 | QR 파일 교환, 파일 교환 | `work/file-share/` | index.html, privacy.html, gas/ (`family/file-share/`는 지우지 말 것: 구글 로그인 리디렉션 주소이며 새 주소로 넘겨줌) |
+| 나만의 이모티콘, 이모티콘, 임티 | `work/my-emoticon/` | index.html(설치·사용 안내), desktop/(PC 프로그램. MyEmoticon.cs, `build.cmd`로 빌드, 기본 이모티콘/), download/MyEmoticon.zip. cs를 고치면 zip도 새로 묶을 것(exe·기본 이모티콘 폴더·읽어 주세요.txt). 이모티콘 창은 쪽지창의 커서를 빼앗으면 안 되니(WS_EX_NOACTIVATE) 안에 단추 같은 컨트롤을 넣지 말고 직접 그릴 것. 사용자가 만든 이모티콘은 각자 PC의 [문서 → 나만의 이모티콘]에만 있음 |
 | 별메모장, 스타메모, star memo | `work/star-memo/` | index.html, dropbox.js(드롭박스 동기화), oauth.html, sw.js, desktop/ |
 | 메모장, 내 메모장 | `family/my-memo/` | index.html, sw.js, desktop/ |
 | 가계부 | `family/family-budget/` | index.html |

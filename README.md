@@ -23,6 +23,7 @@
 | work/teacher-slot | 학력평가 시간표 교체 |
 | work/exam-maker | 시험문제 편집 |
 | work/file-share | QR 파일 교환 |
+| work/my-emoticon | 나만의 이모티콘 (단축키로 내 이모티콘 창을 열어 쿨메신저에 붙이는 PC 프로그램) |
 | work/star-memo | 별메모장 |
 | family/my-memo | 내 메모장 |
 | family/family-budget | 우리집 가계부 |
