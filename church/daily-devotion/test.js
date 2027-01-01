@@ -101,6 +101,10 @@ const en = a({ action: "bible", key: "b32c1", ver: "NIV" });
 assert(calls[0].startsWith("https://rest.api.bible/v1/bibles/78a9f6124f344018-01/chapters/JON.1?content-type=text"));
 assert.deepEqual(en, { ok: true, verses: [["", "A title psalm."], ["1", "First verse goes on."], ["2-3", "Second [note] & third."]], copyright: "Copyright © X", info: "C\nAbout", token: "tok" });
 assert(a({ action: "bible", key: "b41c3", ver: "NLT" }).ok && calls.some(u => u.includes("/nlt-01/chapters/MRK.3?")));
+web = u => u.includes("/bibles?") ? (assert(u.endsWith("abbreviation=MSG")), reply(200, { data: [{ id: "msg-01", abbreviation: "MSG", abbreviationLocal: "MSG" }] }))
+  : reply(200, { data: { content: " [1-3] One to three. [4–5] Four, five.\n [6] Six.", copyright: "M", info: "" }, meta: {} });
+assert.deepEqual(a({ action: "bible", key: "b41c1", ver: "MSG" }).verses, [["1-3", "One to three."], ["4–5", "Four, five."], ["6", "Six."]]);
+assert.equal(err(a({ action: "bible", key: "b41c1", ver: "XYZ" })), "bad");
 web = () => reply(403, { message: "You are not authorized to access that bible" }); assert.equal(err(a({ action: "bible", key: "b1c1", ver: "NIV" })), "license");
 web = () => reply(403, { message: "Monthly limit exceeded" }); assert.equal(err(a({ action: "bible", key: "b1c1", ver: "NIV" })), "limit");
 web = () => { throw new Error("x"); }; assert.equal(err(a({ action: "bible", key: "b1c1", ver: "NIV" })), "site");

@@ -17,6 +17,7 @@ const ERR = {
   net: "연결되지 않았어요. 인터넷을 확인하고 다시 눌러 주세요."
 };
 const BIBLE_ERR = {
+  bad: "이 번역본은 Apps Script를 새 코드로 바꿔 배포하면 나와요.",
   nokey: "아직 앱 안에서 볼 수 있게 연결되지 않았어요.", license: "API.Bible에서 이 번역본이 아직 선택되지 않았어요.", badkey: "성경 본문 열쇠(API 키)가 맞지 않아요.",
   limit: "이번 달에 불러올 수 있는 횟수를 다 썼어요.", site: "본문을 보내 주는 사이트가 응답하지 않아요.", net: "연결되지 않았어요. 인터넷을 확인해 주세요."
 };
@@ -151,7 +152,7 @@ function chapterView(k, isToday) {
   const prev = p.c > 1 ? P.key(p.b, p.c - 1) : p.b > 1 ? P.key(p.b - 1, P.BOOKS[p.b - 2].count) : null;
   const next = p.c < b.count ? P.key(p.b, p.c + 1) : p.b < 66 ? P.key(p.b + 1, 1) : null;
   paint(`<div class="head"><p class="muted">${day ? dateText(day.date) : "성경"}</p><h1>${P.label(k)}</h1></div>
-    <div class="tools"><div class="vers" role="group" aria-label="번역본">${[["KRV", "개역한글"], ["NIV", "NIV"], ["NLT", "NLT"]].map(x => `<button data-do="ver" data-v="${x[0]}" aria-pressed="${ver === x[0]}">${x[1]}</button>`).join("")}</div>
+    <div class="tools"><div class="vers" role="group" aria-label="번역본">${[["KRV", "개역한글"], ["NIV", "NIV"], ["NLT", "NLT"], ["MSG", "MSG"]].map(x => `<button data-do="ver" data-v="${x[0]}" aria-pressed="${ver === x[0]}">${x[1]}</button>`).join("")}</div>
       ${ext(`https://www.bskorea.or.kr/bible/korbibReadpage.php?version=GAE&book=${b.bsk}&chap=${p.c}`, "개역개정 ↗")}
       <div class="size"><button data-do="size" data-v="-1" aria-label="글자 작게">가</button><button data-do="size" data-v="1" aria-label="글자 크게" style="font-size:1.35rem">가</button></div></div>
     <div id="text"></div>
@@ -184,7 +185,7 @@ async function loadText(p) {
   }
   let r = enCache[ck];
   if (!r) { show(wait); r = await api("bible", { key: P.key(p.b, p.c), ver: v }); }
-  if (!r.ok) return show(`<p class="empty">${BIBLE_ERR[r.error] || BIBLE_ERR.site}</p><div class="row" style="margin-bottom:30px">${ext(gateway(p, v), `${v} 사이트에서 읽기 ↗`)}${r.error === "nokey" ? "" : `<button class="sub" data-do="retext">다시 불러오기</button>`}</div>`);
+  if (!r.ok) return show(`<p class="empty">${BIBLE_ERR[r.error] || BIBLE_ERR.site}</p><div class="row" style="margin-bottom:30px">${ext(gateway(p, v), `${v === "MSG" ? "메시지 성경" : v} 사이트에서 읽기 ↗`)}${r.error === "nokey" ? "" : `<button class="sub" data-do="retext">다시 불러오기</button>`}</div>`);
   const first = !enCache[ck];
   enCache[ck] = r; // 이 화면을 닫으면 사라진다
   show(verseList(r.verses, "en") + `<div class="copy"><p>${esc(r.copyright)}</p>${r.info && r.info !== r.copyright ? `<details><summary>${v} 번역본 안내</summary><p>${esc(r.info)}</p></details>` : ""}</div>`);

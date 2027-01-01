@@ -4,8 +4,8 @@
 // 2) 왼쪽 톱니바퀴(프로젝트 설정) > 스크립트 속성 추가 > 두 줄을 넣고 저장
 //      속성 GROUP_CODE       값: 모임 코드 (친구들에게 알려 줄 것. 6글자 이상 권장)
 //      속성 ADMIN_PASSWORD   값: 관리자 비밀번호 (읽기 순서를 바꿀 때만 씀. 혼자만 알 것)
-//    NIV·NLT를 앱 안에서 보려면 열쇠도 여기에 넣기 (없으면 외부 사이트 링크만 보임)
-//      속성 API_BIBLE_KEY    값: https://api.bible 에서 받은 키 (그 사이트에서 NIV, NLT를 골라 둘 것)
+//    NIV·NLT·MSG(메시지 성경)를 앱 안에서 보려면 열쇠도 여기에 넣기 (없으면 외부 사이트 링크만 보임)
+//      속성 API_BIBLE_KEY    값: https://api.bible 에서 받은 키 (그 사이트에서 NIV, NLT, MSG를 골라 둘 것)
 //      속성 NLT_KEY          값: https://api.nlt.to 에서 받은 키 (api.bible 에서 NLT를 고를 수 없을 때만)
 // 3) 배포 > 새 배포 > 유형: 웹 앱, 실행: 나, 액세스: 모든 사용자 > 배포 (권한 허용)
 // 4) 나온 웹 앱 주소(…/exec)를 config.js 의 API_URL 에 넣기
@@ -27,7 +27,7 @@ const HEADS = {
 const COUNTS = [50,40,27,36,34,24,21,4,31,24,22,25,29,36,10,13,10,42,150,31,12,8,66,52,5,48,12,14,3,9,1,4,7,3,3,3,2,14,4,28,16,24,21,28,16,16,13,6,6,4,4,5,3,6,4,3,1,13,5,5,3,5,1,1,1,22];
 const MAX_POST = 3000, MAX_COMMENT = 500, PAGE = 20;
 
-function doGet() { return out({ ok: true, app: "daily-devotion", version: 1 }); }
+function doGet() { return out({ ok: true, app: "daily-devotion", version: 2 }); }
 
 function doPost(e) {
   let b;
@@ -235,7 +235,7 @@ function removeComment(me, b) {
   return onePost(me, b.id);
 }
 
-/* ---------- NIV·NLT 본문 ---------- */
+/* ---------- NIV·NLT·MSG 본문 ---------- */
 // 본문은 저작권이 있어 저장하지 않고 읽을 때마다 공식 서비스에서 받는다.
 // api.bible 은 저작권 문구를 보여 주고, 볼 때마다 token 을 알리는 것(FUMS. app.js 의 report)이 이용 조건이다.
 
@@ -246,7 +246,7 @@ const NLT_NOTICE = "Scripture quotations are taken from the Holy Bible, New Livi
 
 function bible(b) {
   if (!validKey(b.key)) return { ok: false, error: "key" };
-  if (b.ver !== "NIV" && b.ver !== "NLT") return { ok: false, error: "bad" };
+  if (["NIV", "NLT", "MSG"].indexOf(b.ver) < 0) return { ok: false, error: "bad" };
   const m = /^b(\d+)c(\d+)$/.exec(b.key), book = Number(m[1]), ch = Number(m[2]);
   try {
     if (b.ver === "NLT" && prop("NLT_KEY")) return fromNlt(book, ch);
