@@ -28,7 +28,8 @@ assert.equal(P.label("b19c23"), "시편 23편"); assert.equal(P.parse("b41c17"),
 // 서버
 let mem = null;
 const code = read("apps-script.gs");
-const sv = makeServer(code, { get: () => mem, set: v => mem = v }, { GROUP_CODE: "sample-code", ADMIN_PASSWORD: "sample-admin" });
+const sv = makeServer(code, { get: () => mem, set: v => mem = v }, { GROUP_CODE: "sample-code", ADMIN_PASSWORD: "sample-admin" }, (u, o) => web(u, o));
+let web = () => { throw new Error("부르면 안 됨"); };
 const h = sv.handle, err = r => r.ok ? "ok" : r.error;
 const counts = new Function(code.match(/const COUNTS = .*;/)[0] + "return COUNTS")();
 assert.deepEqual(counts, P.BOOKS.map(b => b.count));
@@ -84,4 +85,26 @@ assert.equal(err(h({ action: "join", code: "sample-code", nick: "하늘", pin: "
 mem.sheets["사람"][2][2] = "";
 assert.equal(h({ action: "join", code: "sample-code", nick: "바다", pin: "3333" }).token, B.token);
 assert.equal(err(h({ action: "join", code: "sample-code", nick: "바다", pin: "2222" })), "pin");
+
+// NIV·NLT (응답 모양은 API.Bible 공식 SDK 의 기록을 본뜬 것. 글은 지어낸 것)
+assert.equal(err(h({ action: "bible", key: "b32c1", ver: "NIV" })), "auth"); // 모임 사람만
+assert.equal(err(a({ action: "bible", key: "b32c1", ver: "NIV" })), "nokey");
+mem.props.API_BIBLE_KEY = "sample-key";
+const calls = [], reply = (code, o) => ({ code, text: JSON.stringify(o) });
+web = (u, o) => {
+  calls.push(u); assert.equal(o.headers["api-key"], "sample-key"); assert(!u.includes("sample-key"));
+  if (u.includes("/bibles?")) return reply(200, { data: [{ id: "xnlt-01", abbreviation: "NLTUK", abbreviationLocal: "NLTUK" }, { id: "nlt-01", abbreviation: "engNLT", abbreviationLocal: "NLT" }] });
+  if (u.includes("/chapters/")) return reply(200, { data: { content: "A title psalm.\n    \n [1] First  verse\n    goes on. [2-3] Second [note] &  third.\n", copyright: "<p>Copyright &copy; X</p>" }, meta: { fumsToken: "tok" } });
+  return reply(200, { data: { copyright: "C", info: "<p>About</p>" } });
+};
+const en = a({ action: "bible", key: "b32c1", ver: "NIV" });
+assert(calls[0].startsWith("https://rest.api.bible/v1/bibles/78a9f6124f344018-01/chapters/JON.1?content-type=text"));
+assert.deepEqual(en, { ok: true, verses: [["", "A title psalm."], ["1", "First verse goes on."], ["2-3", "Second [note] & third."]], copyright: "Copyright © X", info: "C\nAbout", token: "tok" });
+assert(a({ action: "bible", key: "b41c3", ver: "NLT" }).ok && calls.some(u => u.includes("/nlt-01/chapters/MRK.3?")));
+web = () => reply(403, { message: "You are not authorized to access that bible" }); assert.equal(err(a({ action: "bible", key: "b1c1", ver: "NIV" })), "license");
+web = () => reply(403, { message: "Monthly limit exceeded" }); assert.equal(err(a({ action: "bible", key: "b1c1", ver: "NIV" })), "limit");
+web = () => { throw new Error("x"); }; assert.equal(err(a({ action: "bible", key: "b1c1", ver: "NIV" })), "site");
+mem.props.NLT_KEY = "k2";
+web = u => { assert(u.includes("ref=Mark.3&key=k2")); return { code: 200, text: '<section><h2 class="bk_ch_vs_header">Mark 3</h2><verse_export orig="mark_3_1" bk="mark" ch="3" vn="1"><cn>3</cn><h3 class="subhead">Head</h3><p class="body"><span class="vn">1</span>One <span class="sc">Lord</span><a class="a-tn">*</a><span class="tn"><span class="tn-ref">3:1</span> note</span>&#8217;s day.</verse_export><verse_export vn="2"><span class="vn">2</span>Two.</p></verse_export></section>' }; };
+assert.deepEqual(a({ action: "bible", key: "b41c3", ver: "NLT" }).verses, [["1", "One Lord’s day."], ["2", "Two."]]);
 console.log("모두 통과");

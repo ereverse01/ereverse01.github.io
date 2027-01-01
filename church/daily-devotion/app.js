@@ -16,13 +16,17 @@ const ERR = {
   forbidden: "비밀번호가 맞지 않아요.", gone: "이미 지워진 글이에요.", empty: "내용을 적어 주세요.", plan: "읽기 순서에 잘못된 곳이 있어요.",
   net: "연결되지 않았어요. 인터넷을 확인하고 다시 눌러 주세요."
 };
+const BIBLE_ERR = {
+  nokey: "아직 앱 안에서 볼 수 있게 연결되지 않았어요.", license: "API.Bible에서 이 번역본이 아직 선택되지 않았어요.", badkey: "성경 본문 열쇠(API 키)가 맞지 않아요.",
+  limit: "이번 달에 불러올 수 있는 횟수를 다 썼어요.", site: "본문을 보내 주는 사이트가 응답하지 않아요.", net: "연결되지 않았어요. 인터넷을 확인해 주세요."
+};
 const msg = e => ERR[e] || "잠시 문제가 생겼어요. 다시 해 주세요.";
 
 /* ---------- 서버 ---------- */
 let demoServer = null;
 async function demo() {
   if (demoServer) return demoServer;
-  const r = await fetch("apps-script.gs?v=1");
+  const r = await fetch("apps-script.gs?v=2");
   if (!r.ok) throw new Error("demo");
   const s = window.makeServer(await r.text(), { get: () => ls.get("db", null), set: v => ls.set("db", v) }, { GROUP_CODE: "1234", ADMIN_PASSWORD: "1234" });
   if (!s.db.sheets["사람"]) seed(s);
@@ -58,7 +62,8 @@ let S = ls.get("state", null);          // { me:{nick,share,reads}, people:[{nic
 let posts = [], postsKey = null, more = false, postsErr = false;   // 지금 화면의 묵상
 let editing = null, view = 0;
 let weekOf = null, chartTab = "week", chartWho = null;
-const bibleCache = {};
+const bibleCache = {}, enCache = {};
+let ver = ls.get("ver", "KRV"); // 읽을 번역본. 다음에도 기억한다
 const plan = () => (S && S.plan) || P.DEFAULT_PLAN;
 const sched = () => P.schedule(plan());
 const didRead = k => S.me.reads.includes(k);
@@ -142,34 +147,58 @@ function todayView() {
 
 function chapterView(k, isToday) {
   const p = P.parse(k), day = sched().days.find(x => x.key === k), on = didRead(k), b = p.book;
-  const bg = v => `https://www.biblegateway.com/passage/?search=${encodeURIComponent(b.en + " " + p.c)}&version=${v}`;
-  const ext = (u, t) => `<a href="${esc(u)}" target="_blank" rel="noopener">${t}</a>`;
   const nb = (n, t) => n ? `<a class="sub" href="#${n}">${t}</a>` : "<span></span>";
   const prev = p.c > 1 ? P.key(p.b, p.c - 1) : p.b > 1 ? P.key(p.b - 1, P.BOOKS[p.b - 2].count) : null;
   const next = p.c < b.count ? P.key(p.b, p.c + 1) : p.b < 66 ? P.key(p.b + 1, 1) : null;
   paint(`<div class="head"><p class="muted">${day ? dateText(day.date) : "성경"}</p><h1>${P.label(k)}</h1></div>
-    <div class="tools">${ext(`https://www.bskorea.or.kr/bible/korbibReadpage.php?version=GAE&book=${b.bsk}&chap=${p.c}`, "개역개정")}${ext(bg("NIV"), "NIV")}${ext(bg("NLT"), "NLT")}
+    <div class="tools"><div class="vers" role="group" aria-label="번역본">${[["KRV", "개역한글"], ["NIV", "NIV"], ["NLT", "NLT"]].map(x => `<button data-do="ver" data-v="${x[0]}" aria-pressed="${ver === x[0]}">${x[1]}</button>`).join("")}</div>
+      ${ext(`https://www.bskorea.or.kr/bible/korbibReadpage.php?version=GAE&book=${b.bsk}&chap=${p.c}`, "개역개정 ↗")}
       <div class="size"><button data-do="size" data-v="-1" aria-label="글자 작게">가</button><button data-do="size" data-v="1" aria-label="글자 크게" style="font-size:1.35rem">가</button></div></div>
-    <ol class="text" id="text"><p class="muted">본문을 불러오고 있어요.</p></ol>
+    <div id="text"></div>
     <button class="main ${on ? "on" : ""}" data-do="read" data-k="${k}" aria-pressed="${on}">${on ? "읽었어요 ✓" : "읽었어요"}</button>
     ${isToday ? `<div class="row" style="margin-top:12px"><button class="sub" data-do="kakao" data-k="${k}">오늘 본문 공유하기</button></div>` : `<div class="pn">${nb(prev, "이전 장")}${nb(next, "다음 장")}</div>`}
     <section class="write"><h2>내 묵상 쓰기</h2><form data-form="post" data-k="${k}">
       <textarea name="t" maxlength="3000" aria-label="내 묵상" placeholder="마음에 남은 말씀이나 생각을 적어 보세요">${esc(ls.get("draft:" + k, ""))}</textarea>
       <div class="row"><span class="muted">모임 사람 모두가 봅니다</span><button class="main">올리기</button></div></form></section>
     <section><h2>이 본문의 묵상</h2><div id="posts"></div></section>
-    <p class="muted" style="margin-top:30px">본문: 성경전서 개역한글판, 대한성서공회</p>`);
+`);
   loadText(p);
   loadPosts(k);
 }
 
+const ext = (u, t) => `<a href="${esc(u)}" target="_blank" rel="noopener">${t}</a>`;
+const gateway = (p, v) => `https://www.biblegateway.com/passage/?search=${encodeURIComponent(p.book.en + " " + p.c)}&version=${v}`;
+const verseList = (l, lang) => `<ol class="text" lang="${lang}">${l.map(v => `<li data-n="${esc(v[0])}"><span>${esc(v[1])}</span></li>`).join("")}</ol>`;
+let textJob = 0;
 async function loadText(p) {
-  const v = view, f = String(p.b).padStart(2, "0");
-  try {
-    if (!bibleCache[f]) { const r = await fetch(`bible/${f}.json?v=1`); if (!r.ok) throw 0; bibleCache[f] = await r.json(); }
-    if (v === view) $("#text").innerHTML = bibleCache[f][p.c - 1].map((t, i) => `<li data-n="${i + 1}"><span>${esc(t)}</span></li>`).join("");
-  } catch (e) {
-    if (v === view) $("#text").innerHTML = `<p>본문을 불러오지 못했어요.</p><button class="sub" data-do="retext">다시 불러오기</button>`;
+  const job = ++textJob, box = $("#text"), v = ver, ck = v + P.key(p.b, p.c);
+  const show = h => { if (job === textJob && box.isConnected) box.innerHTML = h; };
+  const wait = `<p class="empty">본문을 불러오고 있어요.</p>`;
+  if (v === "KRV") {
+    const f = String(p.b).padStart(2, "0");
+    try {
+      if (!bibleCache[f]) { show(wait); const r = await fetch(`bible/${f}.json?v=1`); if (!r.ok) throw 0; bibleCache[f] = await r.json(); }
+      show(verseList(bibleCache[f][p.c - 1].map((t, i) => [i + 1, t]), "ko") + `<p class="copy">성경전서 개역한글판, 대한성서공회</p>`);
+    } catch (e) { show(`<p class="empty">본문을 불러오지 못했어요.</p><button class="sub" data-do="retext">다시 불러오기</button>`); }
+    return;
   }
+  let r = enCache[ck];
+  if (!r) { show(wait); r = await api("bible", { key: P.key(p.b, p.c), ver: v }); }
+  if (!r.ok) return show(`<p class="empty">${BIBLE_ERR[r.error] || BIBLE_ERR.site}</p><div class="row" style="margin-bottom:30px">${ext(gateway(p, v), `${v} 사이트에서 읽기 ↗`)}${r.error === "nokey" ? "" : `<button class="sub" data-do="retext">다시 불러오기</button>`}</div>`);
+  const first = !enCache[ck];
+  enCache[ck] = r; // 이 화면을 닫으면 사라진다
+  show(verseList(r.verses, "en") + `<div class="copy"><p>${esc(r.copyright)}</p>${r.info && r.info !== r.copyright ? `<details><summary>${v} 번역본 안내</summary><p>${esc(r.info)}</p></details>` : ""}</div>`);
+  if (first && job === textJob) report(r.token);
+}
+// API.Bible 이용 조건: 본문을 화면에 보여 줄 때마다 횟수를 알린다(FUMS). 이름이나 묵상은 보내지 않는다.
+function report(token) {
+  if (!token) return;
+  if (!window.fums) {
+    window.fumsData = window.fumsData || [];
+    window.fums = function () { window.fumsData.push(arguments); };
+    const s = document.createElement("script"); s.src = "https://pkg.api.bible/fumsV3.min.js"; s.async = true; document.body.append(s);
+  }
+  window.fums("trackView", token);
 }
 
 /* ---------- 나눔 ---------- */
@@ -322,6 +351,11 @@ const DO = {
   size(e) { const n = Math.min(30, Math.max(15, ls.get("fs", 19) + 2 * e.dataset.v)); ls.set("fs", n); document.documentElement.style.setProperty("--fs", n + "px"); },
   kakao: e => share(`오늘 본문은 ${P.label(e.dataset.k)}이에요. 같이 읽어요.`),
   invite: () => share("매일 묵상에서 하루 한 장씩 같이 읽어요. 모임 코드는 따로 알려 드릴게요."),
+  ver(e) {
+    ver = e.dataset.v; ls.set("ver", ver);
+    document.querySelectorAll("[data-do=ver]").forEach(b => b.setAttribute("aria-pressed", b === e));
+    DO.retext();
+  },
   retext: () => loadText(P.parse(route()) || P.parse(sched().byDate[P.today()].key)),
   reposts: () => loadPosts(postsKey),
   more: () => loadPosts(null, posts.length),

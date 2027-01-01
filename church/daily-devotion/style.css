@@ -28,6 +28,13 @@ h1,h2,h3,p{margin:0}
 .tools a{color:var(--pine);padding:8px 0;text-underline-offset:4px}
 .tools .size{margin-left:auto;display:flex;gap:4px}
 .tools .size button{width:42px;height:40px;border:1px solid var(--line);background:var(--card);border-radius:8px;line-height:1}
+.vers{display:flex;gap:4px;background:var(--soft);border-radius:10px;padding:3px}
+.vers button{border:0;background:none;border-radius:8px;min-height:38px;padding:4px 11px}
+.vers button[aria-pressed=true]{background:var(--card);font-weight:600}
+#text{min-height:40vh}
+#text a{color:var(--pine);text-underline-offset:4px}
+.copy{color:var(--muted);font-size:.8rem;line-height:1.5;margin:-10px 0 28px;white-space:pre-line}
+.copy summary{cursor:pointer;padding:8px 0}
 .text{font:var(--fs)/1.95 var(--read);margin:22px 0 30px;padding:0;list-style:none}
 .text li{display:grid;grid-template-columns:2em 1fr;margin-bottom:.35em}
 .text li::before{content:attr(data-n);font:500 .62em/3.1 system-ui,sans-serif;color:var(--muted);font-variant-numeric:tabular-nums}

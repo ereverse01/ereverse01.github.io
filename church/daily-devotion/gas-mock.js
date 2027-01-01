@@ -1,7 +1,7 @@
 // 구글 시트 흉내. 체험 모드와 test.js 에서 apps-script.gs 를 그대로 돌리는 데 쓴다.
 (function (root) {
   // store: { get(): 저장된 값 또는 null, set(값) }
-  function makeServer(code, store, props) {
+  function makeServer(code, store, props, fetchText) {
     const db = store.get() || { sheets: {}, props: {} };
     Object.assign(db.props, props);
     const save = () => store.set(db);
@@ -40,6 +40,7 @@
         DigestAlgorithm: {}, Charset: {},
         computeDigest: (a, s) => s, base64Encode: s => "demo:" + s // 체험용이라 암호화하지 않음
       },
+      UrlFetchApp: { fetch: (url, opt) => { const r = fetchText(url, opt); return { getResponseCode: () => r.code, getContentText: () => r.text }; } },
       ContentService: {}
     };
     const handle = new Function(...Object.keys(env), code + "\nreturn handle;")(...Object.values(env));

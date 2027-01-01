@@ -4,6 +4,9 @@
 // 2) 왼쪽 톱니바퀴(프로젝트 설정) > 스크립트 속성 추가 > 두 줄을 넣고 저장
 //      속성 GROUP_CODE       값: 모임 코드 (친구들에게 알려 줄 것. 6글자 이상 권장)
 //      속성 ADMIN_PASSWORD   값: 관리자 비밀번호 (읽기 순서를 바꿀 때만 씀. 혼자만 알 것)
+//    NIV·NLT를 앱 안에서 보려면 열쇠도 여기에 넣기 (없으면 외부 사이트 링크만 보임)
+//      속성 API_BIBLE_KEY    값: https://api.bible 에서 받은 키 (그 사이트에서 NIV, NLT를 골라 둘 것)
+//      속성 NLT_KEY          값: https://api.nlt.to 에서 받은 키 (api.bible 에서 NLT를 고를 수 없을 때만)
 // 3) 배포 > 새 배포 > 유형: 웹 앱, 실행: 나, 액세스: 모든 사용자 > 배포 (권한 허용)
 // 4) 나온 웹 앱 주소(…/exec)를 config.js 의 API_URL 에 넣기
 // 코드를 고치면: 배포 > 배포 관리 > 연필 > 버전: 새 버전 > 배포 (주소는 그대로)
@@ -44,6 +47,7 @@ function handle(b) {
   if (!me) return { ok: false, error: "auth" };
   if (b.action === "load") return load(me);
   if (b.action === "posts") return posts(me, b);
+  if (b.action === "bible") return bible(b);
 
   if (b.action === "read") return locked(() => markRead(me, b));
   if (b.action === "share") return locked(() => setShare(me, b));
@@ -229,6 +233,109 @@ function removeComment(me, b) {
     removeRow("댓글", i);
   }
   return onePost(me, b.id);
+}
+
+/* ---------- NIV·NLT 본문 ---------- */
+// 본문은 저작권이 있어 저장하지 않고 읽을 때마다 공식 서비스에서 받는다.
+// api.bible 은 저작권 문구를 보여 주고, 볼 때마다 token 을 알리는 것(FUMS. app.js 의 report)이 이용 조건이다.
+
+const CODES = "GEN EXO LEV NUM DEU JOS JDG RUT 1SA 2SA 1KI 2KI 1CH 2CH EZR NEH EST JOB PSA PRO ECC SNG ISA JER LAM EZK DAN HOS JOL AMO OBA JON MIC NAM HAB ZEP HAG ZEC MAL MAT MRK LUK JHN ACT ROM 1CO 2CO GAL EPH PHP COL 1TH 2TH 1TI 2TI TIT PHM HEB JAS 1PE 2PE 1JN 2JN 3JN JUD REV".split(" ");
+const NLT_BOOKS = "Genesis Exodus Leviticus Numbers Deuteronomy Joshua Judges Ruth 1Samuel 2Samuel 1Kings 2Kings 1Chronicles 2Chronicles Ezra Nehemiah Esther Job Psalms Proverbs Ecclesiastes SongofSongs Isaiah Jeremiah Lamentations Ezekiel Daniel Hosea Joel Amos Obadiah Jonah Micah Nahum Habakkuk Zephaniah Haggai Zechariah Malachi Matthew Mark Luke John Acts Romans 1Corinthians 2Corinthians Galatians Ephesians Philippians Colossians 1Thessalonians 2Thessalonians 1Timothy 2Timothy Titus Philemon Hebrews James 1Peter 2Peter 1John 2John 3John Jude Revelation".split(" ");
+const KNOWN_IDS = { NIV: "78a9f6124f344018-01" };
+const NLT_NOTICE = "Scripture quotations are taken from the Holy Bible, New Living Translation, copyright © 1996, 2004, 2015 by Tyndale House Foundation. Used by permission of Tyndale House Publishers, Carol Stream, Illinois 60188. All rights reserved.";
+
+function bible(b) {
+  if (!validKey(b.key)) return { ok: false, error: "key" };
+  if (b.ver !== "NIV" && b.ver !== "NLT") return { ok: false, error: "bad" };
+  const m = /^b(\d+)c(\d+)$/.exec(b.key), book = Number(m[1]), ch = Number(m[2]);
+  try {
+    if (b.ver === "NLT" && prop("NLT_KEY")) return fromNlt(book, ch);
+    if (prop("API_BIBLE_KEY")) return fromApiBible(b.ver, book, ch);
+  } catch (err) { return { ok: false, error: "site" }; } // 오류 글에 키가 들어 있을 수 있어 남기지 않는다
+  return { ok: false, error: "nokey" };
+}
+
+function apiBible(path) {
+  const r = UrlFetchApp.fetch("https://rest.api.bible/v1" + path, { headers: { "api-key": prop("API_BIBLE_KEY").trim() }, muteHttpExceptions: true });
+  let j = {};
+  try { j = JSON.parse(r.getContentText()); } catch (err) {}
+  if (r.getResponseCode() === 200 && j.data) return { data: j.data, meta: j.meta || {} };
+  const why = String(j.message || "");
+  return { error: /limit exceeded/i.test(why) ? "limit" : /not authorized/i.test(why) ? "license" : /api key/i.test(why) ? "badkey" : "site" };
+}
+
+function fromApiBible(ver, book, ch) {
+  const cache = CacheService.getScriptCache();
+  let ids = KNOWN_IDS[ver] ? [KNOWN_IDS[ver]] : JSON.parse(cache.get("ids" + ver) || "[]");
+  if (!ids.length) {
+    const list = apiBible("/bibles?language=eng&abbreviation=" + ver);
+    if (list.error) return { ok: false, error: list.error };
+    ids = list.data.filter(x => x.abbreviationLocal === ver || x.abbreviation === ver).map(x => x.id);
+    if (!ids.length) return { ok: false, error: "license" };
+  }
+  let r = { error: "license" }, id = "";
+  for (id of ids) {
+    r = apiBible("/bibles/" + id + "/chapters/" + CODES[book - 1] + "." + ch + "?content-type=text&include-titles=false&include-notes=false&include-verse-numbers=true");
+    if (r.error !== "license") break;
+  }
+  if (r.error) return { ok: false, error: r.error };
+  cache.put("ids" + ver, JSON.stringify([id]), 21600);
+
+  const verses = splitVerses(r.data.content);
+  if (!verses.length) return { ok: false, error: "site" };
+  let info = cache.get("info" + id);
+  if (info === null) {
+    const about = apiBible("/bibles/" + id);
+    info = about.error ? "" : plain([about.data.copyright, about.data.info].filter(String).join("\n")).slice(0, 4000);
+    if (!about.error) cache.put("info" + id, info, 21600);
+  }
+  return { ok: true, verses: verses, copyright: plain(r.data.copyright), info: info, token: r.meta.fumsToken || "" };
+}
+
+// "[1] In the beginning … [2] Now …" 을 [["1","In the beginning …"], …] 로. 시편의 표제처럼 1절 앞에 있는 글은 번호 없이 둔다.
+function splitVerses(text) {
+  const tidy = s => s.replace(/\s+/g, " ").trim();
+  const parts = String(text || "").split(/\[(\d+(?:[-–]\d+)?)\]/), list = [];
+  if (parts.length < 3) return list;
+  if (tidy(parts[0])) list.push(["", tidy(parts[0])]);
+  for (let i = 1; i < parts.length; i += 2) list.push([parts[i], tidy(parts[i + 1])]);
+  return list;
+}
+
+function fromNlt(book, ch) {
+  const r = UrlFetchApp.fetch("https://api.nlt.to/api/passages?version=NLT&ref=" + NLT_BOOKS[book - 1] + "." + ch + "&key=" + encodeURIComponent(prop("NLT_KEY").trim()), { muteHttpExceptions: true });
+  const verses = r.getResponseCode() === 200 ? nltVerses(r.getContentText()) : [];
+  return verses.length ? { ok: true, verses: verses, copyright: NLT_NOTICE, info: "", token: "" } : { ok: false, error: "site" };
+}
+
+// <verse_export … vn="1"> 마다 한 절. 제목(h2~h4), 장·절 번호, 각주(span.tn)는 뺀다.
+function nltVerses(html) {
+  const list = [], re = /<verse_export\b([^>]*)>([\s\S]*?)<\/verse_export>/gi;
+  let m;
+  while ((m = re.exec(html))) {
+    const vn = /\bvn="([^"]+)"/.exec(m[1]);
+    const t = dropSpans(m[2], /class="[^"]*\b(tn|vn|cw|cw_ch)\b[^"]*"/)
+      .replace(/<(h\d|cn)\b[\s\S]*?<\/\1>/gi, " ").replace(/<a\b[^>]*class="a-tn"[^>]*>[\s\S]*?<\/a>/gi, "");
+    if (vn && plain(t)) list.push([vn[1], plain(t).replace(/\s+/g, " ")]);
+  }
+  return list;
+}
+// 안에 span 이 또 들어 있어도 짝을 맞춰 통째로 뺀다
+function dropSpans(html, test) {
+  let out = "", depth = 0;
+  html.split(/(<\/?span\b[^>]*>)/i).forEach(p => {
+    const open = /^<span\b/i.test(p), close = /^<\/span/i.test(p);
+    if (depth) { if (open) depth++; if (close) depth--; }
+    else if (open && test.test(p)) depth = 1;
+    else out += p;
+  });
+  return out;
+}
+function plain(html) {
+  const names = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", ldquo: "“", rdquo: "”", lsquo: "‘", rsquo: "’", mdash: "—", ndash: "–", hellip: "…", copy: "©", reg: "®" };
+  return String(html || "").replace(/<(br|\/p|\/div|p)\b[^>]*>/gi, " \n").replace(/<[^>]*>/g, "")
+    .replace(/&(?:#(\d+)|#x([0-9a-f]+)|(\w+));/gi, (a, d, h, n) => d ? String.fromCodePoint(+d) : h ? String.fromCodePoint(parseInt(h, 16)) : names[n] || a)
+    .replace(/[ \t]*\n\s*/g, "\n").trim();
 }
 
 /* ---------- 읽기 순서 (관리자) ---------- */
