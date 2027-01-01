@@ -1,4 +1,4 @@
-// 하루묵상 — 화면
+// 하루한장 — 화면
 (function () {
 "use strict";
 const P = window.Plan, $ = (s, r) => (r || document).querySelector(s);
@@ -95,7 +95,7 @@ const busy = () => /TEXTAREA|INPUT/.test((document.activeElement || {}).tagName 
 
 /* ---------- 화면 ---------- */
 const route = () => location.hash.slice(1) || "today";
-const top = () => `<div class="top"><b>하루묵상 <span class="en">Daily Devotion</span></b><button class="link" data-do="settings">설정</button></div>` +
+const top = () => `<div class="top"><b>하루한장 <span class="en">Daily Devotion</span></b><button class="link" data-do="settings">설정</button></div>` +
   (DEMO ? `<p class="demo">체험 모드예요. 기록은 이 기기에만 저장되고 다른 사람에게 보이지 않아요.</p>` : "");
 
 function render(same) {
@@ -115,7 +115,7 @@ function render(same) {
 const paint = h => { $("#app").innerHTML = `<main>${top()}${h}</main>`; };
 
 function renderJoin() {
-  $("#app").innerHTML = `<main class="join"><h1>하루묵상</h1><p class="en">Daily Devotion</p><p>하루 한 장, 같이 읽고 나눠요.</p>
+  $("#app").innerHTML = `<main class="join"><h1>하루한장</h1><p class="en">Daily Devotion</p><p>같이 읽고 묵상을 나눠요.</p>
   ${DEMO ? `<p class="demo" style="margin-top:16px">체험 모드예요. 모임 코드에 1234를 넣고 둘러보세요.</p>` : ""}
   <form data-form="join">
     <label for="jc">모임 코드</label><input id="jc" type="text" autocomplete="off" autocapitalize="off" required>
@@ -350,7 +350,7 @@ const DO = {
   read: e => toggleRead(e.dataset.k),
   size(e) { const n = Math.min(30, Math.max(15, ls.get("fs", 19) + 2 * e.dataset.v)); ls.set("fs", n); document.documentElement.style.setProperty("--fs", n + "px"); },
   kakao: e => share(`오늘 본문은 ${P.label(e.dataset.k)}이에요. 같이 읽어요.`),
-  invite: () => share("하루묵상에서 하루 한 장씩 같이 읽어요. 모임 코드는 따로 알려 드릴게요."),
+  invite: () => share("하루한장에서 성경을 같이 읽어요. 모임 코드는 따로 알려 드릴게요."),
   ver(e) {
     ver = e.dataset.v; ls.set("ver", ver);
     document.querySelectorAll("[data-do=ver]").forEach(b => b.setAttribute("aria-pressed", b === e));
