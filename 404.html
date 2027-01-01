@@ -15,9 +15,14 @@ var MOVED = {
   "my-memo": "family", "family-budget": "family", "family-fuel": "family",
   "ieum-prayer": "church", "mokjang-attendance": "church"
 };
+// 분류 폴더끼리 옮긴 앱: 예전 "분류/앱이름" → 새 "분류/앱이름"
+var MOVED2 = { "family/damoum": "kids/damoum" };
 var parts = location.pathname.split("/");   // ["", "my-vocab", ...]
 var cat = MOVED[parts[1]];
-if (cat) {
+var to2 = MOVED2[parts[1] + "/" + parts[2]];
+if (to2) {
+  location.replace("/" + to2 + "/" + parts.slice(3).join("/") + location.search + location.hash);
+} else if (cat) {
   var rest = parts.slice(1).join("/");
   if (parts.length === 2) rest += "/";       // /my-vocab → /class/my-vocab/
   location.replace("/" + cat + "/" + rest + location.search + location.hash);

@@ -30,7 +30,8 @@
 | family/family-fuel | 우리집 주유카드 |
 | family/one-lock | 바로잠금 (갤럭시용 앱, 누르면 잠금화면) |
 | family/birthday-card | 3D 생신 카드 |
-| family/damoum | 다모음 문장 게임 (누가·어떻게·했다 카드로 문장 만들기, 한국어·영어) |
+| kids/reading-playground | 원서 읽기 놀이터 (영어 그림책을 찍으면 읽어 주고 단어·게임·퀴즈·노래를 만듦. 쓰는 사람이 자기 AI 키로 연결) |
+| kids/damoum | 다모음 문장 게임 (누가·어떻게·했다 카드로 문장 만들기, 한국어·영어) |
 | church/ieum-prayer | 이음교구 기도제목 |
 | church/mokjang-attendance | 목원 출석부 |
 | church/christmas-slot | 은혜 잭팟 대잔치 — 질문 슬롯머신 (크리스마스 목장 나눔) |
@@ -38,6 +39,6 @@
 | church/daily-devotion | 매일 묵상 (하루 한 장 같이 읽고 묵상 나눔, 성경읽기표) |
 
 - 앱 주소 = `https://ereverse01.github.io/폴더/` (예: `.../church/ieum-prayer/`)
-- `404.html`: 예전 주소(`/앱이름/`)로 들어오면 분류 폴더 주소로 넘겨줌. 앱을 옮기면 이 파일의 표도 고칠 것.
-- 분류 폴더(class·work·family·church) 하나를 같은 이름의 저장소로 떼어내면 주소가 그대로 유지됨.
+- `404.html`: 예전 주소(`/앱이름/`, `/family/damoum/`)로 들어오면 새 주소로 넘겨줌. 앱을 옮기면 이 파일의 표도 고칠 것.
+- 분류 폴더(class·work·family·kids·church) 하나를 같은 이름의 저장소로 떼어내면 주소가 그대로 유지됨.
 - 보강 신청(bogang, Apps Script)과 설교노트(sermon-notes, Vercel)는 별도 비공개 저장소.
