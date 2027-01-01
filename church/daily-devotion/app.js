@@ -26,7 +26,7 @@ const msg = e => ERR[e] || "잠시 문제가 생겼어요. 다시 해 주세요.
 let demoServer = null;
 async function demo() {
   if (demoServer) return demoServer;
-  const r = await fetch("apps-script.gs?v=2");
+  const r = await fetch("apps-script.gs?v=3");
   if (!r.ok) throw new Error("demo");
   const s = window.makeServer(await r.text(), { get: () => ls.get("db", null), set: v => ls.set("db", v) }, { GROUP_CODE: "1234", ADMIN_PASSWORD: "1234" });
   if (!s.db.sheets["사람"]) seed(s);

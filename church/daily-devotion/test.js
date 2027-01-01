@@ -107,4 +107,6 @@ web = () => { throw new Error("x"); }; assert.equal(err(a({ action: "bible", key
 mem.props.NLT_KEY = "k2";
 web = u => { assert(u.includes("ref=Mark.3&key=k2")); return { code: 200, text: '<section><h2 class="bk_ch_vs_header">Mark 3</h2><verse_export orig="mark_3_1" bk="mark" ch="3" vn="1"><cn>3</cn><h3 class="subhead">Head</h3><p class="body"><span class="vn">1</span>One <span class="sc">Lord</span><a class="a-tn">*</a><span class="tn"><span class="tn-ref">3:1</span> note</span>&#8217;s day.</verse_export><verse_export vn="2"><span class="vn">2</span>Two.</p></verse_export></section>' }; };
 assert.deepEqual(a({ action: "bible", key: "b41c3", ver: "NLT" }).verses, [["1", "One Lord’s day."], ["2", "Two."]]);
+web = u => { assert(u.includes("ref=1%20Samuel.3&")); return { code: 200, text: '<verse_export vn="1"><p class="psa-title">A title.<a class="a-tn">*</a></p><p class="poet1"><span class="vn">1</span>One;</p>\n<p class="poet2">two.</p></verse_export>' }; };
+assert.deepEqual(a({ action: "bible", key: "b9c3", ver: "NLT" }).verses, [["", "A title."], ["1", "One; two."]]);
 console.log("모두 통과");

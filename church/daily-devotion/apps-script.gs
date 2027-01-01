@@ -240,7 +240,7 @@ function removeComment(me, b) {
 // api.bible 은 저작권 문구를 보여 주고, 볼 때마다 token 을 알리는 것(FUMS. app.js 의 report)이 이용 조건이다.
 
 const CODES = "GEN EXO LEV NUM DEU JOS JDG RUT 1SA 2SA 1KI 2KI 1CH 2CH EZR NEH EST JOB PSA PRO ECC SNG ISA JER LAM EZK DAN HOS JOL AMO OBA JON MIC NAM HAB ZEP HAG ZEC MAL MAT MRK LUK JHN ACT ROM 1CO 2CO GAL EPH PHP COL 1TH 2TH 1TI 2TI TIT PHM HEB JAS 1PE 2PE 1JN 2JN 3JN JUD REV".split(" ");
-const NLT_BOOKS = "Genesis Exodus Leviticus Numbers Deuteronomy Joshua Judges Ruth 1Samuel 2Samuel 1Kings 2Kings 1Chronicles 2Chronicles Ezra Nehemiah Esther Job Psalms Proverbs Ecclesiastes SongofSongs Isaiah Jeremiah Lamentations Ezekiel Daniel Hosea Joel Amos Obadiah Jonah Micah Nahum Habakkuk Zephaniah Haggai Zechariah Malachi Matthew Mark Luke John Acts Romans 1Corinthians 2Corinthians Galatians Ephesians Philippians Colossians 1Thessalonians 2Thessalonians 1Timothy 2Timothy Titus Philemon Hebrews James 1Peter 2Peter 1John 2John 3John Jude Revelation".split(" ");
+const NLT_BOOKS = "Genesis,Exodus,Leviticus,Numbers,Deuteronomy,Joshua,Judges,Ruth,1 Samuel,2 Samuel,1 Kings,2 Kings,1 Chronicles,2 Chronicles,Ezra,Nehemiah,Esther,Job,Psalms,Proverbs,Ecclesiastes,Song of Songs,Isaiah,Jeremiah,Lamentations,Ezekiel,Daniel,Hosea,Joel,Amos,Obadiah,Jonah,Micah,Nahum,Habakkuk,Zephaniah,Haggai,Zechariah,Malachi,Matthew,Mark,Luke,John,Acts,Romans,1 Corinthians,2 Corinthians,Galatians,Ephesians,Philippians,Colossians,1 Thessalonians,2 Thessalonians,1 Timothy,2 Timothy,Titus,Philemon,Hebrews,James,1 Peter,2 Peter,1 John,2 John,3 John,Jude,Revelation".split(",");
 const KNOWN_IDS = { NIV: "78a9f6124f344018-01" };
 const NLT_NOTICE = "Scripture quotations are taken from the Holy Bible, New Living Translation, copyright © 1996, 2004, 2015 by Tyndale House Foundation. Used by permission of Tyndale House Publishers, Carol Stream, Illinois 60188. All rights reserved.";
 
@@ -303,7 +303,7 @@ function splitVerses(text) {
 }
 
 function fromNlt(book, ch) {
-  const r = UrlFetchApp.fetch("https://api.nlt.to/api/passages?version=NLT&ref=" + NLT_BOOKS[book - 1] + "." + ch + "&key=" + encodeURIComponent(prop("NLT_KEY").trim()), { muteHttpExceptions: true });
+  const r = UrlFetchApp.fetch("https://api.nlt.to/api/passages?version=NLT&ref=" + encodeURIComponent(NLT_BOOKS[book - 1] + "." + ch) + "&key=" + encodeURIComponent(prop("NLT_KEY").trim()), { muteHttpExceptions: true });
   const verses = r.getResponseCode() === 200 ? nltVerses(r.getContentText()) : [];
   return verses.length ? { ok: true, verses: verses, copyright: NLT_NOTICE, info: "", token: "" } : { ok: false, error: "site" };
 }
@@ -314,7 +314,9 @@ function nltVerses(html) {
   let m;
   while ((m = re.exec(html))) {
     const vn = /\bvn="([^"]+)"/.exec(m[1]);
-    const t = dropSpans(m[2], /class="[^"]*\b(tn|vn|cw|cw_ch)\b[^"]*"/)
+    const title = /<p class="psa-title">([\s\S]*?)<\/p>/.exec(m[2]); // 시편의 표제는 1절과 따로
+    if (title) list.push(["", plain(dropSpans(title[1], /class="[^"]*\btn\b/)).replace(/\*/g, "")]);
+    const t = dropSpans(m[2].replace(title ? title[0] : "", ""), /class="[^"]*\b(tn|vn|cw|cw_ch)\b[^"]*"/)
       .replace(/<(h\d|cn)\b[\s\S]*?<\/\1>/gi, " ").replace(/<a\b[^>]*class="a-tn"[^>]*>[\s\S]*?<\/a>/gi, "");
     if (vn && plain(t)) list.push([vn[1], plain(t).replace(/\s+/g, " ")]);
   }
