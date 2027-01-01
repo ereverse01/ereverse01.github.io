@@ -255,7 +255,7 @@ h3.sec small{font-family:var(--f-body);font-size:14px;color:var(--muted)}
 .bk.cur{border-color:var(--accent)}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;z-index:50;font-size:15px;max-width:calc(100vw - 40px)}
 .pbook{display:flex;flex-direction:column;gap:12px}
-.pframe{position:relative;background:var(--paper);border:1px solid var(--line);border-radius:var(--r);padding:10px;display:grid;place-items:center;min-height:200px;perspective:1200px;touch-action:pan-y;user-select:none;-webkit-user-select:none;box-shadow:0 3px 0 var(--line)}
+.pframe{position:relative;background:var(--paper);border:1px solid var(--line);border-radius:var(--r);padding:10px;display:grid;place-items:center;min-height:200px;perspective:1200px;touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none;box-shadow:0 3px 0 var(--line)}
 .pframe img{max-width:100%;max-height:56vh;border-radius:8px;display:block;object-fit:contain;-webkit-user-drag:none}
 .pnoimg{color:var(--muted);padding:40px 10px;text-align:center}
 .pnav{display:flex;justify-content:space-between;align-items:center;gap:10px}
@@ -265,6 +265,14 @@ h3.sec small{font-family:var(--f-body);font-size:14px;color:var(--muted)}
 @keyframes turnN{from{transform:rotateY(28deg) translateX(30px);opacity:.15}to{transform:none;opacity:1}}
 @keyframes turnP{from{transform:rotateY(-28deg) translateX(-30px);opacity:.15}to{transform:none;opacity:1}}
 .ptext{font-size:24px}
+.pbook.photo .pframe{padding:4px;min-height:0}
+.pbook.photo .pframe img{max-height:88vh;max-height:calc(100dvh - 96px)}
+.pbook.textv .pframe{min-height:0}
+.pbook.textv .pframe img{max-height:30vh}
+.seg.rate{align-items:center}
+.seg.rate span{padding:0 6px;font-family:var(--f-display);font-size:15px;min-width:6.2em;text-align:center;font-variant-numeric:tabular-nums}
+.seg.rate button{padding:8px 16px;font-size:18px;line-height:1}
+.seg.rate button:disabled{opacity:.35;cursor:default}
 @media (max-width:560px){
   .story{font-size:20px;padding:16px}
   .book-head h2{font-size:25px}
@@ -688,7 +696,7 @@ let saveT;
 function saveSoon() { clearTimeout(saveT); saveT = setTimeout(() => Store.save(book), 700); }
 
 /* ---------- state ---------- */
-var curPage = 0, readMode = lsGet("eb-readmode", "book"), autoTurn = lsGet("eb-autoturn", true);
+var curPage = 0, readMode = lsGet("eb-readmode", "text"), autoTurn = lsGet("eb-autoturn", true);
 var book = null, sents = [], curTab = "words", photos = [], ctl = null, busy = false, packFail = null;
 let showKo = lsGet("eb-ko", false);
 
@@ -734,23 +742,22 @@ function needPack(p) {
 /* ---------- READ ---------- */
 function renderRead(p) {
   const ko = book.sentencesKo && book.sentencesKo.length === sents.length ? book.sentencesKo : null;
-  const rates = [[0.7, "천천히"], [0.85, "보통"], [1.0, "빠르게"]];
-  const pic = hasPictures(book), bookView = pic && readMode === "book";
+  const bookView = hasPictures(book), photoView = bookView && readMode === "photo";   // 사진 보기: 사진만 크게. 글자 보기: 글 위주 + 작은 그림
   p.innerHTML = `
     <div class="toolbar">
-      ${pic ? `<div class="seg" role="group" aria-label="보는 방법"><button type="button" data-view="book" aria-pressed="${bookView}">그림책</button><button type="button" data-view="text" aria-pressed="${!bookView}">글만</button></div>` : ""}
+      ${bookView ? `<div class="seg" role="group" aria-label="보는 방법"><button type="button" data-view="photo" aria-pressed="${photoView}">사진 보기</button><button type="button" data-view="text" aria-pressed="${!photoView}">글자 보기</button></div>` : ""}
       <button class="btn primary" type="button" id="readAll">${bookView ? "▶ 이 쪽부터 듣기" : "▶ 처음부터 듣기"}</button>
       <button class="btn" type="button" id="readStop" hidden>■ 멈추기</button>
-      <div class="seg" role="group" aria-label="읽는 빠르기">${rates.map(([r, l]) => `<button type="button" data-rate="${r}" aria-pressed="${Math.abs(Speech.rate - r) < 0.01}">${l}</button>`).join("")}</div>
+      <div class="seg rate" role="group" aria-label="읽는 빠르기"><button type="button" data-rd="-1" aria-label="더 천천히">−</button><span id="rateLbl"></span><button type="button" data-rd="1" aria-label="더 빠르게">＋</button></div>
       ${bookView ? `<label class="chk"><input type="checkbox" id="autoTurn" ${autoTurn ? "checked" : ""}> 자동으로 넘기기</label>` : ""}
-      ${ko ? `<label class="chk"><input type="checkbox" id="koToggle" ${showKo ? "checked" : ""}> 한국어 뜻</label>` : ""}
+      ${ko && !photoView ? `<label class="chk"><input type="checkbox" id="koToggle" ${showKo ? "checked" : ""}> 한국어 뜻</label>` : ""}
       <button class="btn ghost" type="button" id="editBtn">글 고치기</button>
     </div>
-    <p class="hint">${bookView ? "옆으로 밀거나 버튼을 눌러 책장을 넘겨요. " : ""}단어를 누르면 뜻과 소리가 나와요. <span class="key-sample">점선 밑줄</span>은 오늘 배울 단어예요.</p>
-    ${bookView ? `<div class="pbook">
+    <p class="hint">${bookView ? "옆으로 밀거나 버튼을 눌러 책장을 넘겨요. " : ""}${photoView ? "사진을 누르면 읽어 주고, 다시 누르면 멈춰요. 단어 뜻을 보려면 '글자 보기'를 눌러요." : `단어를 누르면 뜻과 소리가 나와요. <span class="key-sample">점선 밑줄</span>은 오늘 배울 단어예요.`}</p>
+    ${bookView ? `<div class="pbook ${photoView ? "photo" : "textv"}">
       <div class="pframe" id="pframe"><img id="pimg" alt="책 사진"><p class="pnoimg" id="pnoimg" hidden>이 쪽 사진은 이 기기에 없어요. 글은 그대로 읽을 수 있어요.</p></div>
       <div class="pnav"><button class="btn" type="button" id="pPrev">◀ 앞 쪽</button><span id="pCount"></span><button class="btn" type="button" id="pNext">다음 쪽 ▶</button></div>
-      <article class="story ptext ${ko && showKo ? "with-ko" : ""}" id="story"></article></div>`
+      <article class="story ptext ${ko && showKo ? "with-ko" : ""}" id="story" ${photoView ? "hidden" : ""}></article></div>`
     : `<article class="story ${ko && showKo ? "with-ko" : ""}" id="story"></article>`}
     <div class="card" id="editArea" hidden>
       <p class="hint" style="margin-bottom:8px">사진에서 잘못 읽은 글자를 고칠 수 있어요. 문단 사이는 빈 줄로 나눠요.${book.pages ? " <b>---</b> 줄은 쪽 나눔이니 그대로 두세요." : ""}</p>
@@ -770,7 +777,9 @@ function renderRead(p) {
     let sx = null;
     const fr = $("#pframe", p);
     fr.addEventListener("pointerdown", e => { sx = e.clientX; });
-    fr.addEventListener("pointerup", e => { if (sx == null) return; const dx = e.clientX - sx; sx = null; if (Math.abs(dx) > 50) { Speech.stop(); showPage(curPage + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1); } });
+    fr.addEventListener("pointerup", e => { if (sx == null) return; const dx = e.clientX - sx; sx = null; if (Math.abs(dx) > 50) { Speech.stop(); showPage(curPage + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1); }
+      else if (photoView && Math.abs(dx) < 8) { if ($("#readStop", p).hidden) $("#readAll", p).click(); else Speech.stop(); } });
+    fr.addEventListener("pointercancel", () => { sx = null; });
     $("#autoTurn", p).onchange = e => { autoTurn = e.target.checked; lsSet("eb-autoturn", autoTurn); };
     $("#readAll", p).onclick = () => { let i = sents.findIndex(s => s.page >= curPage); if (i < 0) i = 0; readFrom(i); };
   } else {
@@ -779,9 +788,16 @@ function renderRead(p) {
   }
   $$("[data-view]", p).forEach(b => b.onclick = () => { readMode = b.dataset.view; lsSet("eb-readmode", readMode); selectTab("read"); });
   $("#readStop", p).onclick = () => Speech.stop();
-  $$("[data-rate]", p).forEach(b => b.onclick = () => {
-    Speech.rate = +b.dataset.rate; lsSet("eb-rate", Speech.rate);
-    $$("[data-rate]", p).forEach(x => x.setAttribute("aria-pressed", x === b ? "true" : "false"));
+  const showRate = () => {
+    $("#rateLbl", p).textContent = `빠르기 ${Math.round(Speech.rate * 100)}%`;
+    $('[data-rd="-1"]', p).disabled = Speech.rate <= RATE_MIN + 0.001; $('[data-rd="1"]', p).disabled = Speech.rate >= RATE_MAX - 0.001;
+  };
+  showRate();
+  $$("[data-rd]", p).forEach(b => b.onclick = () => {
+    Speech.rate = Math.min(RATE_MAX, Math.max(RATE_MIN, Math.round((Speech.rate + b.dataset.rd * 0.1) * 100) / 100)); lsSet("eb-rate", Speech.rate);
+    showRate();
+    // 읽는 중이면 지금 문장부터 새 빠르기로 다시 읽음
+    const cur = $(".sent.now", p); if (cur && !$("#readStop", p).hidden) readFrom(+cur.dataset.i);
   });
   const kt = $("#koToggle", p); if (kt) kt.onchange = () => { showKo = kt.checked; lsSet("eb-ko", showKo); story.classList.toggle("with-ko", showKo); };
   const curText = () => book.pages ? book.pages.map(pg => pg.text).join("\n\n---\n\n") : book.text;
@@ -801,6 +817,7 @@ function renderRead(p) {
   $("#editSave", p).onclick = () => { if (saveEdit()) toast("고친 글을 저장했어요"); };
   $("#editRepack", p).onclick = () => { if (saveEdit()) runPack(); };
 }
+const RATE_MIN = 0.4, RATE_MAX = 1.6;
 function safeWords(s) {
   let out = "", last = 0;
   s.replace(/[A-Za-z][A-Za-z'’-]*/g, (m, off) => {
@@ -886,7 +903,7 @@ function renderWords(p) {
     <button class="btn" type="button" id="allWords">▶ 단어 모두 듣기</button></div>
     <div class="wgrid">${ws.map((w, i) => `
       <div class="wcard ${book.learned[w.word] ? "got" : ""}" data-i="${i}">
-        <div class="wtop"><span class="emo">${esc(w.emoji || "•")}</span><div class="wname"><b>${esc(w.word)}</b><span class="pos">${esc(w.pos || "")}</span></div>${sayBtn(w.word, w.word + " 듣기")}</div>
+        <div class="wtop">${w.emoji ? `<span class="emo">${esc(w.emoji)}</span>` : ""}<div class="wname"><b>${esc(w.word)}</b><span class="pos">${esc(w.pos || "")}</span></div>${sayBtn(w.word, w.word + " 듣기")}</div>
         <p class="wko">${esc(w.ko)}</p>
         ${w.def ? `<p class="wdef">${esc(w.def)}</p>` : ""}
         ${w.example ? `<div class="wex"><span>${markWord(w.example, w.word)}${w.exampleKo ? `<span class="wexko" style="display:block">${esc(w.exampleKo)}</span>` : ""}</span>${sayBtn(w.example, "예문 듣기")}</div>` : ""}
@@ -961,7 +978,7 @@ function gSpell(s, ws) {
     const w = list[idx], word = w.word.toLowerCase(); let pos = 0, clean = true;
     const tiles = shuffle(word.split("").map((ch, i) => ({ ch, i })));
     s.innerHTML = `<div class="stat"><span>${idx + 1} / ${list.length}</span><span>맞힌 단어 ${score}</span></div>
-      <div class="spell-q"><span class="emo">${esc(w.emoji || "•")}</span><div><p class="wko">${esc(w.ko)}</p><p class="wdef">${esc(w.def || "")}</p></div>${sayBtn(w.word, "다시 듣기")}</div>
+      <div class="spell-q">${w.emoji ? `<span class="emo">${esc(w.emoji)}</span>` : ""}<div><p class="wko">${esc(w.ko)}</p><p class="wdef">${esc(w.def || "")}</p></div>${sayBtn(w.word, "다시 듣기")}</div>
       <div class="slots">${word.split("").map(() => `<span class="slot"></span>`).join("")}</div>
       <div class="tiles">${tiles.map((t, k) => `<button type="button" class="tile" data-k="${k}">${esc(t.ch)}</button>`).join("")}</div>
       <div class="row" style="justify-content:center"><button class="btn ghost" type="button" id="hint">힌트</button><button class="btn ghost" type="button" id="skip">건너뛰기</button></div>`;
@@ -1439,7 +1456,7 @@ ${list}
 
 Make all of these:
 1. "sentencesKo": a natural, child-friendly Korean translation of every numbered sentence. Exactly ${n} strings, same order. No numbers.
-2. "words": 8-12 key words from the text that a child needs to understand the story (no character names, no very basic words like "the", "is", "a"). Each: "word" (dictionary form, e.g. "lift" for "lifted"; a short phrase only if it is an idiom), "pos" (one of 명사, 동사, 형용사, 부사, 표현), "ko" (short Korean meaning), "def" (very easy English definition, under 10 words), "emoji" (one emoji), "example" (one sentence copied exactly from the text that uses the word), "exampleKo" (Korean of that sentence).
+2. "words": 8-12 key words from the text that a child needs to understand the story (no character names, no very basic words like "the", "is", "a"). Each: "word" (dictionary form, e.g. "lift" for "lifted"; a short phrase only if it is an idiom), "pos" (one of 명사, 동사, 형용사, 부사, 표현), "ko" (short Korean meaning), "def" (very easy English definition, under 10 words), "emoji" (one emoji that shows exactly this meaning; if no emoji shows it exactly, give "" instead of a similar but different thing, e.g. never a chair for "swing"), "example" (one sentence copied exactly from the text that uses the word), "exampleKo" (Korean of that sentence).
 3. "quiz": 6 vocabulary questions using the key words, mixing three types: (a) "q": "'<word>'의 뜻은?" with 4 Korean choices; (b) "q": "'<Korean meaning>'을(를) 영어로 하면?" with 4 English word choices; (c) a sentence from the text with the key word replaced by ___ and 4 English choices. Each: "q", "choices" (4 strings), "answer" (0-based index of the correct choice), "explain" (one short Korean sentence). Wrong choices must be clearly wrong.
 4. "questions": 4 comprehension questions about the story in easy English, in story order (who, what, where, why, how someone feels). Each: "q", "qKo" (Korean), "choices" (3 short English options), "answer" (0-based index), "explain" (Korean, quoting the part of the story that shows the answer).
 5. "think": 2 open questions that help the child think about the story or connect it to their own life, in easy English. Each: "q", "qKo", "sample" (a 1-2 sentence example answer in easy English), "sampleKo".
