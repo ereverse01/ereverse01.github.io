@@ -223,20 +223,23 @@ function drawPosts(loading) {
   const drafts = {}; box.querySelectorAll(".cform input").forEach(i => { if (i.value) drafts[i.closest("form").dataset.id] = i.value; });
   const fail = postsErr ? `<p class="empty">묵상을 불러오지 못했어요.</p><button class="sub" data-do="reposts">다시 불러오기</button>` : "";
   box.innerHTML = loading ? `<p class="empty">묵상을 불러오고 있어요.</p>` : fail +
-    (posts.length ? posts.map(postHtml).join("") : fail ? "" : `<p class="empty">아직 묵상이 없어요. 첫 묵상을 나눠 보세요.</p>`) +
+    (posts.length ? `<div class="posts">${posts.map(postHtml).join("")}</div>` : fail ? "" : `<p class="empty">아직 묵상이 없어요. 첫 묵상을 나눠 보세요.</p>`) +
     (more && !postsKey ? `<button class="sub" data-do="more" style="width:100%">지난 묵상 더 보기</button>` : "");
   Object.keys(drafts).forEach(id => { const i = $(`.cform[data-id="${id}"] input`, box); if (i) i.value = drafts[id]; });
 }
+const openCmt = new Set(); // 댓글을 펼쳐 둔 글
 function postHtml(p) {
-  const chip = (k, t) => `<button class="chip" data-do="react" data-id="${esc(p.id)}" data-v="${k}" aria-pressed="${!!p["my" + k]}">${t}${p[k] ? " " + p[k] : ""}</button>`;
-  const body = editing === p.id ? `<form data-form="edit" data-id="${esc(p.id)}" style="margin:10px 0"><textarea name="t" maxlength="3000" aria-label="묵상 고치기">${esc(p.text)}</textarea>
+  const id = esc(p.id), open = openCmt.has(p.id), n = p.comments.length;
+  const meta = `<span>${when(p.at)}${p.edited ? " 고침" : ""}</span>${postsKey ? "" : `<a href="#${esc(p.key)}" aria-label="${P.label(p.key)}">${P.short(p.key)}</a>`}`;
+  const body = editing === p.id ? `<b>${esc(p.nick)}</b><form data-form="edit" data-id="${id}" style="margin:6px 0"><textarea name="t" maxlength="3000" aria-label="묵상 고치기">${esc(p.text)}</textarea>
       <div class="row" style="margin-top:8px"><button class="sub">고친 글 저장</button><button type="button" class="plain" data-do="canceledit">그만두기</button></div></form>`
-    : `<p class="body">${esc(p.text)}</p>`;
-  return `<article class="post"><header><span><b>${esc(p.nick)}</b> <span class="muted">${when(p.at)}${p.edited ? ", 고침" : ""}</span></span>${postsKey ? "" : `<a href="#${esc(p.key)}">${P.label(p.key)}</a>`}</header>${body}
-    <div class="acts">${chip("amen", "아멘")}${chip("pray", "기도할게요")}
-    ${p.mine && editing !== p.id ? `<button class="plain" data-do="edit" data-id="${esc(p.id)}">고치기</button><button class="plain" data-do="unpost" data-id="${esc(p.id)}">지우기</button>` : ""}</div>
-    ${p.comments.length ? `<ul class="cmts">${p.comments.map(c => `<li><b>${esc(c.nick)}</b> ${esc(c.text)}${c.mine ? ` <button class="plain" data-do="uncomment" data-id="${esc(p.id)}" data-v="${esc(c.id)}" aria-label="내 댓글 지우기">지우기</button>` : ""}</li>`).join("")}</ul>` : ""}
-    <form class="cform" data-form="comment" data-id="${esc(p.id)}"><input type="text" name="t" maxlength="500" placeholder="댓글 쓰기" aria-label="댓글 쓰기" autocomplete="off"><button class="sub">올리기</button></form></article>`;
+    : `<p class="body"><b>${esc(p.nick)}</b> ${esc(p.text)}</p>`;
+  return `<article class="post">${body}
+    <div class="acts"><button class="amen" data-do="react" data-id="${id}" data-v="amen" aria-pressed="${!!p.myamen}" aria-label="아멘 ${p.amen}"><i aria-hidden="true">🙏</i>${p.amen || ""}</button>
+      <button class="plain" data-do="cmt" data-id="${id}" aria-expanded="${open}">댓글${n ? " " + n : ""}</button>${meta}
+      ${p.mine && editing !== p.id ? `<span class="own"><button class="plain" data-do="edit" data-id="${id}">고치기</button><button class="plain" data-do="unpost" data-id="${id}">지우기</button></span>` : ""}</div>
+    ${open ? `<div class="cmts">${n ? `<ul>${p.comments.map(c => `<li><b>${esc(c.nick)}</b> ${esc(c.text)}${c.mine ? ` <button class="plain" data-do="uncomment" data-id="${id}" data-v="${esc(c.id)}" aria-label="내 댓글 지우기">지우기</button>` : ""}</li>`).join("")}</ul>` : ""}
+      <form class="cform" data-form="comment" data-id="${id}"><input type="text" name="t" maxlength="500" placeholder="댓글 쓰기" aria-label="댓글 쓰기" autocomplete="off"><button class="sub">올리기</button></form></div>` : ""}</article>`;
 }
 function swap(post) { posts = posts.map(x => x.id === post.id ? post : x); drawPosts(false); }
 
@@ -370,6 +373,13 @@ const DO = {
     const r = await api("react", { id: e.dataset.id, kind: e.dataset.v, on });
     if (r.ok) swap(r.post); else { e.disabled = false; toast(msg(r.error)); }
   },
+  cmt(e) {
+    const id = e.dataset.id, was = openCmt.delete(id);
+    if (!was) openCmt.add(id);
+    drawPosts(false);
+    const i = $(`.cform[data-id="${id}"] input`); // 댓글이 아직 없으면 바로 쓸 수 있게
+    if (i && !(posts.find(x => x.id === id) || { comments: [] }).comments.length) i.focus();
+  },
   edit(e) { editing = e.dataset.id; drawPosts(false); const t = $("#posts [data-form=edit] textarea"); if (t) t.focus(); },
   canceledit() { editing = null; drawPosts(false); },
   async unpost(e) {
@@ -450,7 +460,7 @@ document.addEventListener("change", e => {
   if (c === "addbook") { t.form.f.value = 1; t.form.t.value = P.BOOKS[t.value - 1].count; }
 });
 document.addEventListener("input", e => { const f = e.target.closest("[data-form=post]"); if (f) e.target.value ? ls.set("draft:" + f.dataset.k, e.target.value) : ls.del("draft:" + f.dataset.k); });
-addEventListener("hashchange", () => { editing = null; if ($("#dlg").open) close(); render(); if (S) refresh(); });
+addEventListener("hashchange", () => { editing = null; openCmt.clear(); if ($("#dlg").open) close(); render(); if (S) refresh(); });
 let shownDay = P.today();
 document.addEventListener("visibilitychange", () => {
   if (document.hidden || !S) return;

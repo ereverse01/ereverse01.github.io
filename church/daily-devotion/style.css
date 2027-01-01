@@ -51,18 +51,28 @@ textarea{resize:vertical;min-height:130px;line-height:1.7;display:block}
 .write .main{width:auto;min-height:46px;padding:8px 24px;font-size:1rem}
 
 /* 나눔 */
-.post{background:var(--card);border-radius:14px;padding:18px 18px 10px;margin-bottom:12px}
-.post header{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
-.post header a{color:var(--pine);font-size:.9rem;text-underline-offset:4px;white-space:nowrap}
-.post .body{white-space:pre-wrap;margin:8px 0 12px;line-height:1.75}
-.post .acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.posts{background:var(--card);border-radius:14px;padding:2px 14px;margin-bottom:12px}
+.post{padding:9px 0 3px}
+.post+.post{border-top:1px solid var(--line)}
+.post .body{white-space:pre-wrap;line-height:1.5;font-size:.97rem}
+.post .body b,.cmts li b{margin-right:4px}
+.post .acts{display:flex;flex-wrap:wrap;align-items:center;column-gap:10px;color:var(--muted);font-size:.82rem}
+.post .acts a{color:var(--pine);text-underline-offset:3px}
+.post .acts .plain{font-size:.82rem;padding:0 2px;min-height:38px}
+.post .own{margin-left:auto;display:flex;gap:8px}
+.amen{background:none;border:0;min-height:38px;min-width:38px;padding:0 4px 0 0;text-align:left;font-size:.88rem;font-variant-numeric:tabular-nums}
+.amen i{font-style:normal;font-size:1.05rem;margin-right:3px;filter:grayscale(1);opacity:.55}
+.amen[aria-pressed=true]{font-weight:700;color:var(--ink)}
+.amen[aria-pressed=true] i{filter:none;opacity:1}
 .chip{min-height:40px;border:1px solid var(--line);background:none;border-radius:20px;padding:4px 14px;font-size:.92rem}
 .chip[aria-pressed=true]{background:var(--lamp);border-color:var(--lamp);color:var(--on-lamp);font-weight:600}
 .plain{background:none;border:0;padding:8px 6px;color:var(--muted);font-size:.88rem}
-.cmts{list-style:none;margin:10px 0 0;padding:0;border-top:1px solid var(--line)}
-.cmts li{padding:9px 0 0;font-size:.95rem;white-space:pre-wrap}
-.cform{display:flex;gap:8px;padding:10px 0 8px}
-.cform input{min-width:0}.cform button{flex:none}
+.cmts{border-left:2px solid var(--line);padding-left:10px;margin:0 0 8px}
+.cmts ul{list-style:none;margin:0;padding:0}
+.cmts li{font-size:.92rem;line-height:1.5;white-space:pre-wrap;padding:1px 0}
+.cmts li .plain{padding:4px;font-size:.8rem}
+.cform{display:flex;gap:6px;padding-top:6px}
+.cform input[type=text]{min-width:0;min-height:40px;padding:6px 11px}.cform button{flex:none;min-height:40px;padding:4px 12px}
 .empty{padding:26px 0;color:var(--muted)}
 
 /* 읽기표 */
