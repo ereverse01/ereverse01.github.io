@@ -92,7 +92,7 @@ async function refresh() {
 }
 let writes = 0;
 // 글을 쓰는 중에는 화면을 다시 그리지 않는다
-const busy = () => /TEXTAREA|INPUT/.test((document.activeElement || {}).tagName || "") || $("#dlg").open;
+const busy = () => /TEXTAREA|INPUT/.test((document.activeElement || {}).tagName || "") || $("#dlg").open || sel.size > 0;
 
 /* ---------- 화면 ---------- */
 const route = () => location.hash.slice(1) || "today";
@@ -102,6 +102,7 @@ const top = () => `<div class="top"><b>하루한장 <span class="en">Daily Devot
 function render(same) {
   const y = scrollY, r = route();
   view++;
+  clearSel();
   if (!S || !ls.get("token", "")) { $("#tabs").hidden = true; return renderJoin(); }
   $("#tabs").hidden = false;
   const tab = P.parse(r) ? null : r.split("/")[0];
@@ -169,17 +170,57 @@ function chapterView(k, isToday) {
 
 const ext = (u, t) => `<a href="${esc(u)}" target="_blank" rel="noopener">${t}</a>`;
 const gateway = (p, v) => `https://www.biblegateway.com/passage/?search=${encodeURIComponent(p.book.en + " " + p.c)}&version=${v}`;
-const verseList = (l, lang) => `<ol class="text" lang="${lang}">${l.map(v => `<li data-n="${esc(v[0])}"><span>${esc(v[1])}</span></li>`).join("")}</ol>`;
+// 절 번호가 없는 것(시편 표제)은 고를 수 없다
+const verseList = (l, lang) => `${ls.get("picked", false) ? "" : `<p class="muted tip">구절을 누르면 형광펜을 칠하거나 복사할 수 있어요.</p>`}<ol class="text" lang="${lang}">${l.map((v, i) =>
+  `<li data-n="${esc(v[0])}"><span><span ${v[0] ? `class="v" data-do="pick" data-i="${i}" role="button" tabindex="0" aria-pressed="false"` : ""}>${esc(v[1])}</span></span></li>`).join("")}</ol>`;
+
+/* ---------- 구절 고르기: 형광펜·복사 ---------- */
+// 형광펜은 이 기기에만 저장한다. 번역본이 달라도 같은 절이면 같이 칠해진다.
+const PENS = [["y", "노랑"], ["g", "초록"], ["p", "분홍"], ["b", "파랑"]];
+const sel = new Set();
+let shown = null; // 지금 보이는 본문 { p, v: 번역본, list }
+const hlKey = () => "hl:" + S.me.nick;
+// "3" → [3], "1-3" → [1,2,3] (메시지 성경은 여러 절을 묶는다)
+const nums = n => { const [a, z] = String(n).split(/[-–]/).map(Number); return Array.from({ length: (z || a) - a + 1 }, (_, i) => a + i); };
+function paintVerses() {
+  if (!shown) return;
+  const h = ls.get(hlKey(), {})[P.key(shown.p.b, shown.p.c)] || {};
+  document.querySelectorAll("#text .v").forEach(e => {
+    const i = +e.dataset.i, c = nums(shown.list[i][0]).map(n => h[n]).find(Boolean);
+    e.className = "v" + (c ? " hl-" + c : "") + (sel.has(i) ? " sel" : "");
+    e.setAttribute("aria-pressed", sel.has(i));
+  });
+  const bar = $("#bar"), on = [...sel].some(i => nums(shown.list[i][0]).some(n => h[n]));
+  bar.hidden = !sel.size;
+  if (sel.size) bar.innerHTML = `<b aria-label="${sel.size}개 구절 선택">${sel.size}절</b><span class="pens">${PENS.map(x => `<button class="pen hl-${x[0]}" data-do="pen" data-v="${x[0]}" aria-label="${x[1]} 형광펜"></button>`).join("")}${on ? `<button class="pen none" data-do="pen" data-v="" aria-label="형광펜 지우기"></button>` : ""}</span>
+    <button class="sub" data-do="copy">복사</button><button class="plain" data-do="unpick" aria-label="선택 취소">✕</button>`;
+}
+function clearSel() { sel.clear(); $("#bar").hidden = true; }
+function setPen(c) {
+  const all = ls.get(hlKey(), {}), k = P.key(shown.p.b, shown.p.c), h = all[k] || {};
+  sel.forEach(i => nums(shown.list[i][0]).forEach(n => { if (c) h[n] = c; else delete h[n]; }));
+  if (Object.keys(h).length) all[k] = h; else delete all[k];
+  ls.set(hlKey(), all); sel.clear(); paintVerses();
+}
+// 이어진 절은 1-3, 떨어진 절은 1-3, 5 로 적는다
+function copyText() {
+  const { p, v, list } = shown, pick = [...sel].sort((a, b) => a - b).map(i => list[i]), runs = [];
+  pick.flatMap(x => nums(x[0])).forEach(n => { const r = runs[runs.length - 1]; if (r && n === r[1] + 1) r[1] = n; else runs.push([n, n]); });
+  const ref = `${v === "KRV" ? p.book.name : p.book.en} ${p.c}:${runs.map(r => r[0] === r[1] ? r[0] : r.join("-")).join(", ")} ${v === "KRV" ? "개역한글" : v}`;
+  return (pick.length === 1 ? pick[0][1] : pick.map(x => x[0] + " " + x[1]).join("\n")) + `\n(${ref})`;
+}
 let textJob = 0;
 async function loadText(p) {
+  clearSel(); shown = null;
   const job = ++textJob, box = $("#text"), v = ver, ck = v + P.key(p.b, p.c);
-  const show = h => { if (job === textJob && box.isConnected) box.innerHTML = h; };
+  const show = (h, list) => { if (job !== textJob || !box.isConnected) return; box.innerHTML = h; if (list) { shown = { p, v, list }; paintVerses(); } };
   const wait = `<p class="empty">본문을 불러오고 있어요.</p>`;
   if (v === "KRV") {
     const f = String(p.b).padStart(2, "0");
     try {
       if (!bibleCache[f]) { show(wait); const r = await fetch(`bible/${f}.json?v=1`); if (!r.ok) throw 0; bibleCache[f] = await r.json(); }
-      show(verseList(bibleCache[f][p.c - 1].map((t, i) => [i + 1, t]), "ko") + `<p class="copy">성경전서 개역한글판, 대한성서공회</p>`);
+      const list = bibleCache[f][p.c - 1].map((t, i) => [String(i + 1), t]);
+      show(verseList(list, "ko") + `<p class="copy">성경전서 개역한글판, 대한성서공회</p>`, list);
     } catch (e) { show(`<p class="empty">본문을 불러오지 못했어요.</p><button class="sub" data-do="retext">다시 불러오기</button>`); }
     return;
   }
@@ -188,7 +229,7 @@ async function loadText(p) {
   if (!r.ok) return show(`<p class="empty">${BIBLE_ERR[r.error] || BIBLE_ERR.site}</p><div class="row" style="margin-bottom:30px">${ext(gateway(p, v), `${v === "MSG" ? "메시지 성경" : v} 사이트에서 읽기 ↗`)}${r.error === "nokey" ? "" : `<button class="sub" data-do="retext">다시 불러오기</button>`}</div>`);
   const first = !enCache[ck];
   enCache[ck] = r; // 이 화면을 닫으면 사라진다
-  show(verseList(r.verses, "en") + `<div class="copy"><p>${esc(r.copyright)}</p>${r.info && r.info !== r.copyright ? `<details><summary>${v} 번역본 안내</summary><p>${esc(r.info)}</p></details>` : ""}</div>`);
+  show(verseList(r.verses, "en") + `<div class="copy"><p>${esc(r.copyright)}</p>${r.info && r.info !== r.copyright ? `<details><summary>${v} 번역본 안내</summary><p>${esc(r.info)}</p></details>` : ""}</div>`, r.verses);
   if (first && job === textJob) report(r.token);
 }
 // API.Bible 이용 조건: 본문을 화면에 보여 줄 때마다 횟수를 알린다(FUMS). 이름이나 묵상은 보내지 않는다.
@@ -350,6 +391,17 @@ function setRead(k, on) {
 }
 
 const DO = {
+  pick(e) {
+    if (String(getSelection())) return; // 길게 눌러 글자를 고르는 중
+    const i = +e.dataset.i;
+    if (!sel.delete(i)) sel.add(i);
+    ls.set("picked", true); paintVerses();
+  },
+  unpick() { sel.clear(); paintVerses(); },
+  pen: e => setPen(e.dataset.v),
+  async copy() {
+    try { await navigator.clipboard.writeText(copyText()); sel.clear(); paintVerses(); toast("복사했어요."); } catch (e) { toast("복사하지 못했어요. 다시 눌러 주세요."); }
+  },
   settings, close, adminask: adminAsk,
   read: e => toggleRead(e.dataset.k),
   size(e) { const n = Math.min(30, Math.max(15, ls.get("fs", 19) + 2 * e.dataset.v)); ls.set("fs", n); document.documentElement.style.setProperty("--fs", n + "px"); },
@@ -446,6 +498,10 @@ const FORM = {
   }
 };
 document.addEventListener("click", e => { const b = e.target.closest("[data-do]"); if (b && !b.disabled) DO[b.dataset.do](b); });
+document.addEventListener("keydown", e => {
+  if (e.target.matches && e.target.matches(".v") && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); DO.pick(e.target); }
+  if (e.key === "Escape" && sel.size) DO.unpick();
+});
 document.addEventListener("submit", async e => {
   const f = e.target.closest("[data-form]"); if (!f) return;
   e.preventDefault();

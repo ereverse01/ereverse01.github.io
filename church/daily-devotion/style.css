@@ -135,3 +135,19 @@ dialog .main{min-height:48px}
 #toast.show{opacity:1}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 .en{font-weight:400;color:var(--muted);font-size:.88rem}.join .en{font-size:1.05rem;margin-bottom:10px}
+
+/* 구절 고르기 */
+:root{--hy:#ffe78a;--hg:#bfe8b4;--hp:#ffc9d6;--hb:#bcdcf7}
+@media (prefers-color-scheme:dark){:root{--hy:#6b5a12;--hg:#2b5a33;--hp:#6d3245;--hb:#264f70}}
+.hl-y{background:var(--hy)}.hl-g{background:var(--hg)}.hl-p{background:var(--hp)}.hl-b{background:var(--hb)}
+.text .v{cursor:pointer;border-radius:4px;padding:2px 0;-webkit-box-decoration-break:clone;box-decoration-break:clone;-webkit-tap-highlight-color:transparent}
+.text .v.sel{text-decoration:underline dotted 2px var(--pine);text-underline-offset:6px}
+.tip{margin-top:18px}
+#bar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(68px + env(safe-area-inset-bottom));width:min(560px,calc(100vw - 20px));background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 6px 24px rgb(0 25 20/.22);padding:8px 8px 8px 14px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;z-index:4}
+#bar[hidden]{display:none}
+#bar b{font-size:.88rem;white-space:nowrap}
+.pens{display:flex;align-items:center;gap:7px;flex:1}
+.pen.none{background:linear-gradient(135deg,transparent 47%,var(--bad) 47% 53%,transparent 53%)}
+.pen{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);padding:0;flex:none}
+#bar .plain{min-height:40px;white-space:nowrap}
+#bar .sub{min-height:40px;padding:4px 16px}
