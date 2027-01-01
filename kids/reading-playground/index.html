@@ -302,6 +302,9 @@ a.btn{text-decoration:none;color:inherit}
 .sheet details summary{cursor:pointer;color:var(--muted);font-size:14px}
 .sheet details .row{margin-top:8px}
 .okline{color:var(--leaf);font-family:var(--f-display)}
+.realsong{margin-top:6px}
+.realsong h3.sec{flex-direction:column;align-items:flex-start;gap:2px}
+.realsong .stytext{display:block;margin-top:6px;font-family:var(--f-read);font-size:15px;color:var(--muted);user-select:all;-webkit-user-select:all}
 </style>
 </head>
 <body>
@@ -1130,6 +1133,15 @@ function renderSong(p) {
   $$("[data-tune]", p).forEach(b => b.onclick = () => { Song.stop(); curTune = b.dataset.tune; $$("[data-tune]", p).forEach(x => x.setAttribute("aria-pressed", x === b ? "true" : "false")); renderSongArea(); });
   renderSongArea();
 }
+const SUNO_STYLE = "cheerful children's song, simple catchy melody, clear slow vocals, easy to sing along";
+async function copyText(text, okMsg) {
+  try { await navigator.clipboard.writeText(text); toast(okMsg); return; } catch (e) {}
+  // 복사 권한이 없는 화면(앱 안 브라우저 등)에서는 옛 방식으로
+  const ta = document.createElement("textarea"); ta.value = text; ta.style.cssText = "position:fixed;left:0;top:0;opacity:0";
+  document.body.appendChild(ta); ta.select();
+  let ok = false; try { ok = document.execCommand("copy"); } catch (e) {}
+  ta.remove(); toast(ok ? okMsg : "복사하지 못했어요. 가사를 길게 눌러 직접 복사해 주세요.");
+}
 function renderSongArea() {
   const a = $("#songArea"); if (!a) return;
   const t = TUNES[curTune], s = book.songs[curTune];
@@ -1151,7 +1163,16 @@ function renderSongArea() {
       <p class="cue" id="cue">버튼을 누르면 하나, 둘, 셋, 넷 하고 시작해요</p>
       ${parsed.map((ln, li) => `<div class="lyric" data-li="${li}">${ln.words.map((parts, wi) => `<span class="wd">${parts.map((sy, si) => `<span class="syl" data-k="${wi}-${si}">${esc(sy)}</span>`).join("")}</span>`).join(" ")}${s.ko?.[li] ? `<span class="lk">${esc(s.ko[li])}</span>` : ""}</div>`).join("")}
     </div>
-    <div class="row"><button class="btn ghost" type="button" id="sgRead">가사 읽어 주기</button><button class="btn ghost" type="button" id="sgRe">가사 새로 만들기</button><span class="muted" id="songMsg" style="font-size:14px"></span></div>`;
+    <div class="row"><button class="btn ghost" type="button" id="sgRead">가사 읽어 주기</button><button class="btn ghost" type="button" id="sgRe">가사 새로 만들기</button><span class="muted" id="songMsg" style="font-size:14px"></span></div>
+    <div class="sumbox realsong">
+      <h3 class="sec">진짜 노래로 듣기 <small>새로 작곡해서 사람 목소리로 불러 줘요</small></h3>
+      <ol class="howto">
+        <li><button class="btn primary" type="button" id="lyCopy">가사 복사</button></li>
+        <li><a class="btn" href="https://suno.com/create" target="_blank" rel="noopener">Suno 열기</a> 를 눌러 로그인하고, 가사를 직접 넣는 칸(Lyrics)에 붙여넣어요.</li>
+        <li>노래 분위기 칸(Styles)에는 이걸 넣으면 좋아요. <button class="btn ghost" type="button" id="stCopy">분위기 복사</button><span class="stytext">${esc(SUNO_STYLE)}</span></li>
+      </ol>
+      <p class="hint">Suno는 다른 회사의 노래 만들기 서비스예요. 보호자가 로그인해 주세요. 무료로 하루에 몇 곡 만들 수 있고, 만든 노래는 Suno에서 들어요.</p>
+    </div>`;
   $("#sgPlay", a).onclick = () => Song.play(parsed);
   $("#sgStop", a).onclick = () => Song.stop();
   $$("[data-mode]", a).forEach(b => b.onclick = () => { songMode = b.dataset.mode; $$("[data-mode]", a).forEach(x => x.setAttribute("aria-pressed", x === b ? "true" : "false")); if (Song.on) Song.play(parsed); });
@@ -1160,6 +1181,8 @@ function renderSongArea() {
   const k = $("#sgKo", a); if (k) k.onchange = () => { songKo = k.checked; $("#stagebox").classList.toggle("show-ko", songKo); };
   $("#sgRead", a).onclick = () => { Song.stop(); Speech.readList(s.lines.map(l => l.replace(/-(?=[A-Za-z])/g, "")), 0, li => { $$(".lyric").forEach(x => x.classList.toggle("active", +x.dataset.li === li)); $("#stagebox").classList.add("playing"); }).then(() => $("#stagebox")?.classList.remove("playing")); };
   $("#sgRe", a).onclick = () => makeSong(curTune, true);
+  $("#lyCopy", a).onclick = () => copyText(s.lines.map(l => l.replace(/-(?=[A-Za-z])/g, "")).join("\n"), "가사를 복사했어요. Suno에 붙여넣으세요.");
+  $("#stCopy", a).onclick = () => copyText(SUNO_STYLE, "분위기를 복사했어요.");
 }
 const Song = {
   on: false, raf: 0, master: null,
