@@ -30,7 +30,7 @@
 | family/family-fuel | 우리집 주유카드 |
 | family/one-lock | 바로잠금 (갤럭시용 앱, 누르면 잠금화면) |
 | family/birthday-card | 3D 생신 카드 |
-| kids/reading-playground | 원서 읽기 놀이터 (영어 그림책을 찍으면 읽어 주고 단어·게임·퀴즈·노래를 만듦. 쓰는 사람이 자기 AI 키로 연결) |
+| kids/reading-playground | 원서 읽기 놀이터 (영어 그림책을 찍으면 읽어 주고 단어·게임·퀴즈를 만듦. 책장의 책을 골라 이어 듣기. 쓰는 사람이 자기 AI 키로 연결) |
 | kids/damoum | 다모음 문장 게임 (누가·어떻게·했다 카드로 문장 만들기, 한국어·영어) |
 | church/ieum-prayer | 이음교구 기도제목 |
 | church/mokjang-attendance | 목원 출석부 |

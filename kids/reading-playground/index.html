@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>원서 읽기 놀이터</title>
-<meta name="description" content="영어 그림책을 찍으면 읽어 주고, 단어·게임·퀴즈·노래를 만들어 주는 어린이 영어 원서 읽기 앱">
+<meta name="description" content="영어 그림책을 찍으면 읽어 주고, 단어·게임·퀴즈를 만들어 주는 어린이 영어 원서 읽기 앱">
 <!-- AI는 쓰는 사람이 자기 키로 연결한다(구글 Gemini 또는 OpenRouter). 키·책·사진은 그 기기에만 저장되고, 이 저장소와 서버에는 아무것도 두지 않는다. -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -216,31 +216,13 @@ textarea{width:100%;box-sizing:border-box;border:1.5px solid var(--line);border-
 h3.sec{font-size:20px;display:flex;align-items:center;gap:8px}
 h3.sec small{font-family:var(--f-body);font-size:14px;color:var(--muted)}
 
-/* song */
+/* summary */
 .sumbox{background:var(--paper);border:1px solid var(--line);border-radius:var(--r);padding:18px;display:flex;flex-direction:column;gap:10px}
 .sline{display:flex;gap:10px;align-items:flex-start}
 .sline div{flex:1;min-width:0}
 .sline p{font-family:var(--f-read);font-size:19px}
 .sline .ko{display:block}
 .sline.now p{background:var(--sun);color:var(--sun-ink);border-radius:6px}
-.tunes{display:flex;gap:8px;flex-wrap:wrap}
-.tune{border:1.5px solid var(--line);background:var(--paper);border-radius:12px;padding:8px 12px;cursor:pointer;text-align:left;display:flex;flex-direction:column;line-height:1.25}
-.tune b{font-family:var(--f-read);font-size:15px}
-.tune span{font-size:12px;color:var(--muted)}
-.tune[aria-pressed="true"]{border-color:var(--accent);background:var(--soft)}
-.tune .has{font-size:11px;color:var(--leaf)}
-.stagebox{background:var(--paper);border:1px solid var(--line);border-radius:var(--r);padding:20px 18px;display:flex;flex-direction:column;gap:8px;position:relative}
-.cue{min-height:28px;font-family:var(--f-display);font-size:18px;color:var(--accent);text-align:center}
-.cue.sing{color:var(--leaf)}
-.lyric{font-family:var(--f-read);font-size:24px;line-height:1.6;padding:6px 10px;border-radius:10px;transition:background .2s,opacity .2s}
-.lyric .lk{display:none;font-family:var(--f-body);font-size:14px;color:var(--muted);line-height:1.4}
-.show-ko .lyric .lk{display:block}
-.playing .lyric{opacity:.45}
-.playing .lyric.active{opacity:1;background:var(--soft)}
-.syl{border-radius:4px;transition:background .08s}
-.syl.sung{color:var(--accent)}
-.syl.on{background:var(--sun);color:var(--sun-ink)}
-.count{position:absolute;inset:0;display:grid;place-items:center;font-family:var(--f-read);font-weight:700;font-size:90px;color:var(--accent);pointer-events:none;background:color-mix(in srgb,var(--paper) 70%,transparent);border-radius:var(--r)}
 
 /* shelf sheet */
 .sheet{position:fixed;inset:0;z-index:40;background:rgba(8,14,34,.45);display:flex;justify-content:center;align-items:flex-end;padding:16px max(16px,env(safe-area-inset-right,0px)) calc(16px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
@@ -253,6 +235,20 @@ h3.sec small{font-family:var(--f-body);font-size:14px;color:var(--muted)}
 .bk .del{border:1px solid var(--line);background:none;border-radius:999px;padding:6px 10px;cursor:pointer;font-size:13px;color:var(--muted);flex:none}
 .bk .del.arm{border-color:var(--berry);color:var(--berry)}
 .bk.cur{border-color:var(--accent)}
+.bk .pick{width:22px;height:22px;flex:none;accent-color:var(--accent)}
+.shelfbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+/* 이어 듣기: 잠자리에서도 쓰니 언제나 어두운 화면 */
+.player{--bg:#0E1424;--paper:#0E1424;--ink:#E7ECF8;--muted:#9BA7C6;--line:#2A3657;--accent:#8199FF;--accent-ink:#0E1424;--soft:#1F2A4A;color-scheme:dark;background:#070B16;align-items:stretch;padding:0}
+.player .box{width:100%;max-width:560px;max-height:none;border-radius:0;color:var(--ink);gap:14px;padding:calc(18px + env(safe-area-inset-top,0px)) 20px calc(18px + env(safe-area-inset-bottom,0px))}
+.player .btn{color:var(--ink)}
+.player .btn.primary{color:var(--accent-ink)}
+.player .seg button{color:var(--ink)}
+.plnow{flex:1;display:flex;flex-direction:column;justify-content:center;gap:10px;min-height:160px;text-align:center}
+.plnow small{color:var(--muted);font-size:14px}
+.plnow b{font-family:var(--f-read);font-size:24px;overflow-wrap:anywhere}
+.plnow p{font-family:var(--f-read);font-size:19px;line-height:1.5;color:var(--muted);min-height:3em;overflow-wrap:anywhere}
+.plctl{justify-content:center}
+.plleft{font-family:var(--f-display);font-variant-numeric:tabular-nums;color:var(--accent)}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;z-index:50;font-size:15px;max-width:calc(100vw - 40px)}
 .pbook{display:flex;flex-direction:column;gap:12px}
 .pframe{position:relative;background:var(--paper);border:1px solid var(--line);border-radius:var(--r);padding:10px;display:grid;place-items:center;min-height:200px;perspective:1200px;touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none;box-shadow:0 3px 0 var(--line)}
@@ -276,7 +272,6 @@ h3.sec small{font-family:var(--f-body);font-size:14px;color:var(--muted)}
 @media (max-width:560px){
   .story{font-size:20px;padding:16px}
   .book-head h2{font-size:25px}
-  .lyric{font-size:21px}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 /* in-page camera */
@@ -302,9 +297,6 @@ a.btn{text-decoration:none;color:inherit}
 .sheet details summary{cursor:pointer;color:var(--muted);font-size:14px}
 .sheet details .row{margin-top:8px}
 .okline{color:var(--leaf);font-family:var(--f-display)}
-.realsong{margin-top:6px}
-.realsong h3.sec{flex-direction:column;align-items:flex-start;gap:2px}
-.realsong .stytext{display:block;margin-top:6px;font-family:var(--f-read);font-size:15px;color:var(--muted);user-select:all;-webkit-user-select:all}
 </style>
 </head>
 <body>
@@ -313,7 +305,7 @@ a.btn{text-decoration:none;color:inherit}
   <header class="top">
     <div class="brand">
       <span class="logo" aria-hidden="true">ABC</span>
-      <div><h1>원서 읽기 놀이터</h1><p>책을 찍으면 읽어 주고, 단어·게임·퀴즈·노래까지</p></div>
+      <div><h1>원서 읽기 놀이터</h1><p>책을 찍으면 읽어 주고, 단어·게임·퀴즈까지</p></div>
     </div>
     <div class="row"><button class="btn" id="aiBtn" type="button">AI 연결</button><button class="btn" id="shelfBtn" type="button">내 책장</button></div>
   </header>
@@ -338,7 +330,7 @@ a.btn{text-decoration:none;color:inherit}
       <button class="btn ghost" id="stopBtn" type="button" hidden>멈추기</button>
     </div>
     <div class="progress" id="progress" hidden>
-      <div class="steps"><span data-s="1">① 글자 읽기</span><span data-s="2">② 단어·퀴즈·노래 만들기</span></div>
+      <div class="steps"><span data-s="1">① 글자 읽기</span><span data-s="2">② 단어·퀴즈 만들기</span></div>
       <p id="progMsg"></p>
     </div>
     <p class="note" id="capNote" hidden></p>
@@ -354,7 +346,7 @@ a.btn{text-decoration:none;color:inherit}
       <button role="tab" data-tab="games">게임<small>Games</small></button>
       <button role="tab" data-tab="quiz">퀴즈<small>Quiz</small></button>
       <button role="tab" data-tab="think">이해 질문<small>Questions</small></button>
-      <button role="tab" data-tab="song">요약·노래<small>Song</small></button>
+      <button role="tab" data-tab="sum">요약<small>Summary</small></button>
     </nav>
     <div class="panel" id="panel"></div>
   </section>
@@ -365,13 +357,25 @@ a.btn{text-decoration:none;color:inherit}
   <div class="box" role="dialog" aria-labelledby="shelfTitle">
     <div class="bhead"><h2 id="shelfTitle" style="font-size:22px">내 책장</h2><button class="btn ghost" id="shelfClose" type="button">닫기</button></div>
     <p class="muted" id="shelfNote" style="font-size:14px"></p>
+    <div class="shelfbar"><button class="btn primary" id="listenGo" type="button" disabled>▶ 고른 책 이어 듣기</button><button class="btn ghost" id="pickAll" type="button">모두 고르기</button></div>
     <div id="shelfList" style="display:flex;flex-direction:column;gap:8px"></div>
+  </div>
+</div>
+<div class="sheet player" id="player" hidden>
+  <div class="box" role="dialog" aria-labelledby="plTitle">
+    <div class="bhead"><h2 id="plTitle" style="font-size:22px">이어 듣기</h2><button class="btn ghost" id="plClose" type="button">닫기</button></div>
+    <div class="plnow"><small id="plCount"></small><b id="plBook"></b><p id="plSent"></p></div>
+    <div class="row plctl"><button class="btn" id="plPrev" type="button">◀ 앞 책</button><button class="btn primary big" id="plPlay" type="button">▶ 듣기</button><button class="btn" id="plNext" type="button">다음 책 ▶</button></div>
+    <div class="row plctl"><div class="seg rate" role="group" aria-label="읽는 빠르기"><button type="button" id="plSlow" aria-label="더 천천히">−</button><span id="plRate"></span><button type="button" id="plFast" aria-label="더 빠르게">＋</button></div>
+      <label class="chk"><input type="checkbox" id="plLoop"> 끝나면 처음부터 다시</label></div>
+    <div class="row plctl"><span>타이머</span><div class="seg" id="plTimer" role="group" aria-label="타이머"><button type="button" data-tm="0">끔</button><button type="button" data-tm="10">10분</button><button type="button" data-tm="20">20분</button><button type="button" data-tm="30">30분</button><button type="button" data-tm="60">60분</button></div><span class="plleft" id="plLeft"></span></div>
+    <p class="hint" style="text-align:center">듣는 동안 화면을 켜 두세요. 화면을 끄거나 다른 앱으로 가면 소리가 멈출 수 있어요.</p>
   </div>
 </div>
 <div class="sheet" id="setup" hidden>
   <div class="box" role="dialog" aria-labelledby="setupTitle">
     <div class="bhead"><h2 id="setupTitle" style="font-size:22px">AI 연결</h2><button class="btn ghost" id="setupClose" type="button">닫기</button></div>
-    <p class="muted sm">책 사진의 글자를 읽고 단어·퀴즈·노래를 만들려면 AI가 필요해요. <b>보호자(만 18세 이상)</b>가 자기 계정으로 한 번만 연결해 주세요. 무료로 쓸 수 있고, 키는 이 기기에만 저장돼요.</p>
+    <p class="muted sm">책 사진의 글자를 읽고 단어·퀴즈를 만들려면 AI가 필요해요. <b>보호자(만 18세 이상)</b>가 자기 계정으로 한 번만 연결해 주세요. 무료로 쓸 수 있고, 키는 이 기기에만 저장돼요.</p>
     <div class="seg" role="group" aria-label="AI 고르기"><button type="button" data-prov="gemini">구글 Gemini (추천)</button><button type="button" data-prov="openrouter">OpenRouter</button></div>
     <p class="okline" id="keyState" hidden></p>
     <div class="prov" id="provGemini">
@@ -501,10 +505,6 @@ Pip smiled. Being small was okay. He could still help his friends.`,
     summary: ["Pip is a little cloud.","He wants to help, but he is too small.","One hot day, the flowers are thirsty.","Pip grows big and makes gentle rain.","Everyone is happy, and Pip learns he can help."],
     summaryKo: ["핍은 작은 구름이에요.","핍은 돕고 싶지만 너무 작아요.","어느 더운 날, 꽃들이 목말라요.","핍은 커져서 부드러운 비를 내려요.","모두 행복해지고, 핍은 자기도 도울 수 있다는 걸 알게 돼요."]
   },
-  songs: { twinkle: {
-    lines: ["Pip the cloud is small and white","Lives up in the sky so bright","Flow-ers thirs-ty in the sun","Pip grows big and rain will come","Drip drop, gen-tle rain comes down","Lit-tle clouds can help the town"],
-    ko: ["작고 하얀 구름 핍","밝은 하늘 위에 살아요","햇볕 아래 목마른 꽃들","핍이 커지면 비가 와요","똑똑, 부드러운 비가 내려요","작은 구름도 마을을 도울 수 있어요"]
-  } },
   learned: {}, createdAt: 0, updatedAt: 0
 };
 
@@ -588,19 +588,6 @@ function sampleArt(n) {
   s += `</g></svg>`;
   return artCache[n] = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(s);
 }
-
-/* ---------- tunes (traditional melodies, beats in quarter notes) ---------- */
-const parseNotes = s => s.trim().split(/\s+/).map(t => { const [p, d] = t.split(":"); return { p, d: d ? parseFloat(d) : 1 }; });
-const TW = ["C4 C4 G4 G4 A4 A4 G4:2","F4 F4 E4 E4 D4 D4 C4:2","G4 G4 F4 F4 E4 E4 D4:2","G4 G4 F4 F4 E4 E4 D4:2"].map(parseNotes);
-const MA = ["E4 D4 C4 D4 E4 E4 E4:2","D4 D4 D4:2 E4 G4 G4:2","E4 D4 C4 D4 E4 E4 E4 E4","D4 D4 E4 D4 C4:4"].map(parseNotes);
-const LB = ["G4:1.5 A4:0.5 G4 F4 E4 F4 G4:2","D4 E4 F4:2 E4 F4 G4:2","G4:1.5 A4:0.5 G4 F4 E4 F4 G4:2","D4:2 G4:2 E4 C4:3"].map(parseNotes);
-const RW = ["C4:1.5 C4:1.5 C4:1 D4:0.5 E4:1.5","E4:1 D4:0.5 E4:1 F4:0.5 G4:3","C5:0.5 C5:0.5 C5:0.5 G4:0.5 G4:0.5 G4:0.5 E4:0.5 E4:0.5 E4:0.5 C4:0.5 C4:0.5 C4:0.5","G4:1 F4:0.5 E4:1 D4:0.5 C4:3"].map(parseNotes);
-const TUNES = {
-  twinkle: { name: "Twinkle Twinkle Little Star", ko: "반짝반짝 작은 별", bpm: 100, lines: [TW[0], TW[1], TW[2], TW[3], TW[0], TW[1]] },
-  mary:    { name: "Mary Had a Little Lamb", ko: "떴다 떴다 비행기", bpm: 112, lines: [...MA, ...MA] },
-  london:  { name: "London Bridge Is Falling Down", ko: "런던 다리", bpm: 108, lines: [...LB, ...LB] },
-  row:     { name: "Row, Row, Row Your Boat", ko: "노 젓기 노래", bpm: 96, lines: [...RW, ...RW] }
-};
 
 /* ---------- speech ---------- */
 const Speech = {
@@ -705,7 +692,7 @@ let showKo = lsGet("eb-ko", false);
 
 function setBook(b) {
   stopAll();
-  book = b; book.learned = book.learned || {}; book.songs = book.songs || {};
+  book = b; book.learned = book.learned || {};
   sents = bookSentences(book);
   curPage = 0;
   packFail = null;
@@ -722,7 +709,7 @@ function renderHead() {
   else if (book.createdAt) parts.push(new Date(book.createdAt).toLocaleDateString("ko-KR", { month: "long", day: "numeric" }));
   $("#bookMeta").textContent = parts.join(" · ");
 }
-function stopAll() { Speech.stop(); Song.stop(); hidePop(); }
+function stopAll() { Speech.stop(); hidePop(); }
 
 /* ---------- tabs ---------- */
 $("#tabs").addEventListener("click", e => { const b = e.target.closest("[data-tab]"); if (b) selectTab(b.dataset.tab); });
@@ -730,13 +717,13 @@ function selectTab(t) {
   stopAll(); curTab = t;
   $$("#tabs [data-tab]").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === t ? "true" : "false"));
   const p = $("#panel"); p.innerHTML = "";
-  ({ read: renderRead, words: renderWords, games: renderGames, quiz: renderQuiz, think: renderThink, song: renderSong })[t](p);
+  ({ read: renderRead, words: renderWords, games: renderGames, quiz: renderQuiz, think: renderThink, sum: renderSum })[t](p);
 }
 function needPack(p) {
   if (book.pack) return false;
   if (busy) p.innerHTML = `<div class="card waiting"><h3>학습 자료를 만드는 중이에요<span class="dots"></span></h3><p>1분쯤 걸려요. 다 되면 여기에 바로 나타나요. 그동안 읽기 탭에서 책을 들어 볼 수 있어요.</p></div>`;
   else {
-    p.innerHTML = `<div class="card waiting"><h3>학습 자료가 아직 없어요</h3><p>${esc(packFail || "버튼을 누르면 단어·퀴즈·질문·노래를 만들어요.")}</p><p style="margin-top:12px"><button class="btn primary" type="button" id="mkPack">학습 자료 만들기</button></p></div>`;
+    p.innerHTML = `<div class="card waiting"><h3>학습 자료가 아직 없어요</h3><p>${esc(packFail || "버튼을 누르면 단어·퀴즈·질문·요약을 만들어요.")}</p><p style="margin-top:12px"><button class="btn primary" type="button" id="mkPack">학습 자료 만들기</button></p></div>`;
     $("#mkPack", p).onclick = () => runPack();
   }
   return true;
@@ -1079,40 +1066,8 @@ function renderThink(p) {
   th.forEach((_, i) => { const ta = $("#think" + i, p); ta.oninput = () => lsSet("eb-think-" + book.id + "-" + i, ta.value); });
 }
 
-/* ---------- SONG ---------- */
-let curTune = "twinkle", songMode = "all", songSlow = false, songKo = false, songVoice = lsGet("eb-songvoice", true);
-function singWord(e) {
-  if (!Speech.device() || !e.text) return;
-  const u = new SpeechSynthesisUtterance(e.text);
-  u.lang = "en-US"; if (Speech.voice) u.voice = Speech.voice;
-  u.pitch = Math.min(1.8, Math.max(0.4, 1 + (e.m - 65) * 0.06));
-  u.rate = Math.min(1.7, Math.max(0.8, e.n / (Math.max(0.2, e.d) * 3.2)));
-  try { if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (err) {}
-}
-function parseLyrics(lines) {
-  return lines.map(line => {
-    const words = String(line).trim().split(/\s+/).filter(Boolean).map(w => {
-      const parts = w.split(/-(?=[A-Za-z])/);
-      return parts;
-    });
-    const syls = []; words.forEach((parts, wi) => parts.forEach((s, si) => { if (/[A-Za-z]/.test(s)) syls.push({ wi, si }); }));
-    return { words, syls };
-  });
-}
-function fitNotes(notes, n) {
-  const dur = g => g.reduce((a, x) => a + x.d, 0);
-  let g = notes.map(x => [x]);
-  if (n <= 0) return g;
-  while (g.length > n) { let best = 0, bd = Infinity; for (let i = 0; i < g.length - 1; i++) { const d = dur(g[i]) + dur(g[i + 1]); if (d < bd) { bd = d; best = i; } } g.splice(best, 2, [...g[best], ...g[best + 1]]); }
-  while (g.length < n) {
-    let best = 0, bd = -1; g.forEach((grp, i) => { const d = dur(grp); if (d >= bd) { bd = d; best = i; } });
-    const grp = g[best];
-    if (grp.length > 1) { const k = Math.ceil(grp.length / 2); g.splice(best, 1, grp.slice(0, k), grp.slice(k)); }
-    else { const x = grp[0]; g.splice(best, 1, [{ p: x.p, d: x.d / 2 }], [{ p: x.p, d: x.d / 2 }]); }
-  }
-  return g;
-}
-function renderSong(p) {
+/* ---------- SUMMARY ---------- */
+function renderSum(p) {
   if (needPack(p)) return;
   const pk = book.pack, sum = pk.summary || [], sko = pk.summaryKo || [];
   p.innerHTML = `
@@ -1120,140 +1075,14 @@ function renderSong(p) {
     <div class="sumbox">
       <div class="row"><button class="btn primary" type="button" id="sumPlay">▶ 요약 듣기</button><button class="btn" type="button" id="sumStop" hidden>■ 멈추기</button></div>
       ${sum.map((s, i) => `<div class="sline" data-i="${i}"><div><p>${esc(s)}</p>${sko[i] ? `<span class="ko">${esc(sko[i])}</span>` : ""}</div>${sayBtn(s)}</div>`).join("")}
-    </div>
-    <h3 class="sec" style="margin-top:6px">요약 노래 <small>아는 멜로디에 이야기를 담았어요</small></h3>
-    <div class="tunes" id="tunes">${Object.entries(TUNES).map(([k, t]) => `<button type="button" class="tune" data-tune="${k}" aria-pressed="${k === curTune}"><b>${esc(t.name)}</b><span>${esc(t.ko)} 멜로디${book.songs[k] ? ' · <span class="has">가사 있음</span>' : ""}</span></button>`).join("")}</div>
-    <div id="songArea"></div>`;
+    </div>`;
   const sumBtn = $("#sumPlay", p), sumStop = $("#sumStop", p);
   sumBtn.onclick = () => {
     sumBtn.hidden = true; sumStop.hidden = false;
     Speech.readList(sum, 0, k => { $$(".sline").forEach(x => x.classList.toggle("now", +x.dataset.i === k)); }).then(() => { sumBtn.hidden = false; sumStop.hidden = true; $$(".sline").forEach(x => x.classList.remove("now")); });
   };
   sumStop.onclick = () => { Speech.stop(); sumBtn.hidden = false; sumStop.hidden = true; };
-  $$("[data-tune]", p).forEach(b => b.onclick = () => { Song.stop(); curTune = b.dataset.tune; $$("[data-tune]", p).forEach(x => x.setAttribute("aria-pressed", x === b ? "true" : "false")); renderSongArea(); });
-  renderSongArea();
 }
-const SUNO_STYLE = "cheerful children's song, simple catchy melody, clear slow vocals, easy to sing along";
-async function copyText(text, okMsg) {
-  try { await navigator.clipboard.writeText(text); toast(okMsg); return; } catch (e) {}
-  // 복사 권한이 없는 화면(앱 안 브라우저 등)에서는 옛 방식으로
-  const ta = document.createElement("textarea"); ta.value = text; ta.style.cssText = "position:fixed;left:0;top:0;opacity:0";
-  document.body.appendChild(ta); ta.select();
-  let ok = false; try { ok = document.execCommand("copy"); } catch (e) {}
-  ta.remove(); toast(ok ? okMsg : "복사하지 못했어요. 가사를 길게 눌러 직접 복사해 주세요.");
-}
-function renderSongArea() {
-  const a = $("#songArea"); if (!a) return;
-  const t = TUNES[curTune], s = book.songs[curTune];
-  if (!s || !s.lines?.length) {
-    a.innerHTML = `<div class="stagebox waiting"><h3>${esc(t.ko)} 멜로디 가사가 아직 없어요</h3><p>이야기를 이 멜로디에 맞춰 가사로 만들어 드려요.</p><p style="margin-top:12px"><button class="btn primary" type="button" id="mkSong">이 곡으로 가사 만들기</button></p><p class="muted" id="songMsg" style="margin-top:8px"></p></div>`;
-    $("#mkSong", a).onclick = () => makeSong(curTune); return;
-  }
-  const parsed = parseLyrics(s.lines);
-  a.innerHTML = `
-    <div class="toolbar">
-      <button class="btn primary" type="button" id="sgPlay">▶ 노래 부르기</button>
-      <button class="btn" type="button" id="sgStop" hidden>■ 멈추기</button>
-      <div class="seg" role="group" aria-label="부르는 방법"><button type="button" data-mode="all" aria-pressed="${songMode === "all"}">처음부터 끝까지</button><button type="button" data-mode="echo" aria-pressed="${songMode === "echo"}">한 줄씩 따라 하기</button></div>
-      <label class="chk"><input type="checkbox" id="sgSlow" ${songSlow ? "checked" : ""}> 천천히</label>
-      ${Speech.engine === "device" && Speech.voice ? `<label class="chk"><input type="checkbox" id="sgVoice" ${songVoice ? "checked" : ""}> 목소리로 부르기</label>` : ""}
-      ${s.ko?.length ? `<label class="chk"><input type="checkbox" id="sgKo" ${songKo ? "checked" : ""}> 가사 뜻</label>` : ""}
-    </div>
-    <div class="stagebox ${songKo ? "show-ko" : ""}" id="stagebox">
-      <p class="cue" id="cue">버튼을 누르면 하나, 둘, 셋, 넷 하고 시작해요</p>
-      ${parsed.map((ln, li) => `<div class="lyric" data-li="${li}">${ln.words.map((parts, wi) => `<span class="wd">${parts.map((sy, si) => `<span class="syl" data-k="${wi}-${si}">${esc(sy)}</span>`).join("")}</span>`).join(" ")}${s.ko?.[li] ? `<span class="lk">${esc(s.ko[li])}</span>` : ""}</div>`).join("")}
-    </div>
-    <div class="row"><button class="btn ghost" type="button" id="sgRead">가사 읽어 주기</button><button class="btn ghost" type="button" id="sgRe">가사 새로 만들기</button><span class="muted" id="songMsg" style="font-size:14px"></span></div>
-    <div class="sumbox realsong">
-      <h3 class="sec">진짜 노래로 듣기 <small>새로 작곡해서 사람 목소리로 불러 줘요</small></h3>
-      <ol class="howto">
-        <li><button class="btn primary" type="button" id="lyCopy">가사 복사</button></li>
-        <li><a class="btn" href="https://suno.com/create" target="_blank" rel="noopener">Suno 열기</a> 를 눌러 로그인하고, 가사를 직접 넣는 칸(Lyrics)에 붙여넣어요.</li>
-        <li>노래 분위기 칸(Styles)에는 이걸 넣으면 좋아요. <button class="btn ghost" type="button" id="stCopy">분위기 복사</button><span class="stytext">${esc(SUNO_STYLE)}</span></li>
-      </ol>
-      <p class="hint">Suno는 다른 회사의 노래 만들기 서비스예요. 보호자가 로그인해 주세요. 무료로 하루에 몇 곡 만들 수 있고, 만든 노래는 Suno에서 들어요.</p>
-    </div>`;
-  $("#sgPlay", a).onclick = () => Song.play(parsed);
-  $("#sgStop", a).onclick = () => Song.stop();
-  $$("[data-mode]", a).forEach(b => b.onclick = () => { songMode = b.dataset.mode; $$("[data-mode]", a).forEach(x => x.setAttribute("aria-pressed", x === b ? "true" : "false")); if (Song.on) Song.play(parsed); });
-  $("#sgSlow", a).onchange = e => { songSlow = e.target.checked; if (Song.on) Song.play(parsed); };
-  const sv = $("#sgVoice", a); if (sv) sv.onchange = () => { songVoice = sv.checked; lsSet("eb-songvoice", songVoice); if (Song.on) Song.play(parsed); };
-  const k = $("#sgKo", a); if (k) k.onchange = () => { songKo = k.checked; $("#stagebox").classList.toggle("show-ko", songKo); };
-  $("#sgRead", a).onclick = () => { Song.stop(); Speech.readList(s.lines.map(l => l.replace(/-(?=[A-Za-z])/g, "")), 0, li => { $$(".lyric").forEach(x => x.classList.toggle("active", +x.dataset.li === li)); $("#stagebox").classList.add("playing"); }).then(() => $("#stagebox")?.classList.remove("playing")); };
-  $("#sgRe", a).onclick = () => makeSong(curTune, true);
-  $("#lyCopy", a).onclick = () => copyText(s.lines.map(l => l.replace(/-(?=[A-Za-z])/g, "")).join("\n"), "가사를 복사했어요. Suno에 붙여넣으세요.");
-  $("#stCopy", a).onclick = () => copyText(SUNO_STYLE, "분위기를 복사했어요.");
-}
-const Song = {
-  on: false, raf: 0, master: null,
-  stop() {
-    if (this.on && Speech.device()) { try { speechSynthesis.cancel(); } catch (e) {} }
-    this.on = false; cancelAnimationFrame(this.raf);
-    if (this.master) { try { this.master.gain.cancelScheduledValues(0); this.master.gain.setValueAtTime(0, AC.currentTime); const m = this.master; setTimeout(() => m.disconnect(), 100); } catch (e) {} this.master = null; }
-    const sb = $("#stagebox"); if (sb) { sb.classList.remove("playing"); $$(".syl", sb).forEach(x => x.classList.remove("on", "sung")); $$(".lyric", sb).forEach(x => x.classList.remove("active")); $(".count", sb)?.remove(); }
-    const pl = $("#sgPlay"), st = $("#sgStop"); if (pl) { pl.hidden = false; st.hidden = true; }
-    const cue = $("#cue"); if (cue) { cue.textContent = "버튼을 누르면 하나, 둘, 셋, 넷 하고 시작해요"; cue.classList.remove("sing"); }
-  },
-  play(parsed) {
-    Speech.stop(); this.stop();
-    const c = ac(); if (!c) { toast("이 기기에서는 소리를 낼 수 없어요."); return; }
-    const tune = TUNES[curTune], spb = 60 / (tune.bpm * (songSlow ? 0.72 : 1));
-    const master = c.createGain(); master.gain.value = 0.7; master.connect(c.destination); this.master = master;
-    let t = c.currentTime + 0.2; const ev = [];
-    for (let i = 0; i < 4; i++) { tone(master, t + i * spb, hz(i ? "C6" : "G6"), 0.05, 0.12, "sine"); ev.push({ t: t + i * spb, type: "count", n: i + 1 }); }
-    t += 4 * spb;
-    const voice = songVoice && Speech.engine === "device" && !!Speech.voice;
-    parsed.forEach((ln, li) => {
-      const groups = fitNotes(tune.lines[li % tune.lines.length], ln.syls.length);
-      const passes = songMode === "echo" ? ["listen", "sing"] : ["all"];
-      passes.forEach(pass => {
-        ev.push({ t, type: "line", li, pass });
-        const sing = voice && pass !== "sing";
-        groups.forEach((grp, si) => {
-          const sy = ln.syls[si];
-          if (sing && sy && (si === 0 || !ln.syls[si - 1] || ln.syls[si - 1].wi !== sy.wi)) {
-            let cnt = 0, d = 0;
-            for (let j = si; j < groups.length && ln.syls[j] && ln.syls[j].wi === sy.wi; j++) { cnt++; d += groups[j].reduce((a, x) => a + x.d, 0) * spb; }
-            ev.push({ t: Math.max(0, t - 0.12), type: "word", text: ln.words[sy.wi].join("").replace(/[^A-Za-z'’]/g, ""), m: midi(grp[0].p), n: cnt, d });
-          }
-          ev.push({ t, type: "syl", li, si });
-          grp.forEach(n => { tone(master, t, hz(n.p), n.d * spb, pass === "sing" ? 0.13 : sing ? 0.17 : 0.3); t += n.d * spb; });
-        });
-        if (songMode === "echo") t += spb;
-      });
-    });
-    ev.push({ t: t + 0.3, type: "end" });
-    ev.sort((x, y) => x.t - y.t);
-    this.on = true;
-    const sb = $("#stagebox"), cue = $("#cue");
-    $("#sgPlay").hidden = true; $("#sgStop").hidden = false;
-    let k = 0, curLine = null;
-    const step = () => {
-      if (!this.on) return;
-      const now = c.currentTime;
-      while (k < ev.length && ev[k].t <= now) {
-        const e = ev[k++];
-        if (e.type === "count") { let ce = $(".count", sb); if (!ce) { sb.insertAdjacentHTML("beforeend", '<div class="count"></div>'); ce = $(".count", sb); } ce.textContent = e.n; cue.textContent = "준비!"; }
-        else if (e.type === "line") {
-          $(".count", sb)?.remove(); sb.classList.add("playing");
-          $$(".lyric", sb).forEach(x => x.classList.remove("active"));
-          curLine = $(`.lyric[data-li="${e.li}"]`, sb); curLine.classList.add("active");
-          $$(".syl", curLine).forEach(x => x.classList.remove("on", "sung"));
-          curLine.scrollIntoView({ block: "nearest", behavior: "smooth" });
-          cue.textContent = e.pass === "listen" ? "먼저 들어 봐요" : e.pass === "sing" ? "이제 따라 불러요!" : "같이 불러요!";
-          cue.classList.toggle("sing", e.pass !== "listen");
-        } else if (e.type === "syl") {
-          const ln = parsed[e.li], sy = ln.syls[e.si];
-          $$(".syl.on", curLine).forEach(x => { x.classList.remove("on"); x.classList.add("sung"); });
-          if (sy) $(`.syl[data-k="${sy.wi}-${sy.si}"]`, curLine)?.classList.add("on");
-        } else if (e.type === "word") { singWord(e); }
-        else if (e.type === "end") { this.stop(); cue.textContent = "잘 불렀어요! 한 번 더 불러 볼까요?"; return; }
-      }
-      this.raf = requestAnimationFrame(step);
-    };
-    this.raf = requestAnimationFrame(step);
-  }
-};
 
 /* ---------- AI 연결 ----------
    쓰는 사람이 자기 계정의 키로 AI를 씀. 키는 이 기기(localStorage)에만 두고 코드·서버에는 없음.
@@ -1357,7 +1186,7 @@ const AI = {
   cfg: Object.assign({ provider: "gemini", gemini: "", openrouter: "", orModel: "" }, lsGet("eb-ai", {})),
   save() { lsSet("eb-ai", this.cfg); },
   ready() { return !!this.cfg[this.cfg.provider]; },
-  /* Ask for JSON. images: jpeg blobs. quality: materials and songs, where the better model is worth its smaller allowance. */
+  /* Ask for JSON. images: jpeg blobs. quality: materials, where the better model is worth its smaller allowance. */
   async json(prompt, { images = [], signal, quality = false } = {}) {
     const p = this.cfg.provider, key = this.cfg[p];
     if (!key) throw AiErr("no_key");
@@ -1484,24 +1313,9 @@ Make all of these:
 4. "questions": 4 comprehension questions about the story in easy English, in story order (who, what, where, why, how someone feels). Each: "q", "qKo" (Korean), "choices" (3 short English options), "answer" (0-based index), "explain" (Korean, quoting the part of the story that shows the answer).
 5. "think": 2 open questions that help the child think about the story or connect it to their own life, in easy English. Each: "q", "qKo", "sample" (a 1-2 sentence example answer in easy English), "sampleKo".
 6. "summary": the story retold in 3-5 very short, easy English sentences (present tense). "summaryKo": the Korean of each, same count.
-7. "song": lyrics that retell the summary to the tune of "Twinkle Twinkle Little Star": exactly 6 lines, each line EXACTLY 7 syllables. Show syllable breaks inside words with hyphens, for example "Flow-ers thirs-ty in the sun" (7 syllables). Use easy words and a few key words. Rhyme lines 1-2, 3-4 and 5-6 if you can. "songKo": the Korean meaning of each line (6 strings).
-8. "level": a short Korean reading-level label such as "초등 저학년" or "초등 고학년".
+7. "level": a short Korean reading-level label such as "초등 저학년" or "초등 고학년".
 
-Reply with only one JSON object with the keys: level, sentencesKo, words, quiz, questions, think, summary, summaryKo, song, songKo.`;
-}
-function songPrompt(b, key) {
-  const t = TUNES[key];
-  const counts = t.lines.map((l, i) => `line ${i + 1}: ${l.length} syllables`).join(", ");
-  const words = (b.pack?.words || []).map(w => w.word).join(", ");
-  const sum = (b.pack?.summary || []).join(" ") || b.text.slice(0, 1500);
-  return `Write song lyrics that retell this children's story for young English learners, to the tune of "${t.name}".
-Story summary: ${sum}
-Key words you may use: ${words}
-Rules:
-- Exactly ${t.lines.length} lines. Syllables per line must be exactly: ${counts}.
-- Show syllable breaks inside words with hyphens, for example "gen-tle", "flow-ers". One-syllable words have no hyphen.
-- Easy words, present tense, fun to sing. Rhyme where it is natural. Do not copy the original song's words.
-Reply with only JSON: {"lines": ["..."], "ko": ["the Korean meaning of each line"]}`;
+Reply with only one JSON object with the keys: level, sentencesKo, words, quiz, questions, think, summary, summaryKo.`;
 }
 async function shrink(file, max = 2200) {
   let src;
@@ -1526,8 +1340,7 @@ function normPack(r, b) {
       quiz: mcq(r.quiz), questions: mcq(r.questions),
       think: arr(r.think).map(t => ({ q: str(t.q), qKo: str(t.qKo), sample: str(t.sample), sampleKo: str(t.sampleKo) })).filter(t => t.q),
       summary: arr(r.summary).map(String), summaryKo: arr(r.summaryKo).map(String)
-    },
-    song: arr(r.song).length ? { lines: arr(r.song).map(String), ko: arr(r.songKo).map(String) } : null
+    }
   };
 }
 
@@ -1658,7 +1471,7 @@ async function createBook() {
       pages = shown.map((bl, i) => { const key = id + "/" + i; memImg.set(key, URL.createObjectURL(bl)); return { text: texts[i], key }; });
       text = texts.filter(Boolean).join("\n\n");
     } else { text = $("#pasteText").value.trim(); }
-    const b = { id, title: title || text.split(/\s+/).slice(0, 5).join(" "), text, pages, sentencesKo: null, pack: null, songs: {}, learned: {}, createdAt: Date.now() };
+    const b = { id, title: title || text.split(/\s+/).slice(0, 5).join(" "), text, pages, sentencesKo: null, pack: null, learned: {}, createdAt: Date.now() };
     photos.forEach(p => URL.revokeObjectURL(p.url)); photos = []; renderThumbs();
     $("#pasteText").value = ""; $("#pasteBox").hidden = true;
     curTab = AI.ready() ? "words" : "read"; setBook(b); Store.save(b);
@@ -1674,20 +1487,20 @@ async function createBook() {
 async function runPack(inFlow) {
   const b = book; if (b.sample) { toast("예시 책은 이미 자료가 있어요."); return; }
   if (!AI.ready()) {
-    packFail = "AI를 연결하면 단어·퀴즈·질문·노래를 만들 수 있어요. 읽기 탭에서 듣는 것은 지금도 돼요.";
+    packFail = "AI를 연결하면 단어·퀴즈·질문·요약을 만들 수 있어요. 읽기 탭에서 듣는 것은 지금도 돼요.";
     if (inFlow) selectTab(curTab); else openSetup("학습 자료를 만들려면 먼저 AI를 연결해 주세요.");
     return;
   }
   if (!inFlow) { setBusy(true); keepAwake(true); ctl = new AbortController(); }
   packFail = null;
-  prog(2, `글은 다 읽었어요! 단어·퀴즈·질문·노래를 만들고 있어요<span class="dots"></span> 1분쯤 걸려요. 그동안 읽기 탭에서 책을 들어 보세요.`);
+  prog(2, `글은 다 읽었어요! 단어·퀴즈·질문·요약을 만들고 있어요<span class="dots"></span> 1분쯤 걸려요. 그동안 읽기 탭에서 책을 들어 보세요.`);
   if (curTab !== "read") selectTab(curTab);
   try {
     const r = await AI.json(packPrompt(b), { signal: ctl.signal, quality: true });
     const n = normPack(r || {}, b);
     if (!n.pack.words.length) throw AiErr("invalid_json");
     b.pack = n.pack; b.sentencesKo = n.sentencesKo;
-    if (n.song) b.songs.twinkle = n.song;
+
     if (!b.title) b.title = "My Book";
     await Store.save(b);
     prog(0);
@@ -1700,22 +1513,6 @@ async function runPack(inFlow) {
     if (book === b && curTab !== "read") selectTab(curTab);
   } finally { if (!inFlow) { setBusy(false); keepAwake(false); ctl = null; } }
 }
-async function makeSong(key, again) {
-  const msg = $("#songMsg");
-  if (!AI.ready()) { if (msg) msg.textContent = "AI를 연결해야 만들 수 있어요."; openSetup("가사를 만들려면 먼저 AI를 연결해 주세요."); return; }
-  const b = book;
-  if (msg) msg.innerHTML = `가사를 만들고 있어요<span class="dots"></span>`;
-  $$("#mkSong, #sgRe").forEach(x => x.disabled = true);
-  try {
-    const r = await AI.json(songPrompt(b, key) + (again ? "\nWrite a different version from any earlier one." : ""), { quality: true });
-    const lines = Array.isArray(r?.lines) ? r.lines.map(String).filter(Boolean) : [];
-    if (!lines.length) throw AiErr("invalid_json");
-    b.songs[key] = { lines, ko: Array.isArray(r.ko) ? r.ko.map(String) : [] };
-    if (b.sample) { /* keep sample local only */ } else Store.save(b);
-    if (book === b && curTab === "song") renderSong($("#panel"));
-  } catch (e) { if (msg) msg.textContent = errMsg(e); $$("#mkSong, #sgRe").forEach(x => x.disabled = false); }
-}
-
 /* ---------- shelf ---------- */
 $("#shelfBtn").onclick = openShelf;
 $("#shelfClose").onclick = () => $("#shelf").hidden = true;
@@ -1727,7 +1524,17 @@ async function openShelf() {
   const list = await Store.list();
   $("#shelfNote").textContent = "책과 사진은 이 기기의 브라우저에만 저장돼요. 다른 기기에서는 보이지 않아요.";
   const all = [SAMPLE, ...list.filter(b => b.id !== "sample")];
-  $("#shelfList").innerHTML = all.map(b => `<div class="bk ${book && b.id === book.id ? "cur" : ""}"><button class="open" type="button" data-open="${esc(b.id)}"><b>${esc(b.title || "제목 없는 책")}</b><small>${b.sample ? "예시 책" : new Date(b.createdAt || b.updatedAt || Date.now()).toLocaleDateString("ko-KR")}${b.pack?.words ? ` · 단어 ${b.pack.words.length}개` : " · 자료 없음"}</small></button>${b.sample ? "" : `<button class="del" type="button" data-del="${esc(b.id)}">삭제</button>`}</div>`).join("");
+  let picked = lsGet("eb-listen", []).filter(id => all.some(b => b.id === id));
+  const go = $("#listenGo"), pickAll = $("#pickAll");
+  const syncPick = () => {
+    picked = $$("[data-pick]").filter(x => x.checked).map(x => x.dataset.pick); lsSet("eb-listen", picked);
+    go.disabled = !picked.length; go.textContent = picked.length ? `▶ 고른 책 ${picked.length}권 이어 듣기` : "▶ 고른 책 이어 듣기";
+    pickAll.textContent = picked.length === all.length ? "모두 빼기" : "모두 고르기";
+  };
+  pickAll.onclick = () => { const on = picked.length !== all.length; $$("[data-pick]").forEach(x => x.checked = on); syncPick(); };
+  go.onclick = () => { const bs = all.filter(b => picked.includes(b.id)); if (bs.length) { sh.hidden = true; Listen.open(bs); } };
+  $("#shelfList").innerHTML = all.map(b => `<div class="bk ${book && b.id === book.id ? "cur" : ""}"><input class="pick" type="checkbox" data-pick="${esc(b.id)}" aria-label="이어 듣기에 넣기" ${picked.includes(b.id) ? "checked" : ""}><button class="open" type="button" data-open="${esc(b.id)}"><b>${esc(b.title || "제목 없는 책")}</b><small>${b.sample ? "예시 책" : new Date(b.createdAt || b.updatedAt || Date.now()).toLocaleDateString("ko-KR")}${b.pack?.words ? ` · 단어 ${b.pack.words.length}개` : " · 자료 없음"}</small></button>${b.sample ? "" : `<button class="del" type="button" data-del="${esc(b.id)}">삭제</button>`}</div>`).join("");
+  $$("[data-pick]").forEach(x => x.onchange = syncPick); syncPick();
   $$("[data-open]").forEach(x => x.onclick = () => { const b = all.find(y => y.id === x.dataset.open); if (b) { setBook(b.sample ? SAMPLE : b); sh.hidden = true; } });
   $$("[data-del]").forEach(x => x.onclick = async () => {
     if (!x.classList.contains("arm")) { x.classList.add("arm"); x.textContent = "한 번 더 누르면 삭제"; setTimeout(() => { x.classList.remove("arm"); x.textContent = "삭제"; }, 3000); return; }
@@ -1736,6 +1543,91 @@ async function openShelf() {
     await Store.remove(id); if (book?.id === id) setBook(SAMPLE); openShelf();
   });
 }
+
+/* ---------- 이어 듣기: 고른 책들을 소리로만 잇달아 읽어 줌. 타이머가 끝나면 읽던 문장까지만 읽고 멈춤 ---------- */
+const Listen = {
+  list: [], bi: 0, si: 0, on: false, tok: 0, sp: -1, endAt: 0, tick: 0,
+  timerMin: lsGet("eb-timer", 0), loop: lsGet("eb-loop", false),
+  open(books) {
+    stopAll();
+    this.list = books.map(b => ({ title: b.title || "제목 없는 책", items: [b.title, ...bookSentences(b).map(s => s.s)].filter(x => x && /\S/.test(x)) })).filter(b => b.items.length);
+    if (!this.list.length) { toast("읽을 글이 있는 책이 없어요."); return; }
+    this.bi = 0; this.si = 0;
+    $("#player").hidden = false; $("#plLoop").checked = this.loop;
+    this.show("버튼을 누르면 읽기 시작해요."); this.play();
+  },
+  close() {
+    this.pause(); clearInterval(this.tick); this.endAt = 0; $("#player").hidden = true;
+    const rl = $("#rateLbl"); if (rl) rl.textContent = `빠르기 ${Math.round(Speech.rate * 100)}%`;   // 읽기 탭의 빠르기 표시도 맞춤
+  },
+  show(msg) {
+    const b = this.list[this.bi];
+    $("#plCount").textContent = `${this.list.length}권 가운데 ${this.bi + 1}번째`;
+    $("#plBook").textContent = b.title;
+    $("#plSent").textContent = msg != null ? msg : (b.items[this.si] || "");
+    $("#plPlay").textContent = this.on ? "■ 멈추기" : "▶ 듣기";
+    $("#plPrev").disabled = this.list.length < 2; $("#plNext").disabled = this.list.length < 2;
+    $("#plRate").textContent = `빠르기 ${Math.round(Speech.rate * 100)}%`;
+    $("#plSlow").disabled = Speech.rate <= RATE_MIN + 0.001; $("#plFast").disabled = Speech.rate >= RATE_MAX - 0.001;
+    $$("#plTimer [data-tm]").forEach(x => x.setAttribute("aria-pressed", +x.dataset.tm === this.timerMin ? "true" : "false"));
+    this.left();
+  },
+  left() {
+    const ms = this.endAt - Date.now();
+    $("#plLeft").textContent = !this.endAt ? "" : ms > 0 ? `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")} 남음` : "이 문장까지만";
+  },
+  setTimer(min, restart) {
+    if (min != null) { this.timerMin = min; lsSet("eb-timer", min); }
+    clearInterval(this.tick);
+    if (!this.timerMin) this.endAt = 0;
+    else { if (restart || !this.endAt || min != null) this.endAt = Date.now() + this.timerMin * 60000; this.tick = setInterval(() => this.left(), 1000); }
+    this.show(this.on ? null : $("#plSent").textContent);
+  },
+  pause(msg) {
+    this.tok++; this.on = false; keepAwake(false);
+    try { if (Speech.device()) speechSynthesis.cancel(); } catch (e) {}
+    if (!$("#player").hidden) this.show(msg);
+  },
+  async play() {
+    if (Speech.engine !== "device") { this.show("이 기기에서는 소리를 낼 수 없어요. 크롬이나 엣지 브라우저로 열어 주세요."); return; }
+    Speech.stop();
+    const my = ++this.tok; this.sp = Speech.token; this.on = true; keepAwake(true);
+    if (this.timerMin && (!this.endAt || this.endAt <= Date.now())) this.setTimer(null, true);
+    const live = () => my === this.tok && this.sp === Speech.token;
+    while (live()) {
+      const b = this.list[this.bi];
+      if (this.si >= b.items.length) {
+        this.si = 0;
+        if (this.bi + 1 < this.list.length) this.bi++;
+        else if (this.loop) this.bi = 0;
+        else { this.bi = 0; this.pause("다 읽었어요."); return; }
+        this.show(""); await new Promise(r => setTimeout(r, 900));
+        continue;
+      }
+      this.show();
+      await Speech.devSay(b.items[this.si]);
+      if (my !== this.tok) return;
+      if (this.sp !== Speech.token) { this.pause(); return; }   // 다른 곳에서 소리를 멈췄을 때
+      this.si++;
+      if (this.endAt && Date.now() >= this.endAt) { clearInterval(this.tick); this.endAt = 0; this.pause("타이머가 끝나서 멈췄어요."); return; }
+      await new Promise(r => setTimeout(r, this.si === 1 ? 500 : 120));
+    }
+  },
+  jump(d) { const n = this.list.length; this.bi = (this.bi + d + n) % n; this.si = 0; if (this.on) this.play(); else this.show(); }
+};
+$("#plClose").onclick = () => Listen.close();
+$("#plPlay").onclick = () => { if (Listen.on) Listen.pause(); else Listen.play(); };
+$("#plPrev").onclick = () => Listen.jump(-1);
+$("#plNext").onclick = () => Listen.jump(1);
+$("#plLoop").onchange = e => { Listen.loop = e.target.checked; lsSet("eb-loop", Listen.loop); };
+$$("#plTimer [data-tm]").forEach(x => x.onclick = () => Listen.setTimer(+x.dataset.tm));
+[["#plSlow", -1], ["#plFast", 1]].forEach(([id, d]) => $(id).onclick = () => {
+  Speech.rate = Math.min(RATE_MAX, Math.max(RATE_MIN, Math.round((Speech.rate + d * 0.1) * 100) / 100)); lsSet("eb-rate", Speech.rate);
+  if (Listen.on) Listen.play(); else Listen.show($("#plSent").textContent);
+});
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#player").hidden) { Listen.close(); e.preventDefault(); } });
+// 화면 꺼짐 막기는 다른 앱에 다녀오면 풀리므로 돌아왔을 때 다시 켬
+document.addEventListener("visibilitychange", () => { if (!document.hidden && Listen.on) keepAwake(true); });
 
 /* ---------- boot ---------- */
 setBook(SAMPLE);
