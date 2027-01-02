@@ -32,6 +32,7 @@
 | family/birthday-card | 3D 생신 카드 |
 | kids/reading-playground | 원서 읽기 놀이터 (영어 그림책을 찍으면 읽어 주고 단어·게임·퀴즈·노래를 만듦. 쓰는 사람이 자기 AI 키로 연결) |
 | kids/damoum | 다모음 문장 게임 (누가·어떻게·했다 카드로 문장 만들기, 한국어·영어) |
+| game/monster-kingdom | 워드몬 킹덤 (영어 단어 몬스터 육성 게임, 플레이스토어 출시 준비) |
 | church/ieum-prayer | 이음교구 기도제목 |
 | church/mokjang-attendance | 목원 출석부 |
 | church/christmas-slot | 은혜 잭팟 대잔치 — 질문 슬롯머신 (크리스마스 목장 나눔) |

@@ -1,6 +1,6 @@
 # 앱 모음 저장소 — Claude용 안내
 
-이 저장소에는 여러 개의 작은 웹앱이 분류 폴더(class·work·family·kids·church)별로 들어 있다.
+이 저장소에는 여러 개의 작은 웹앱이 분류 폴더(class·work·family·kids·game·church)별로 들어 있다.
 사용자가 "○○ 고쳐줘"라고 하면 **먼저 아래 표에서 앱을 찾고, 그 폴더 안에서만 작업**한다.
 저장소 전체를 뒤지지 않는다.
 
@@ -37,6 +37,7 @@
 | 생일카드, 생신 카드, 3D 생일카드 | `family/birthday-card/` | index.html (원래 Claude 아티팩트용. 글 쓰기·저장은 claude.ai 링크에서만 되고, GitHub 주소에서는 글 쓰기 버튼이 안 나와 빈 편지로 보임. 실제 편지 글은 이 공개 저장소에 올리지 말 것) |
 | 원서 읽기 놀이터, 원서놀이터, 원서 읽기 | `kids/reading-playground/` | index.html 하나(화면·AI 연결·게임·노래). 영어 그림책을 찍으면 글자를 읽어 주고 단어·게임·퀴즈·노래를 만듦. AI는 쓰는 사람이 자기 키로 연결함(구글 Gemini 키 또는 OpenRouter 로그인. 코드의 `AI`). 누구나 쓰는 공개 앱이라 선생님 키·서버를 넣지 말 것(각자 사용량은 각자 책임). 키·책·사진은 각자 기기에만 저장됨(localStorage `eb-`, IndexedDB `ebook-img`). Gemini 약관 때문에 보호자(만 18세 이상)가 연결하는 앱으로 안내함. 원래 Claude 아티팩트(원서 읽기 놀이터)에서 옮긴 것이고 아티팩트는 따로 남아 있음. 책 원문·사진은 이 공개 저장소에 올리지 말 것 |
 | 다모음, 다모음 문장 게임, 문장 만들기 보드게임 | `kids/damoum/` | index.html(화면·규칙), cards.js(카드 그림·한국어·영어 단어. 저장된 게임이 순서를 기억하니 새 카드는 맨 끝에만 더할 것). 3장 모드와 4장 모드(목적어 + 타동사 `tr`)가 있음. 누구나 쓰는 공개 게임이라 가족 이름을 코드에 넣지 말 것. 이름·미션·진행 기록은 각자 기기에만 저장됨. 종이 카드용 말판(Claude 아티팩트)과는 다른 앱. 예전 주소 `family/damoum/`은 404.html이 넘겨줌 |
+| 워드몬 킹덤, 워드몬, 워드몬게임, 단어 몬스터 게임 | `game/monster-kingdom/` | index.html, game.js(규칙·화면), words.js(단어·콜로케이션 표), mon.js(몬스터 모양), stage.js(3D), castle3d.js(성), real.js(실시간 전투), minigames.js, app.css, sw.js(파일을 고치면 캐시 버전을 올릴 것), PLAN.md(정해진 규칙. 먼저 읽을 것) |
 | 기도제목, 이음교구 | `church/ieum-prayer/` | index.html |
 | 출석부, 목원 출석부, 목장 출석 | `church/mokjang-attendance/` | index.html, apps-script.template.gs |
 | 은혜 잭팟 대잔치, 질문 슬롯머신, 크리스마스 슬롯머신, 산타 슬롯 | `church/christmas-slot/` | index.html(TV), play.html(휴대폰), host.js, data.js, firebase-config.js |
